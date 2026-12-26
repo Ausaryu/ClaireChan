@@ -3,7 +3,7 @@ what the app types into it, and what it recognises on the screen it draws back. 
 # Imports
 import re
 from contextlib import suppress
-from itertools import pairwise
+from itertools import pairwise, takewhile
 
 import psutil
 import pyte
@@ -13,6 +13,10 @@ UTF8: tuple[str, ...] = ("cmd.exe", "/c", "chcp", "65001", ">nul", "&&")
 """ Put before the command: without it the pseudo console feeds Claude Code accented letters in cp850. """
 PASTE: str = "\x1b[200~{}\x1b[201~"
 """ A text typed as one paste, so that its new lines submit nothing. """
+PASTED: str = "[Pasted text #"
+""" Starts what the prompt box shows in place of a long paste. """
+TYPED_START: int = 40
+""" How many characters of a typed text are looked for in the prompt box, few enough to stay on its first line. """
 RULE: str = chr(0x2500)
 """ Draws the line over the prompt box. """
 PROMPT: str = chr(0x276F)
@@ -124,7 +128,29 @@ def takes_input(screen: str) -> bool:
 	>>> takes_input(f"Do you want to proceed?\\n{PROMPT} 1. Yes")
 	False
 	"""
-	return any(above.startswith(RULE) and line.startswith((PROMPT, ">")) for above, line in pairwise(screen.splitlines()))
+	return prompt_box(screen) is not None
+
+
+def prompt_box(screen: str) -> str | None:
+	""" What the prompt box holds, down to the rule under it, None when the screen shows no box. """
+	lines = screen.splitlines()
+	for number, (above, line) in enumerate(pairwise(lines), start=1):
+		if above.startswith(RULE) and line.startswith((PROMPT, ">")):
+			return "\n".join([line[1:], *takewhile(lambda each: not each.startswith(RULE), lines[number + 1:])])
+	return None
+
+
+def holds(screen: str, text: str) -> bool:
+	""" Whether the prompt box still holds the text typed into it, which Claude Code shows as a placeholder when it is long.
+
+	>>> box = f"{RULE * 3}\\n{PROMPT} {{}}\\n{RULE * 3}"
+	>>> holds(box.format("Commit push"), "Commit push"), holds(box.format("[Pasted text #1 +40 lines]"), "Commit push")
+	(True, True)
+	>>> holds(f"{PROMPT} Commit push\\n" + box.format(""), "Commit push")
+	False
+	"""
+	box, start = prompt_box(screen) or "", text.strip()[:TYPED_START].partition("\n")[0].rstrip()
+	return PASTED in box or (bool(start) and start in box)
 
 
 def asks(screen: str) -> bool:

@@ -278,6 +278,7 @@ def test_a_runner_does_what_the_hub_asks_of_a_sister_session_and_makes_one_of_it
 
 	monkeypatch.setattr(attached, "spawn", spawn)
 	monkeypatch.setattr(attached, "SUBMIT_S", 0)
+	monkeypatch.setattr(attached, "ATTACH_S", 2)
 	monkeypatch.setattr(sister_jobs, "run", run)
 	monkeypatch.setattr(background, "run", agents)
 

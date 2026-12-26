@@ -265,18 +265,25 @@ def test_the_command_a_sister_waits_for_is_left_to_run_by_a_key_unless_it_asks_a
 	assert keys == typed
 
 
-def test_a_message_reaches_a_sister_that_first_asks_how_to_resume(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize(("missed", "taken"), [(0, True), (2, True), (attached.ENTERS, False)])
+def test_a_message_reaches_a_sister_that_first_asks_how_to_resume_and_misses_enters(
+	monkeypatch: pytest.MonkeyPatch, *, missed: int, taken: bool,
+) -> None:
 	keys: list[str] = []
+	pasted = terminal.PASTE.format("continue")
 
 	class Terminal:
-		""" Stands in for the pseudo-terminal of `claude attach`: draws the dialog until Enter, then the prompt box. """
+		""" Stands in for the pseudo-terminal of `claude attach`: draws the dialog until Enter, then the prompt box,
+		which holds the message until it took an Enter after the `missed` ones. """
 		closed = threading.Event()
 
 		def read(self, _size: int) -> str:
-			if self.closed.wait(0.05):
+			if self.closed.wait(0.01):
 				raise EOFError
 			dialog = f"{terminal.PROMPT} 1. Resume from summary\r\n  2. {terminal.RESUME_DIALOG}\r\n esc to cancel"
-			return "\x1b[2J\x1b[H" + (f"{terminal.RULE * 3}\r\n{terminal.PROMPT} " if keys else dialog)
+			typed = "continue" if pasted in keys and len(keys) - 2 <= missed else ""
+			box = f"{terminal.RULE * 3}\r\n{terminal.PROMPT} {typed}\r\n{terminal.RULE * 3}"
+			return "\x1b[2J\x1b[H" + (box if keys else dialog)
 
 		def write(self, text: str) -> None:
 			keys.append(text)
@@ -288,10 +295,10 @@ def test_a_message_reaches_a_sister_that_first_asks_how_to_resume(monkeypatch: p
 		return Terminal()
 
 	monkeypatch.setattr(attached, "spawn", spawn)
-	monkeypatch.setattr(attached, "SUBMIT_S", 0)
+	monkeypatch.setattr(attached, "SUBMIT_S", 0.1)
 	monkeypatch.setattr(attached, "ATTACH_S", 2)
-	assert attached.type_into("ab12", "continue", None)
-	assert keys == [terminal.ENTER, terminal.PASTE.format("continue"), "\r"]
+	assert attached.type_into("ab12", "continue", None) is taken
+	assert keys == [terminal.ENTER, pasted, *[terminal.ENTER] * min(missed + 1, attached.ENTERS)]
 
 
 @pytest.mark.parametrize(("status", "returncode", "stopped", "told"), [

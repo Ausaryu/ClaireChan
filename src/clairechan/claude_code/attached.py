@@ -18,6 +18,8 @@ ATTACH_S: float = 20.0
 """ How long a session's terminal has to draw its prompt box, or the dialog it waits in. """
 SUBMIT_S: float = 3.0
 """ How long the terminal stays open after its last key, so that the session takes it. """
+ENTERS: int = 5
+""" How many times Enter is pressed on a text the prompt box still holds, before it is told as not sent. """
 
 
 # Classes
@@ -75,14 +77,30 @@ else:
 
 # Functions
 def type_into(child_id: str, text: str, config: Path | None) -> bool:
-	""" Types the text into the session and sends it, and says whether it could. """
-	with attached(child_id, config) as opened:
-		if opened:
-			opened.write(terminal.PASTE.format(text))
+	""" Types the text into the session and sends it, and says whether the session took it.
+	A busy session may take seconds to draw a paste, and misses an Enter that comes before: it is pressed until the box is empty. """
+	held = threading.Event()
+
+	def ready(screen: str) -> bool:
+		if terminal.holds(screen, text):
+			held.set()
+		else:
+			held.clear()
+		return terminal.takes_input(screen)
+
+	with attached(child_id, config, ready) as opened:
+		if not opened:
+			return False
+
+		opened.write(terminal.PASTE.format(text))
+		held.wait(ATTACH_S)
+		for _ in range(ENTERS):
 			time.sleep(terminal.PASTE_DELAY_MS / 1000)
-			opened.write("\r")
+			opened.write(terminal.ENTER)
 			time.sleep(SUBMIT_S)
-		return opened is not None
+			if not held.is_set():
+				return True
+		return False
 
 
 def press(child_id: str, key: str, config: Path | None, ready: Callable[[str], bool] = terminal.takes_input) -> bool:
