@@ -273,10 +273,10 @@ class HubBridge(QObject):
 
 	def on_child(self, child: to_core.Child) -> None:
 		""" Tells the hub what a child session her face follows did since the last time, all of it kept to be told on reconnection. """
-		conversation_id = conversation_of(child.id)
 		if child.state == "released":
-			sisters.promote(self, conversation_id)
+			sisters.promote(self, child.conversation)
 			return
+		conversation_id = conversation_of(child.id)
 		known = before.events if (before := self.child_sessions.get(conversation_id)) else []
 		told = to_hub.Child(
 			conversation=conversation_id, title=child.name, state=child.state, session=child.session, cwd=child.cwd,

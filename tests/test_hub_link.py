@@ -30,13 +30,14 @@ from clairechan.app.permissions import OpenRequest, Permissions
 from clairechan.app.sessions import session as session_module
 from clairechan.app.sessions.cut import CutTurns
 from clairechan.app.sessions.session import Session
-from clairechan.claude_code import CONFIG_VAR, hooks, panels, terminal, transcripts
+from clairechan.claude_code import CONFIG_VAR, background, hooks, panels, terminal, transcripts
 from clairechan.config import Config
 from clairechan.conversations import usage_log
 from clairechan.conversations.accounts import Account, Pool
 from clairechan.conversations.registry import Conversation, Registry, full_listing, pick
+from clairechan.face.actions.agents import asked, children
 from clairechan.hub.clients import MESSAGE_BYTES
-from clairechan.hub_protocol import events as agent_events, shell_tasks, sisters, to_hub, to_runner
+from clairechan.hub_protocol import events as agent_events, shell_tasks, sister_jobs, sisters, to_hub, to_runner
 from clairechan.hub_protocol.steps import digests
 from clairechan.link import PEER, to_core, to_face
 from clairechan.voice import audio
@@ -349,7 +350,7 @@ def test_a_sister_session_whose_process_ended_becomes_a_conversation_of_the_acco
 	hub.on_message(decoded({"kind": "promote", "conversation": "child-ab12"}))
 	assert told == [to_face.ReleaseChild(id="ab12")] and not core.registry.get("child-ab12")
 
-	hub.on_child(to_core.Child(id="ab12", name="", state="released"))
+	hub.on_child(to_core.Child(id="ab12", name="", state="released", conversation="child-ab12"))
 	kept = Registry(tmp_path / "conversations.json", tmp_path / "session_id").get("child-ab12")
 	assert kept and (kept.title, kept.session, kept.account, kept.cwd) == ("Tests", "s1", "pro", "D:/dev")
 	assert (kept.model, kept.effort) == ("opus", "max")
@@ -384,6 +385,61 @@ def test_a_conversation_of_the_pc_becomes_a_sister_session_her_face_starts_and_t
 	hub.on_message(decoded({"kind": "conversation", **entry, "child": "done"}))
 	hub.on_message(decoded({"kind": "stop", "conversation": "phone-1"}))
 	assert told[1:] == [to_face.PressChild(id="ab12", key=terminal.ESCAPE)]
+
+
+def test_a_conversation_made_a_sister_session_then_given_back_is_the_same_conversation_of_the_pc_again(
+	bridge: tuple[HubBridge, FakeCore, list[JsonDict]], monkeypatch: pytest.MonkeyPatch,
+) -> None:
+	hub, core, sent = bridge
+	session, pro = "ab12cd34-0000", core.pool.find("pro")
+	# Another account holds a copy of the transcript too
+	for account in (core.pool.find("perso"), pro):
+		transcript = account.projects / "p" / f"{session}.jsonl"
+		transcript.parent.mkdir(parents=True)
+		transcript.write_text("{}\n", encoding="utf-8")
+	commands: list[str] = []
+
+	def run(*arguments: str, **_: object) -> subprocess.CompletedProcess[str]:
+		commands.append(arguments[0])
+		if arguments[0] == "--bg":
+			job = background.job_file("ab12cd34", {CONFIG_VAR: str(pro.config)})
+			job.parent.mkdir(parents=True)
+			job.write_text('{"respawnFlags": []}', encoding="utf-8")
+		return subprocess.CompletedProcess(arguments, 0, "backgrounded - ab12cd34 - Tests", "")
+
+	def live(config: Path | None) -> dict[str, background.Row]:
+		return {"ab12cd34": background.Row("done", session, "Tests")} if config == pro.config else {}
+
+	def pool(_file: Path) -> Pool:
+		return core.pool
+
+	def ignored(_child_id: str) -> None:
+		return None
+
+	def to_its_face(message: asked.Asked) -> None:
+		asked.do(face, message)
+
+	face = children.Children()
+	face.changed.connect(hub.on_child)
+	monkeypatch.setattr(sister_jobs, "run", run)
+	monkeypatch.setattr(background, "live", live)
+	monkeypatch.setattr(Pool, "load", pool)
+	monkeypatch.setattr(asked, "lower_priority", ignored)
+	monkeypatch.setattr(PEER, "send", to_its_face)
+
+	entry = {"id": "phone-1", "title": "Tests", "runner": "pc", "session": session, "cwd": "", "child": "", "account": "pro"}
+	hub.on_message(decoded({"kind": "conversations", "conversations": [entry]}))
+	core.registry.adopt("phone-1", "Tests", session, account="pro")
+	on_pro = {"kind": "event", "conversation": "phone-1", "event": {"kind": "session", "session": session, "account": "pro"}}
+	hub.on_message(decoded({"kind": "promote", "conversation": "phone-1"}))
+	assert sent[-1] == on_pro and not core.registry.get("phone-1")
+
+	hub.on_message(decoded({"kind": "conversation", **entry, "child": "done"}))
+	hub.on_message(decoded({"kind": "promote", "conversation": "phone-1"}))
+	assert commands == ["rm", "--bg", "stop"]
+	back = core.registry.get("phone-1")
+	assert back and (back.title, back.session, back.account) == ("Tests", session, "pro")
+	assert sent[-2:] == [{"kind": "adopt", "conversation": "phone-1", "title": "Tests"}, on_pro]
 
 
 def test_a_phone_prompt_typed_with_the_paths_of_its_pictures_is_not_shown_twice(
