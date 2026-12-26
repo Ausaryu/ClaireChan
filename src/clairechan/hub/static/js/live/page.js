@@ -43,7 +43,7 @@ export function wireLive() {
 	$("live-column").onkeydown = (event) => {
 		if (event.key === "Enter" || event.key === " ") press(event.target);
 	};
-	$("close-live").onclick = () => showPage("");
+	$("close-live").onclick = () => showPage("", "leave");
 	$("live-activity").onclick = () => {
 		shown.journal = $("live-journal").hidden;
 		shown.selected = "";

@@ -32,11 +32,10 @@ export function t(key, ...values) {
 	return herName ? text.replaceAll("Claire", herName) : text;
 }
 
-// Her name and face as the PC sent them: the title, every image of her face and every text follow
+// Her name and face as the PC sent them: every image of her face and every text follow
 export function applyAppearance(appearance) {
 	herName = appearance?.name || "";
 	herFace = appearance?.face || "/static/icon-192.png";
-	document.title = herName || "Claire";
 	document.getElementById("her-name").textContent = herName || "Claire";
 	for (const face of /** @type {NodeListOf<HTMLImageElement>} */ (document.querySelectorAll("img[data-her-face]"))) face.src = herFace;
 	translatePage();

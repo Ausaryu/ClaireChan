@@ -10,7 +10,10 @@ import { onUsage, rememberLimits, renderUsage } from "./usage.js";
 import { contextOpen, followContext, refreshContext, renderContext, renderGauge } from "./context.js";
 import { $ } from "./dom.js";
 import { signInStatus, machineName, renderRunners, setRunners } from "./machines.js";
-import { confirmChildPrompt, isChild, loadHistory, open, renderAll, renderBar, renderChildren, renderList, settleDrafts } from "./conversations.js";
+import { visited } from "./address.js";
+import {
+	confirmChildPrompt, isChild, known, loadHistory, open, renderAll, renderBar, renderChildren, renderList, resume, settleDrafts,
+} from "./conversations.js";
 import { renderTools } from "./settings.js";
 import { followMessages } from "./session-messages.js";
 import { listen, say } from "./voice.js";
@@ -46,9 +49,12 @@ export function receive(message) {
 			state.loaded.clear();
 			state.loading.clear();
 			for (const id of state.events.keys()) if (id !== state.current) state.events.delete(id);
-			if (state.current && !state.conversations.has(state.current)) state.current = "";
+			state.greeted = true;
+			state.current = known(state.current);
+			if (state.missing) save(CURRENT_KEY, "");
+			visited("replace");
 			listen();
-			if (state.current) open(state.current);
+			if (state.current) resume(state.current);
 			else renderAll();
 			renderTools();
 			onHello();
@@ -97,7 +103,7 @@ export function receive(message) {
 				delete state.contextChoice[message.conversation];
 				save(CONTEXT_KEY, JSON.stringify(state.contextChoice));
 			}
-			if (state.current === message.conversation) open("");
+			if (state.current === message.conversation) open("", 0, "replace");
 			else renderList();
 			break;
 		case "sign_in_status":
@@ -209,6 +215,7 @@ function onEvent({ conversation: id, event }) {
 	if (event.kind === "prompt" && !state.current && (event.text ?? "") === state.pending) {
 		state.current = id;
 		save(CURRENT_KEY, id);
+		visited("replace");
 		state.pending = null;
 		state.loaded.add(id);
 		listen();

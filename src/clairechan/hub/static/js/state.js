@@ -22,7 +22,11 @@ export const state = {
 	failures: 0,
 	/** @type {Map<string, Protocol.ToClient.Listed>} */
 	conversations: new Map(),
+	// Whether the hub has told its conversations since the page was loaded
+	greeted: false,
 	current: "",
+	// Whether the conversation last asked for is not one of the hub's, which the new conversation's page tells
+	missing: false,
 	runners: [],
 	picked: "",
 	pickedByHand: false,
@@ -66,6 +70,8 @@ export const state = {
 	keptWaiting: new Set(),
 	// The page that takes the place of the conversation: empty, settings or consumption
 	page: "",
+	// The map the user asked for last, which one still being read may no longer be
+	map: "",
 	// Whether each conversation's context panel was opened or closed on this device, by its own choice
 	contextChoice: JSON.parse(load(CONTEXT_KEY) || "{}"),
 	// What last filled each conversation's context, as the hub told it
