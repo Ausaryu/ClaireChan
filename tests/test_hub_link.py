@@ -353,6 +353,8 @@ def test_a_sister_session_whose_process_ended_becomes_a_conversation_of_the_acco
 	kept = Registry(tmp_path / "conversations.json", tmp_path / "session_id").get("child-ab12")
 	assert kept and (kept.title, kept.session, kept.account, kept.cwd) == ("Tests", "s1", "pro", "D:/dev")
 	assert (kept.model, kept.effort) == ("opus", "max")
+	# The sessions that write to it reach it with no prompt of the user first
+	assert kept.awaited and "child-ab12" in core.sessions
 	assert sent[-2:] == [
 		{"kind": "adopt", "conversation": "child-ab12", "title": "Tests"},
 		{"kind": "event", "conversation": "child-ab12", "event": {"kind": "session", "session": "s1", "account": "pro"}},

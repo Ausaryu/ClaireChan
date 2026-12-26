@@ -26,6 +26,8 @@ HUB_SHOWN: int = 15
 """ How many of the hub's conversations a listing names, the most recent ones. """
 MATCH_CUTOFF: float = 0.5
 """ How close a spoken name must be to a title to pick it, as `difflib` scores them from 0 to 1. """
+PEERS_OPEN_S: float = 24 * 3600.0
+""" How long after its last turn a conversation still waits for the messages of other sessions. """
 
 
 # Classes
@@ -56,6 +58,17 @@ class Conversation:
 	""" The prompts of its running turn, which `CutTurns` tells it again when that turn is cut. """
 	parent: str = ""
 	""" The conversation that started this sister, whose tools stay restricted to the child role. """
+	peers: bool = False
+	""" Whether it exchanges messages with other sessions, which it only receives while its session runs. """
+
+	@property
+	def awaited(self) -> bool:
+		""" Whether its session stays open for the other sessions that may write to it: one it misses, its sender takes for received.
+
+		>>> Conversation("c1", peers=True, updated=time.time()).awaited, Conversation("c1", peers=True, updated=5.0).awaited
+		(True, False)
+		"""
+		return self.peers and time.time() - self.updated < PEERS_OPEN_S
 
 	@property
 	def choice(self) -> Choice:
@@ -181,6 +194,12 @@ class Registry:
 	def expect(self, conversation: Conversation, pending: str) -> None:
 		if pending != conversation.pending:
 			conversation.pending = pending
+			self.save()
+
+	def connect(self, conversation: Conversation) -> None:
+		""" Keeps that the conversation exchanges messages with other sessions. """
+		if not conversation.peers:
+			conversation.peers = True
 			self.save()
 
 	def touch(self, conversation: Conversation) -> None:

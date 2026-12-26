@@ -100,11 +100,14 @@ def on_message(bridge: HubBridge, message: Asked) -> None:
 
 
 def promote(bridge: HubBridge, conversation_id: str) -> None:
-	""" Makes a sister session whose process ended one of the PC's conversations, resumed on the account that holds it. """
+	""" Makes a sister session whose process ended one of the PC's conversations, resumed on the account that holds it,
+	at once: the sessions that write to it go on doing so under the name its transcript keeps. """
 	bridge.child_sessions.pop(conversation_id, None)
 	if conversation := bridge.taken(conversation_id):
 		conversation.account = bridge.teller.accounts.get(conversation_id) or bridge.core.pool.holder_of(conversation.session).name
+		conversation.peers = True
 		bridge.core.registry.save()
 		bridge.adopt(conversation)
 		bridge.on_session(conversation)
+		bridge.core.session_of(conversation)
 

@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 from clairechan.app.sessions.session import Session
 from clairechan.app.sessions.stream import StreamSession
-from clairechan.claude_code import Choice, hooks as claude_hooks, is_claude, stream
+from clairechan.claude_code import Choice, hooks as claude_hooks, is_claude, peers, stream
 from clairechan.claude_code.thinking import Thought
 from clairechan.conversations.accounts import Account
 from clairechan.conversations.registry import Conversation
@@ -141,9 +141,9 @@ def account_for(core: Core, conversation: Conversation) -> Account:
 
 def start_sessions(core: Core) -> None:
 	focused = core.focused()
-	# A prompt scheduled in a session only comes while it runs, and the tasks ended with the app
+	# A scheduled prompt or another session's message only comes to a session that runs, and the tasks ended with the app
 	for conversation in core.registry.conversations:
-		if conversation.pending == "prompts":
+		if conversation.pending == "prompts" or conversation.awaited:
 			session_of(core, conversation)
 		conversation.pending = conversation.pending.replace("tasks", "")
 
@@ -177,9 +177,20 @@ def close_idle(core: Core) -> None:
 	""" Closes the sessions left aside that ran nothing for a while and expect nothing. """
 	ready = ready_ids(core)
 	for conversation_id, session in list(core.sessions.items()):
-		kept = conversation_id in ready or session.occupied or session.conversation.pending
+		kept = conversation_id in ready or session.occupied or session.conversation.pending or session.conversation.awaited
 		if not kept and time.monotonic() - session.active_at > IDLE_CLOSE_S:
 			core.drop(session)
+
+
+def follow_peers(core: Core, conversation: Conversation, event: claude_hooks.Event) -> None:
+	""" Keeps that a conversation got a message of another session, or wrote to one, whose answer then comes. """
+	match event:
+		case claude_hooks.UserPromptSubmit(prompt=prompt) if peers.received(prompt):
+			core.registry.connect(conversation)
+		case claude_hooks.PreToolUse(tool_name=peers.SEND):
+			core.registry.connect(conversation)
+		case _:
+			pass
 
 
 def hub_servers(core: Core) -> dict[str, dict[str, str]]:

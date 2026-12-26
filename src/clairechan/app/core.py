@@ -240,7 +240,9 @@ class Core(QObject):
 		session.on_hook(event)
 		conversation = session.conversation
 		self.cut.on_hook(conversation, event)
+		desktop.follow_peers(self, conversation, event)
 		remote = self.hub.on_hook(conversation, event) if self.hub else False
+
 		if isinstance(event, claude_hooks.UserPromptSubmit):
 			self.turns.setdefault(conversation_id, []).append(("User", event.prompt))
 		elif isinstance(event, claude_hooks.Stop):
@@ -373,7 +375,7 @@ class Core(QObject):
 		ready = desktop.ready_ids(self)
 		self.cut.mark(self.registry.current())
 		for conversation_id, session in list(self.sessions.items()):
-			kept = conversation_id in ready or session.conversation.pending == "prompts"
+			kept = conversation_id in ready or session.conversation.pending == "prompts" or session.conversation.awaited
 			if conversation_id == self.registry.focused or (kept and not session.occupied):
 				self.lost(session)
 				session.busy = session.taking = False

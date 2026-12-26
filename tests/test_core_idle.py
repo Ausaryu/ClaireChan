@@ -10,7 +10,9 @@ from PySide6.QtWidgets import QApplication
 
 from clairechan.app import spoken_conversations
 from clairechan.app.sessions import desktop
+from clairechan.claude_code import hooks
 from clairechan.conversations.accounts import Account
+from clairechan.conversations.registry import PEERS_OPEN_S
 
 # Constants
 CRON: dict[str, object] = {"id": "a08c4ad7", "schedule": "7 3 25 12 *", "recurring": False, "prompt": "Go on."}
@@ -66,4 +68,28 @@ def test_the_app_starts_again_the_conversations_that_scheduled_a_prompt(
 	again, _peer = started_core(tmp_path, monkeypatch)
 	assert again.registry.focused != left
 	assert (left in again.sessions) == started
+
+
+@pytest.mark.parametrize("message", [
+	event("UserPromptSubmit", prompt='<cross-session-message from="uds:1" from-name="Tests">\nDone.\n</cross-session-message>'),
+	event("PreToolUse", tool_name="SendMessage", tool_input={"to": "Tests", "message": "Go on."}, tool_use_id="t1"),
+])
+def test_a_conversation_that_exchanges_messages_with_sessions_stays_open_for_a_day_and_starts_again_with_the_app(
+	app: QApplication, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, message: hooks.Event,
+) -> None:
+	core, _peer = started_core(tmp_path, monkeypatch)
+	left = core.focused()
+	spoken_conversations.answer(core, "new", "la météo")
+	core.on_hook(left.conversation.id, message)
+	core.on_hook(left.conversation.id, event("Stop", last_assistant_message="Noted."))
+	left.active_at = time.monotonic() - desktop.IDLE_CLOSE_S - 1
+	desktop.close_idle(core)
+	assert not fake(left).closed
+
+	again, _peer = started_core(tmp_path, monkeypatch)
+	assert left.conversation.id in again.sessions
+
+	left.conversation.updated = time.time() - PEERS_OPEN_S - 1
+	desktop.close_idle(core)
+	assert fake(left).closed
 
