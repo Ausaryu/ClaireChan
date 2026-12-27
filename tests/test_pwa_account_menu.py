@@ -80,7 +80,8 @@ def test_picking_chatgpt_on_a_pc_asks_first_and_shows_no_model_of_claude(chrome:
 		page.press(BUTTON)
 		eventually(lambda: page.run(f"{MENU} !== null"), "the accounts to open")
 		button, menu = box(page, BUTTON), box(page, MENU)
-		assert (menu["left"], menu["top"]) == (button["left"], button["bottom"] + 6)
+		# The button is still a little shrunk by the press when the menu takes its place under it
+		assert (menu["left"], menu["top"]) == pytest.approx((button["left"], button["bottom"] + 6), abs=2)
 
 		page.press(ROW.format("ChatGPT"))
 		asked = "document.querySelector('dialog[open] p')?.textContent"

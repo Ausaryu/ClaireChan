@@ -185,7 +185,9 @@ def test_she_stays_sharp_while_she_breathes(app: QApplication) -> None:
 	def detail(image: QImage) -> float:
 		""" How much the neighbor pixels of its face differ, which blur lowers. """
 		face = image.copy(image.width() // 4, image.height() // 5, image.width() // 2, image.height() // 4)
-		pixels = np.frombuffer(face.convertToFormat(QImage.Format.Format_Grayscale8).constBits(), np.uint8).astype(float)
+		# Named, as the bytes `constBits` gives are freed with their image
+		gray = face.convertToFormat(QImage.Format.Format_Grayscale8)
+		pixels = np.frombuffer(gray.constBits(), np.uint8).astype(float)
 		return float(np.mean(np.diff(pixels.reshape(face.height(), -1)[:, : face.width()]) ** 2))
 
 	for breath in (-1.0, 0.3, 1.0):
