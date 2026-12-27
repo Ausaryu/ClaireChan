@@ -15,6 +15,10 @@ BLOCK: re.Pattern[str] = re.compile(r"<cross-session-message\b([^>]*)>(.*?)(?:</
 """ A message in a prompt, its attributes and its text. Claude Code writes its own advice around it when it starts a turn. """
 NAME: re.Pattern[str] = re.compile(r'\bfrom-name="([^"]*)"')
 ADDRESS: re.Pattern[str] = re.compile(r'\bfrom="([^"]*)"')
+REFERENCE: re.Pattern[str] = re.compile(r" \[[^\]]*\]$")
+""" What tells apart two sessions of the same name in the address of a message. """
+REMOTE_ID: re.Pattern[str] = re.compile(r"\b(?:session|cse)_(\w+)")
+""" The id Remote Control gave a session, in its page's address as in the one a message is sent to. """
 
 
 # Classes
@@ -63,6 +67,19 @@ def written_by_peer(origin: Mapping[str, object] | None, prompt: str) -> str:
 	"""
 	found = BLOCK.search(prompt) if origin and origin.get("kind") == "peer" else None
 	return found[0] if found else ""
+
+
+def reaches(to: str, name: str, link: str) -> bool:
+	""" Whether a message sent `to` a name or an address is for the session of that name, whose Remote Control page is `link`.
+
+	>>> link = "https://claude.ai/code/session_01AbC"
+	>>> reaches("ClaireChan - Tests [c4e078]", "ClaireChan - Tests", link), reaches("bridge:session_01AbC", "ClaireChan", link)
+	(True, True)
+	>>> reaches("ClaireChan", "ClaireChan - Tests", link), reaches("uds:1", "ClaireChan", "")
+	(False, False)
+	"""
+	sent, own = REMOTE_ID.search(to), REMOTE_ID.search(link)
+	return REFERENCE.sub("", to) == name or bool(sent and own and sent[1] == own[1])
 
 
 def refusal(output: object) -> str:

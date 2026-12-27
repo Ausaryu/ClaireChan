@@ -62,6 +62,9 @@ class Conversation:
 	""" The conversation that started this sister, whose tools stay restricted to the child role. """
 	peers: bool = False
 	""" Whether it exchanges messages with other sessions, which it only receives while its session runs. """
+	named: str = ""
+	link: str = ""
+	""" The name and the page Remote Control gave its last session, by which the other sessions write to it. """
 
 	@property
 	def awaited(self) -> bool:
@@ -199,10 +202,9 @@ class Registry:
 			self.save()
 
 	def connect(self, conversation: Conversation) -> None:
-		""" Keeps that the conversation exchanges messages with other sessions. """
-		if not conversation.peers:
-			conversation.peers = True
-			self.save()
+		""" Keeps that the conversation exchanges messages with other sessions, now. """
+		conversation.peers = True
+		self.touch(conversation)
 
 	def touch(self, conversation: Conversation) -> None:
 		""" Moves the conversation first, as the last one used. """

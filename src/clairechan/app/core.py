@@ -32,7 +32,7 @@ from clairechan.app.sessions.stream import StreamSession
 from clairechan.app.switches import Switches
 from clairechan.claude_code import hooks as claude_hooks, stream
 from clairechan.config import USER_CONFIG, Config
-from clairechan.conversations.accounts import Pool
+from clairechan.conversations.accounts import Account, Pool
 from clairechan.conversations.registry import Conversation, Registry, name, title_of
 from clairechan.engines.codex_process import CodexProcess
 from clairechan.engines.engine import Engine, Told
@@ -192,8 +192,8 @@ class Core(QObject):
 			return
 		matrix.save(current.switched(path, on=on))
 
-	def session_of(self, conversation: Conversation) -> Session:
-		return desktop.session_of(self, conversation)
+	def session_of(self, conversation: Conversation, account: Account | None = None) -> Session:
+		return desktop.session_of(self, conversation, account)
 
 	def focused(self) -> Session:
 		return self.session_of(self.registry.current())

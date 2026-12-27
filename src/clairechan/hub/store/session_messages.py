@@ -8,6 +8,7 @@ from dataclasses import dataclass
 
 import msgspec
 
+from clairechan.claude_code.peers import REFERENCE
 from clairechan.hub.store.conversations import Conversation, Conversations
 from clairechan.hub_protocol.session_messages import SENDERS, received
 
@@ -23,8 +24,6 @@ START_CHARS: int = 200
 """ How much of its text tells that a message sent is one received, as an older history holds only the start of what was sent. """
 PREFIX: str = "ClaireChan - "
 """ What `claude_code.terminal.session_name` puts before a conversation's title in the name of its session. """
-REFERENCE: re.Pattern[str] = re.compile(r" \[[^\]]*\]$")
-""" What tells apart two sessions of the same name in the address of a message. """
 ADDRESSES: tuple[str, ...] = ("uds:", "bridge:")
 """ How the address of a session starts when a message is not sent to its name. """
 

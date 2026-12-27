@@ -3,6 +3,8 @@ and the prompts that give one to its receiver. """
 # Imports
 import re
 
+import msgspec
+
 from clairechan.claude_code import peers
 from clairechan.i18n import tr
 
@@ -15,6 +17,12 @@ SISTER: re.Pattern[str] = re.compile(
 	re.DOTALL,
 )
 """ The prompt `sister_prompt` writes. """
+
+
+# Classes
+class Wake(msgspec.Struct, frozen=True, tag_field="kind", tag="wake"):
+	""" A session writes `to` another one, by its name or its address: the PC opens the conversation it stands for if it is closed. """
+	to: str
 
 
 # Functions

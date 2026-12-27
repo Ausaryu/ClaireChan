@@ -5,6 +5,7 @@ from typing import Literal, dataclass_transform
 
 import msgspec
 
+from clairechan.hub_protocol.session_messages import Wake
 from clairechan.hub_protocol.writing import Followed
 
 # Constants
@@ -291,9 +292,8 @@ class Carried(About, tag="carried"):
 Message = (
 	Prompt | ChildPrompt | Verdict | Stop | Context | Model | Rename | Focus | Forget | Unqueue | MatrixSet | Prefer | Locate | Reveal
 	| SignIn | Limits | McpAnswer | Conversations | Conversation | Deleted | Held | Copied | Copy | Uncopy | CopyWanted
-	| Carry | Carried | Tasks | McpCall | Video | Transcribe | Background | Promote | Followed
+	| Carry | Carried | Tasks | McpCall | Video | Transcribe | Background | Promote | Followed | Wake
 )
-""" Every message a runner reads. """
 DECODER: msgspec.json.Decoder[Message] = msgspec.json.Decoder(Message)
 ENCODER: msgspec.json.Encoder = msgspec.json.Encoder()
 """ Writes a message of the hub, which goes out as a text frame. """

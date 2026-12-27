@@ -71,8 +71,8 @@ class RemoteSession(TypedSession):
 		self.turn_read.connect(self.on_turn_read, Qt.ConnectionType.UniqueConnection)
 		self.blocked.connect(self.on_blocked, Qt.ConnectionType.UniqueConnection)
 		self.started.clear()
-		name = terminal.session_name(self.conversation.title)
-		argv = [*terminal.UTF8, *session.COMMAND, "--remote-control", name, *options]
+		self.conversation.named = terminal.session_name(self.conversation.title)
+		argv = [*terminal.UTF8, *session.COMMAND, "--remote-control", self.conversation.named, *options]
 		self.pty = PtyProcess.spawn(argv, cwd=str(folder), env=variables, dimensions=(ROWS, COLUMNS))
 		terminal.lower_priority(self.pty.pid)
 		self.screen = terminal.Screen(COLUMNS, ROWS)
@@ -123,7 +123,7 @@ class RemoteSession(TypedSession):
 	def on_linked(self, pty: PtyProcess, url: str) -> None:
 		""" Claude Code started, unless that one was replaced by the one a restart started since. """
 		if pty is self.pty:
-			self.link = url
+			self.link = self.conversation.link = url
 			self.started.set()
 			self.expect_turn()
 

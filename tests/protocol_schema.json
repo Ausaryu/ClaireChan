@@ -5262,6 +5262,25 @@
 				],
 				"title": "Video",
 				"type": "object"
+			},
+			"Wake": {
+				"description": "A session writes `to` another one, by its name or its address: the PC opens the conversation it stands for if it is closed. ",
+				"properties": {
+					"kind": {
+						"enum": [
+							"wake"
+						]
+					},
+					"to": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"kind",
+					"to"
+				],
+				"title": "Wake",
+				"type": "object"
 			}
 		},
 		"schema": {
@@ -5367,6 +5386,9 @@
 				},
 				{
 					"$ref": "#/$defs/Followed"
+				},
+				{
+					"$ref": "#/$defs/Wake"
 				}
 			],
 			"discriminator": {
@@ -5404,7 +5426,8 @@
 					"uncopy": "#/$defs/Uncopy",
 					"unqueue": "#/$defs/Unqueue",
 					"verdict": "#/$defs/Verdict",
-					"video": "#/$defs/Video"
+					"video": "#/$defs/Video",
+					"wake": "#/$defs/Wake"
 				},
 				"propertyName": "kind"
 			}

@@ -13,6 +13,7 @@ from starlette.requests import HTTPConnection
 from clairechan.conversations.registry import title_of
 from clairechan.hub import accounts, appearance, children, deliveries, live_view, mcp, queues, security, sign_in, to_client, voice
 from clairechan.hub.store import Conversation, Device, Store
+from clairechan.hub.waking import wake_late
 from clairechan.hub_protocol import SUBPROTOCOL, receipts, sisters, to_hub, to_runner
 from clairechan.hub_protocol.pictures import IMAGES, MARKDOWN
 
@@ -42,6 +43,7 @@ async def serve(hub: Hub, socket: WebSocket, name: str) -> None:
 		await hub.send_runner(name, hub.listing())
 		await hub.writing.connected(name)
 		await hub.copying.connected(name)
+		await wake_late(hub, name)
 		await hub.broadcast(to_client.Runners(runners=sorted(hub.runners)))
 		if name not in hub.arriving:
 			await queues.resume_queues(hub, name)
@@ -196,7 +198,7 @@ async def on_event(hub: Hub, runner: str, conversation_id: str, event: to_hub.Ev
 			hub.notifications.on_asked(conversation.id, tool, detail)
 		case _:
 			pass
-	await live_view.on_steps(hub, conversation.id, [{"kind": kind} | fields])
+	await live_view.on_steps(hub, conversation.id, [{"kind": kind} | told])
 	await queues.follow_turn(hub, conversation.id, kind, runner, str(fields.get("text", "")))
 
 

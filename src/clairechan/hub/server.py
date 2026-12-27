@@ -79,8 +79,7 @@ class Hub:
 	""" The loop that owns what the hub keeps, set as it starts to serve: another thread asks through it. """
 
 	def __init__(self, store: Store, machines: Path = MACHINES) -> None:
-		self.store = store
-		self.machines = machines
+		self.store, self.machines, self.grace = store, machines, GRACE
 		self.runners: dict[str, WebSocket] = {}
 		self.clients: set[WebSocket] = set()
 		self.sign_ins: dict[WebSocket, tuple[str, str]] = {}
@@ -103,7 +102,6 @@ class Hub:
 		""" Conversations whose queued prompts go once the turn ended: they need other settings, or interrupt it. """
 		self.switched: set[str] = set()
 		""" Conversations put on an account of the other provider, whose next prompt goes with the pictures of their history. """
-		self.grace = GRACE
 		self.waits: dict[str, asyncio.Task[None]] = {}
 		""" The queues waiting for their runner to come back, by conversation. """
 		self.leaving: set[asyncio.Future[None]] = set()
@@ -133,6 +131,8 @@ class Hub:
 		self.writing = Writing(self)
 		self.written: list[SessionMessage] | None = None
 		""" What the sessions wrote to one another, as the live view last read it: None once a step that may hold a message came. """
+		self.to_wake: set[str] = set()
+		""" The names and addresses of the sessions written to while the PC, which opens their conversations, was away. """
 		self.asked: dict[str, asyncio.Future[to_hub.Tasks | to_hub.Transcribed]] = {}
 		""" The answers waited for of the runners asked for background commands or for the words of a dictation, by request. """
 		self.videos: weakref.WeakValueDictionary[str, asyncio.Queue[to_hub.VideoPiece]] = weakref.WeakValueDictionary()

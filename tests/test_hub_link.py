@@ -105,7 +105,7 @@ class FakeCore:
 		(home / "models_cache.json").write_text(catalog, encoding="utf-8")
 		self.pool = Pool([Account("perso", home / "perso"), Account("pro", home / "pro"), Account("openai", home, engine="codex")])
 
-	def session_of(self, conversation: Conversation) -> Session:
+	def session_of(self, conversation: Conversation, _account: Account | None = None) -> Session:
 		return self.sessions.setdefault(conversation.id, FakeSession(conversation))  # type: ignore[return-value]
 
 	def forget(self, conversation_id: str) -> None:

@@ -15,7 +15,8 @@ from fastapi import FastAPI, Response
 from fastapi.responses import JSONResponse
 from starlette.requests import HTTPConnection
 
-from clairechan.hub import to_client
+from clairechan.claude_code import peers
+from clairechan.hub import to_client, waking
 from clairechan.hub.store import Conversation, Device
 from clairechan.hub.store.maps import Tree
 from clairechan.hub.store.turns import Step
@@ -209,6 +210,9 @@ async def on_steps(hub: Hub, conversation_id: str, steps: Iterable[Mapping[str, 
 	and a step that holds a message between sessions, or why one did not leave, has them read again. """
 	for step in steps:
 		match step:
+			case {"tool": peers.SEND, "input": {"to": str(to), "message": str(message)}, "at": float(at)} if message:
+				hub.written = None
+				await waking.wake(hub, to, at)
 			case {"tool": str(tool), "input": {"map": str(map_id), "idea": str(idea)}} if WORK_TOOL.search(tool):
 				await link(hub, conversation_id, map_id, idea)
 			case {"tool": str(tool)} if tool in SENDERS:

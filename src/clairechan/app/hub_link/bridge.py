@@ -9,14 +9,14 @@ from PySide6.QtCore import QObject, Signal
 from stouputils.typing import JsonDict
 
 from clairechan.app import loop
-from clairechan.app.hub_link import shell_tasks, sisters
+from clairechan.app.hub_link import shell_tasks, sisters, waking
 from clairechan.app.hub_link.link import MACHINE, HubLink
 from clairechan.app.hub_link.prompts import follow, on_choice, receipts, stop, take_prompt, took_sent, unqueue
 from clairechan.app.permissions import Permissions
 from clairechan.app.sessions.session import Session
 from clairechan.claude_code import NOTES_OPEN, PROJECTS, hooks, transcripts
 from clairechan.conversations import usage_log
-from clairechan.conversations.accounts import Pool
+from clairechan.conversations.accounts import Account, Pool
 from clairechan.conversations.registry import Conversation, Registry, folder_of
 from clairechan.engines.codex_process import account_list
 from clairechan.engines.sign_in import SignIns
@@ -42,7 +42,7 @@ class Core(Protocol):
 	pool: Pool
 	cut: CutTurns
 
-	def session_of(self, conversation: Conversation) -> Session: ...
+	def session_of(self, conversation: Conversation, account: Account | None = None) -> Session: ...
 
 	def forget(self, conversation_id: str) -> None: ...
 
@@ -82,10 +82,8 @@ class HubBridge(QObject):
 		""" The prompts said during each conversation's turn, by their number, kept until the turn's next step. """
 		self.written: dict[str, list[tuple[str, str]]] = {}
 		""" The prompts the app wrote itself into each conversation, with who wrote them, until their turn starts. """
-		self.numbers = 0
-		self.voice = ""
-		""" The conversation the hub was last told her voice talks to, empty while it is blank. """
-		self.sign_ins = SignIns()
+		self.numbers, self.sign_ins, self.voice = 0, SignIns(), ""
+		""" The conversation the hub was last told her `voice` talks to, empty while it is blank. """
 		self.child_sessions: dict[str, to_hub.Child] = {}
 		""" Each child session with all of its steps, by its conversation's id. """
 		self.teller = sisters.Teller(link.send, core.pool)
@@ -141,6 +139,8 @@ class HubBridge(QObject):
 				self.link.refresh_limits(self.core.pool)
 			case to_runner.Tasks():
 				shell_tasks.answer(self, message)
+			case to_runner.Wake(to=to):
+				waking.wake(self.core, to)
 			case (
 				to_runner.Rename() | to_runner.Focus() | to_runner.Unqueue() | to_runner.Locate() | to_runner.Reveal()
 				| to_runner.Copied() | to_runner.Copy() | to_runner.Uncopy() | to_runner.Carry() | to_runner.McpAnswer()
