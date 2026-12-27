@@ -1,6 +1,7 @@
 """ A closed conversation another session writes to opens by itself, to be given the message Claude Code keeps for it. """
 # Imports
 import time
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -102,6 +103,7 @@ def test_a_session_keeps_the_name_and_the_page_the_others_write_to(
 	monkeypatch.setattr(remote_module, "PtyProcess", FakePty)
 	core, _peer = started_core(tmp_path, monkeypatch)
 	core.engine = RemoteSession
+	core.listener.config = replace(core.listener.config, rtk=False)
 	site = closed(core, "Le site")
 	site.title = "Le menu"
 	session = core.session_of(site)
