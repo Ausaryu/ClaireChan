@@ -125,6 +125,8 @@ def started_core(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[app_m
 	pool = Pool([Account("perso"), Account("pro", tmp_path / "pro")])
 	monkeypatch.setattr(app_module, "Pool", SimpleNamespace(load=lambda: pool))
 	core = app_module.Core(Stub(), Stub(), Stub(), Stub(), Stub(), engine=FakeSession)  # type: ignore[arg-type]
+	# It outlives its test, and would run a real `claude` while the next one starts
+	core.tidy.stop()
 	return core, peer
 
 

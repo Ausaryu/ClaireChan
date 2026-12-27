@@ -120,6 +120,7 @@ def headless(
 	hooks = kept_hook_server()
 	core = app_module.Core(Stub(), hooks, Stub(), listener, Stub(), link, StreamSession)  # type: ignore[arg-type]
 	yield Headless(core, peer, link, frames, seen)
+	core.tidy.stop()
 	core.close()
 	# The server outlives the test: a hook Claude Code posts late reaches no core of an ended test
 	hooks.posted.disconnect(core.on_hook)

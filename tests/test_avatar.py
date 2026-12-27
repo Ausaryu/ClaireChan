@@ -194,7 +194,7 @@ def test_she_stays_sharp_while_she_breathes(app: QApplication) -> None:
 		painter = QPainter(painted)
 		painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
 		painter.translate(-avatar.sprite_left, -SPRITE_TOP)
-		avatar.paint_sprite(painter, now=1.0, breath=breath)
+		avatar.paint_sprite(painter, now=avatar.now() + 1.0, breath=breath)
 		painter.end()
 
 		assert detail(painted) > 0.9 * detail(reference), breath
