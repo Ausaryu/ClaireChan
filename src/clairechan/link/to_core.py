@@ -132,6 +132,8 @@ class Child(ToCore, tag="child"):
 	""" The steps its transcript gained, in the format the hub shows. """
 	asked: list[Asked] | None = None
 	""" The requests it waits on now, None when they are not known. """
+	conversation: str = ""
+	""" The conversation it was, told once `released`, as nothing pairs the two from then on. """
 
 
 class ChildRefused(ToCore, tag="child_refused"):

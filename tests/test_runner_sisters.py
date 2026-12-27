@@ -308,6 +308,15 @@ def test_a_runner_does_what_the_hub_asks_of_a_sister_session_and_makes_one_of_it
 		# What the transcript held then stays the hub's history
 		assert made()["cd34"] == Made("c1", "session-cd34", lines=2)
 
+		# Given back, it is the same conversation on the same session and account
+		machine.job("cd34", "done", time.time())
+		await here.handle(decoded({"kind": "conversation", **mine, "child": "done"}))
+		await here.handle(decoded({"kind": "promote", "conversation": "c1"}))
+		on_max = {"conversation": "c1", "kind": "session", "session": "session-cd34", "account": "max"}
+		await eventually_async(lambda: on_max in hub.events(), "the conversation given back")
+		assert {"kind": "adopt", "conversation": "c1", "title": "Tests"} in hub.sent
+		assert "cd34" not in made()
+
 		# A sister session whose job is gone, as a restart of the machine may leave it, starts again on its session for a message
 		machine.write("ef56", PROMPT, SAID)
 		gone = {"id": "child-ef56", "title": "Vieille", "runner": "server", "child": "done", "session": "session-ef56"}

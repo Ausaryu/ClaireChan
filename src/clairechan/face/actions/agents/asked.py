@@ -41,8 +41,9 @@ def do(children: Children, message: Asked) -> None:
 			case to_face.AnswerChild(id=child_id, request=request, allowed=allowed, answers=answers):
 				sister_jobs.answer(child_id, request, pool, allowed=allowed, answers=answers)
 			case to_face.ReleaseChild(id=child_id):
+				released = sisters.conversation_of(child_id)
 				sister_jobs.release(child_id, pool)
-				children.changed.emit(to_core.Child(id=child_id, name="", state="released"))
+				children.changed.emit(to_core.Child(id=child_id, name="", state="released", conversation=released))
 			case to_face.RestartChild(id=child_id, model=model, effort=effort, window=window, account=account):
 				choice = Choice.offered(model, effort, autocompact=window)
 				if account:
