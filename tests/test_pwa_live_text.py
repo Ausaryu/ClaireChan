@@ -125,6 +125,8 @@ def test_a_piece_unrolls_little_by_little_even_once_the_reply_told_it_whole(chro
 	shown = "(document.querySelector('.msg.writing')?.innerText || '').length"
 	replied = "[...document.querySelectorAll('.msg.hers')].at(-1).textContent.includes('word119')"
 	with answering(chrome) as phone:
+		# The machines of the CI ask for less motion
+		phone.call("Emulation.setEmulatedMedia", {"features": [{"name": "prefers-reduced-motion", "value": "no-preference"}]})
 		write(phone, "")
 		phone.run(f"window.__seen = []; window.__watch = setInterval(() => window.__seen.push({shown}), 40)")
 		write(phone, text)

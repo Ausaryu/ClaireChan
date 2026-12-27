@@ -82,6 +82,8 @@ def test_a_long_reasoning_counts_its_tokens_and_a_model_that_sends_nothing_stand
 	dots = "getComputedStyle(document.querySelector('.typing span')).animationName"
 	live = "{ kind: 'live', tokens: %d, tasks: 0, quiet: %d }"
 	with opened(chrome, server, touch=screen == "phone") as page:
+		# The machines of the CI ask for less motion
+		page.call("Emulation.setEmulatedMedia", {"features": [{"name": "prefers-reduced-motion", "value": "no-preference"}]})
 		start(page, server.server_port, "c1")
 		page.run(TELL % ("c1", "{ id: 1, kind: 'prompt', text: 'Go', at: Date.now() / 1000 }"))
 		page.run(TELL % ("c1", live % (5300, 2)))
