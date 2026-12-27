@@ -12,6 +12,7 @@ from hub_clients import receive_until, runner, send
 from pc_core import fake, started_core
 from PySide6.QtWidgets import QApplication
 from starlette.testclient import WebSocketTestSession
+from waiting import eventually
 
 import clairechan.app.sessions.remote.session as remote_module
 from clairechan.app.core import Core
@@ -113,4 +114,5 @@ def test_a_session_keeps_the_name_and_the_page_the_others_write_to(
 
 	session.watch.stop()
 	FakePty.spawned[-1].output.put(None)
+	eventually(lambda: site.id not in core.sessions, "the session to end with its test")
 
