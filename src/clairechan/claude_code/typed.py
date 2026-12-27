@@ -27,8 +27,9 @@ def taken(transcript: Path, since: float, *, at_work: bool) -> Iterator[str]:
 	['Et le lint ?']
 	"""
 	for row in rows_from_end(transcript):
-		# A prompt that joined a turn is written with the time of the step before it
-		if row.get("type") != "attachment" and (at := row.get("timestamp")) and datetime.fromisoformat(at).timestamp() < since:
+		# A prompt that joined a turn is written with the time of the step before it, and the summary of a compaction with an older one
+		dated = row.get("type") != "attachment" and not row.get("isCompactSummary")
+		if dated and (at := row.get("timestamp")) and datetime.fromisoformat(at).timestamp() < since:
 			return
 		if text := text_of(row, at_work=at_work):
 			yield text

@@ -2,7 +2,7 @@
 # Imports
 import pyte
 import pytest
-from fake_terminal import FakeTerminal
+from fake_terminal import BOX, FakeTerminal
 from waiting import eventually
 
 from clairechan.claude_code import terminal
@@ -45,6 +45,18 @@ def test_every_text_is_sent_whole_and_once_by_a_box_that_misses_enters_and_holds
 	claude.show_box(f"Compte jusqu'à 100\n{LONG}")
 	type_all(claude, *texts)
 	assert claude.sent == sent
+
+
+def test_a_text_too_tall_for_the_screen_is_sent_by_a_box_that_grows_with_what_it_holds() -> None:
+	class Growing(FakeTerminal):
+		def show_box(self, held: str = "") -> None:
+			self.box = held
+			self.output.put(BOX.format("", ">", held.replace("\n", "\r\n")))
+
+	claude = Growing()
+	claude.show_box()
+	type_all(claude, LONG, "Et le lint ?")
+	assert claude.sent == [LONG, "Et le lint ?"]
 
 
 def test_a_text_the_box_never_shows_as_it_was_typed_is_sent_all_the_same() -> None:

@@ -16,6 +16,10 @@ PIECE: int = 300
 """ How many characters are typed at once: some 800 are a paste, which the model may not take for the user's own words. """
 LONGEST: int = 10_000
 """ The longest text that is typed, which takes 3 s. A longer one is pasted. """
+TALLEST: int = 30
+""" The most rows a typed text takes in the box, which grows until the rule over it leaves a screen of 50. A taller one is pasted. """
+ROW: int = 190
+""" How many characters a row of the box holds, on a screen of 200 columns. """
 PASTE: str = "\x1b[200~{}\x1b[201~"
 PASTED: str = "[Pasted text #"
 """ Starts what the box shows in place of a long paste. """
@@ -136,8 +140,8 @@ def pieces(text: str) -> list[str]:
 
 	>>> pieces("!important\\r\\n"), pieces("Range D:\\\\"), [len(piece) for piece in pieces("a" * 700)]
 	([' !important'], ['Range D:\\\\ '], [300, 300, 100])
-	>>> pieces("a\\tb")[0] == PASTE.format("a\\tb")
-	True
+	>>> [pieces(text) == [PASTE.format(text)] for text in ("a\\tb", "a\\n" * 30 + "b", "a\\n" * 29 + "b")]
+	[True, True, False]
 	"""
 	text = UNTYPED.sub("", "\n".join(text.splitlines()))
 	if text.startswith(STARTS):
@@ -146,7 +150,7 @@ def pieces(text: str) -> list[str]:
 	if text.endswith("\\"):
 		text += " "
 	# A tab completes the name of a file
-	if "\t" in text or len(text) > LONGEST:
+	if "\t" in text or len(text) > LONGEST or sum(1 + len(line) // ROW for line in text.split("\n")) > TALLEST:
 		return [PASTE.format(text)]
 	return [text[at:at + PIECE] for at in range(0, len(text), PIECE)]
 

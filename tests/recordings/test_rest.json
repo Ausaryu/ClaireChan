@@ -1,11 +1,17 @@
 {
+	"test_a_claude_code_that_goes_on_taking_no_prompt_is_replaced_by_one_told_it_again": [
+		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [str], updated: number}], focused: str}"
+	],
 	"test_a_compaction_is_left_to_run_though_the_transcript_tells_nothing_of_it": [
 		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}"
 	],
 	"test_a_turn_whose_end_no_hook_told_ends_on_the_hub_too": [
 		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}"
 	],
-	"test_the_end_of_a_command_a_turn_read_leaves_the_session_free_for_what_comes_next": [
+	"test_the_end_of_a_command_a_turn_read_leaves_the_session_free_for_what_comes_next[compacted0]": [
+		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [str], updated: number}], focused: str}"
+	],
+	"test_the_end_of_a_command_a_turn_read_leaves_the_session_free_for_what_comes_next[compacted1]": [
 		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [str], updated: number}], focused: str}"
 	],
 	"test_what_waits_for_a_turn_that_never_starts_goes_by_itself_and_a_prompt_nobody_read_is_told_again_once": [

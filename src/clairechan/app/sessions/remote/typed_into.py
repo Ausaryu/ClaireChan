@@ -9,6 +9,7 @@ from functools import partial
 from pathlib import Path
 from typing import override
 
+import stouputils as stp
 from PySide6.QtCore import QTimer, Signal
 from winpty import PtyProcess
 
@@ -23,6 +24,8 @@ from clairechan.hub_protocol.events import with_pictures
 LOG: logging.Logger = logging.getLogger("clairechan")
 SUBMIT_WAIT_MS: int = 15_000
 """ How long a typed prompt may take to start a turn before the session counts as stuck on something on its screen. """
+STUCK_WAIT_MS: int = 15_000
+""" How long a stuck session has to take the prompt once told so, before its Claude Code is replaced. """
 COMMAND_WAIT_MS: int = 2000
 """ How long a command has to start a turn or a compaction before what the screen shows is what it did. """
 REST_CHECK_MS: int = 5000
@@ -103,6 +106,17 @@ class TypedSession(Session):
 		self.stuck.emit(self, terminal.bottom(screen := self.text()))
 		if not terminal.takes_input(screen):
 			self.pty.write(terminal.ESCAPE)
+		if self.typist.waiting:
+			QTimer.singleShot(STUCK_WAIT_MS, partial(self.end_stuck, pty, self.typist.waiting[0]))
+
+	def end_stuck(self, pty: PtyProcess, text: str) -> None:
+		""" Kills a Claude Code that still does not take the text: `CutTurns` starts another after its death, and tells it again. """
+		if pty is self.closed or pty is not self.pty or self.busy or not self.taking or text not in self.typist.waiting:
+			return
+		LOG.warning("The session of the conversation %s takes no prompt: its Claude Code is ended", self.conversation.id[:8])
+		self.taking = False
+		self.typing.stop()
+		stp.kill_process_tree(self.pid())
 
 	@override
 	def on_hook(self, event: hooks.Event) -> None:

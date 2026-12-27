@@ -12,11 +12,13 @@ from fake_terminal import FakePty
 from pc_core import started_core
 from PySide6.QtWidgets import QApplication
 from stouputils.typing import JsonDict
+from waiting import eventually
 
 import clairechan.app.sessions.remote.session as remote_module
 from clairechan.app.core import Core
 from clairechan.app.hub_link.bridge import HubBridge
 from clairechan.app.hub_link.link import HubLink
+from clairechan.app.sessions import cut
 from clairechan.app.sessions.remote import typed_into
 from clairechan.app.sessions.remote.session import RemoteSession
 from clairechan.hub_protocol import to_hub
@@ -25,6 +27,11 @@ from clairechan.hub_protocol.handoff import told_again
 # Constants
 NOTICE: str = "<task-notification>Done</task-notification>"
 ENDED: JsonDict = {"type": "system", "subtype": "turn_duration", "durationMs": 1500}
+SUMMARY: JsonDict = {
+	"type": "user", "isCompactSummary": True, "message": {"content": "This session is being continued"},
+	"timestamp": "2026-01-01T00:00:00Z",
+}
+""" What a compaction during a turn writes, dated from before that turn. """
 
 
 # Classes
@@ -42,7 +49,7 @@ class Bench:
 
 	def write(self, *rows: JsonDict, ago_s: float = 60) -> None:
 		at = (datetime.now(UTC) - timedelta(seconds=ago_s)).isoformat()
-		self.transcript.write_text("\n".join(json.dumps(row | {"timestamp": at}) for row in rows), encoding="utf-8")
+		self.transcript.write_text("\n".join(json.dumps({"timestamp": at} | row) for row in rows), encoding="utf-8")
 
 	def hook(self, name: str, **fields: object) -> None:
 		self.core.on_hook(self.session.conversation.id, event(name, transcript_path=str(self.transcript), **fields))
@@ -78,12 +85,13 @@ def bench(app: QApplication, tmp_path: Path, session_files: None, monkeypatch: p
 	FakePty.spawned[-1].output.put(None)
 
 
-def test_the_end_of_a_command_a_turn_read_leaves_the_session_free_for_what_comes_next(bench: Bench) -> None:
+@pytest.mark.parametrize("compacted", [[], [SUMMARY]])
+def test_the_end_of_a_command_a_turn_read_leaves_the_session_free_for_what_comes_next(bench: Bench, compacted: list[JsonDict]) -> None:
 	bench.core.type("Range.")
 	bench.hook("UserPromptSubmit", prompt="Range.")
 	bench.hook("UserPromptSubmit", prompt=NOTICE)
 	read = {"type": "queued_command", "prompt": NOTICE, "origin": {"kind": "task-notification"}}
-	bench.write(user("Range."), {"type": "attachment", "attachment": read}, {"type": "assistant"}, ago_s=0)
+	bench.write(user("Range."), {"type": "attachment", "attachment": read}, *compacted, {"type": "assistant"}, ago_s=0)
 	bench.hook("Stop", last_assistant_message="Rangé.")
 	assert not bench.session.busy
 
@@ -104,6 +112,28 @@ def test_what_waits_for_a_turn_that_never_starts_goes_by_itself_and_a_prompt_nob
 	session.check_rest()
 	assert list(session.typist.waiting) == [told_again(["Et le lint ?"]), "Puis commit."]
 	assert session.conversation.unanswered == ["Et le lint ?", "Puis commit."]
+
+
+def test_a_claude_code_that_goes_on_taking_no_prompt_is_replaced_by_one_told_it_again(
+	bench: Bench, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+	core, stuck = bench.core, bench.session
+	frozen = FakePty.spawned[-1]
+
+	def kill(_pid: int) -> None:
+		frozen.output.put(None)
+
+	monkeypatch.setattr(stp, "kill_process_tree", kill)
+	for name in ("SUBMIT_WAIT_MS", "STUCK_WAIT_MS"):
+		monkeypatch.setattr(typed_into, name, 0)
+	monkeypatch.setattr(cut, "HUB_WAIT_MS", 0)
+	stuck.started_at -= cut.SESSION_RETRY_S
+	core.type("Range.")
+	eventually(lambda: core.focused() is not stuck and core.focused().occupied, "another Claude Code to be told the prompt")
+	replacing = core.focused()
+	assert isinstance(replacing, RemoteSession)
+	assert list(replacing.typist.waiting) == [told_again(["Range."])]
+	replacing.close()
 
 
 def test_a_turn_whose_end_no_hook_told_ends_on_the_hub_too(bench: Bench) -> None:
