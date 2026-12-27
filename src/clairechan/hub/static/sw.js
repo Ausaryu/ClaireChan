@@ -38,12 +38,12 @@ worker.addEventListener("push", (event) => {
 
 worker.addEventListener("notificationclick", (event) => {
 	event.notification.close();
-	const url = `/#conversation=${encodeURIComponent(event.notification.data?.conversation || "")}`;
+	const conversation = event.notification.data?.conversation || "";
 	event.waitUntil(
 		worker.clients.matchAll({ type: "window" }).then((windows) => {
 			const open = windows[0];
-			if (!open) return worker.clients.openWindow(url);
-			open.postMessage({ kind: "open", conversation: event.notification.data?.conversation || "" });
+			if (!open) return worker.clients.openWindow(conversation ? `/c/${conversation}` : "/");
+			open.postMessage({ kind: "open", conversation });
 			return open.focus();
 		}),
 	);
@@ -55,11 +55,12 @@ worker.addEventListener("fetch", (event) => {
 		return;
 	}
 	// The network first, past the browser's cache so that a page never mixes two versions, the shell when the hub is out of reach.
-	// Only a good answer replaces the kept copy, never the error of a hub that restarts.
+	// Only a good answer replaces the kept copy, never the error of a hub that restarts. The page, the same at each of its
+	// addresses, is kept once, at "/".
 	event.respondWith(
 		fetch(event.request, { cache: "no-cache" })
 			.then((response) => {
-				if (response.ok) {
+				if (response.ok && (event.request.mode !== "navigate" || url.pathname === "/")) {
 					const copy = response.clone();
 					caches.open(SHELL).then((cache) => cache.put(event.request, copy));
 				}

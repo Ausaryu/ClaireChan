@@ -328,6 +328,7 @@ export const fr = {
 	offline: "Le hub est injoignable : cet appareil réessaie. Vérifie que Tailscale ou le VPN y accède.",
 	removedConversation: "Conversation supprimée",
 	loadFailed: "La conversation n'a pas pu être chargée ({0}) : rouvre-la dans un instant.",
+	conversationGone: "Le hub n'a pas cette conversation : elle a été supprimée, ou son adresse est fausse.",
 	fromAgent: "Message d'un agent",
 	views: "Vues",
 	conversation: "Conversation",

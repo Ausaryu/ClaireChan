@@ -18,17 +18,19 @@ import { showTasks } from "./tasks.js";
 import { listen, unlockVoice } from "./voice.js";
 import { cancelDictation, deliberate, finishDictation, startDictation } from "./dictation.js";
 import { wireCall } from "./call.js";
-import { showMaps, wireMaps } from "./maps/page.js";
+import { visited } from "./address.js";
+import { showMap, showMaps, wireMaps } from "./maps/page.js";
 import { showLive, wireLive } from "./live/page.js";
 import { wireBack } from "./back.js";
 
 const UPDATE_CHECK_MS = 5 * 60 * 1000;
 const CHILD_HEIGHT = "claire.childHeight";
+const VIEWS = { "": () => showPage(""), maps: showMaps, live: () => showLive(), consumption: showConsumption, settings: () => showSettings(true) };
 
 function swipeRight() {
 	if (!PHONE.matches || $("drawer").classList.contains("open")) return;
 	if (state.page === "maps") $($("map-versions").hidden ? "map-back" : "map-history").click();
-	else if (state.page) showPage("");
+	else if (state.page) showPage("", "leave");
 }
 
 function swipeLeft() {
@@ -134,7 +136,7 @@ function wire() {
 	$("open-settings").onclick = () => showSettings(true);
 	$("close-settings").onclick = () => showSettings(false);
 	$("open-consumption").onclick = showConsumption;
-	$("close-consumption").onclick = () => showPage("");
+	$("close-consumption").onclick = () => showPage("", "leave");
 	$("toggle-context").onclick = toggleContext;
 	$("close-context").onclick = toggleContext;
 	ROOMY.addEventListener("change", () => {
@@ -146,8 +148,8 @@ function wire() {
 	$("open-live").onclick = () => showLive();
 	wireLive();
 	wireBack();
-	const views = { "": () => showPage(""), maps: showMaps, live: () => showLive(), consumption: showConsumption, settings: () => showSettings(true) };
-	for (const button of $("views").querySelectorAll("button")) button.onclick = views[button.dataset.view];
+	for (const button of $("views").querySelectorAll("button")) button.onclick = VIEWS[button.dataset.view];
+	addEventListener("popstate", showAddress);
 	/** @type {HTMLSelectElement} */
 	const span = $("usage-span");
 	for (const option of span.options) option.textContent = t("lastDays", option.value);
@@ -219,29 +221,40 @@ function wire() {
 		state.token = token.value.trim();
 		save(TOKEN_KEY, state.token);
 		connect();
+		showAddress();
 	};
+}
+
+// Shows what the tab's address names, as it opens or as the browser goes back or forward to it
+function showAddress() {
+	const [, page, id = ""] = location.pathname.split("/");
+	const conversation = page === "c" ? id : "";
+	if (page === "maps") showMap(id);
+	else if (page && page !== "c") VIEWS[page]();
+	else if (conversation === state.current) showPage("");
+	else open(conversation);
 }
 
 export function start() {
 	wire();
 	// A pairing QR code opens the page with the token after the #, which never reaches the server: kept, then taken out of the address.
-	// A notification opens it with its conversation there.
+	// A notification of an earlier service worker opens it with its conversation there.
 	const fromLink = new URLSearchParams(location.hash.slice(1)).get("token");
 	const fromNotification = new URLSearchParams(location.hash.slice(1)).get("conversation");
-	if (fromNotification) {
-		save(CURRENT_KEY, fromNotification);
-		window.history.replaceState(null, "", location.pathname);
-	}
+	if (fromNotification) window.history.replaceState(null, "", `/c/${fromNotification}`);
 	if (fromLink) {
 		save(TOKEN_KEY, fromLink);
 		window.history.replaceState(null, "", location.pathname);
 	}
 	state.token = fromLink || load(TOKEN_KEY);
-	state.current = load(CURRENT_KEY);
+	state.current = location.pathname.startsWith("/c/") ? location.pathname.split("/")[2] : load(CURRENT_KEY);
+	if (location.pathname === "/") visited("replace");
 	state.places = JSON.parse(load(PLACES_KEY) || "{}");
 	renderAll();
-	if (state.token) connect();
-	else /** @type {HTMLDialogElement} */ ($("pairing")).showModal();
+	if (state.token) {
+		connect();
+		showAddress();
+	} else /** @type {HTMLDialogElement} */ ($("pairing")).showModal();
 	watchVersion();
 	showSubscription();
 }

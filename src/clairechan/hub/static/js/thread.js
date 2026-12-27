@@ -41,6 +41,7 @@ export function renderThread(append = false) {
 		const waiting = state.loaded.has(state.current) ? t("noMessages") : t("loading");
 		if (state.unreachable.has(state.current)) empty.append(face, element("div", "alert", t("loadFailed", state.unreachable.get(state.current))));
 		else empty.append(face, element("div", "", state.current ? waiting : t("whatAbout")));
+		if (state.missing) empty.append(element("div", "alert", t("conversationGone")));
 		if (!state.current) empty.append(machineCards());
 		thread.replaceChildren(empty);
 		return;

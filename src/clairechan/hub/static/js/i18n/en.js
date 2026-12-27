@@ -328,6 +328,7 @@ export const en = {
 	offline: "The hub is unreachable: this device keeps trying. Check that Tailscale or the VPN reaches it.",
 	removedConversation: "Deleted conversation",
 	loadFailed: "The conversation could not be loaded ({0}): open it again in a moment.",
+	conversationGone: "The hub has no such conversation: it was deleted, or its address is wrong.",
 	fromAgent: "Message from an agent",
 	views: "Views",
 	conversation: "Conversation",

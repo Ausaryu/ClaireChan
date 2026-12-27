@@ -179,7 +179,14 @@ def add_pages(app: FastAPI, hub: Hub) -> None:
 	Its manifest and its icons `/face.png`, `/icon.png` and `/favicon.ico` take her name and face once the PC told them. """
 	app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
+	# The same page at each of its addresses, which only its script reads
 	@app.get("/")
+	@app.get("/c/{_conversation}")
+	@app.get("/maps/{_map}")
+	@app.get("/maps")
+	@app.get("/live")
+	@app.get("/consumption")
+	@app.get("/settings")
 	async def index() -> FileResponse:
 		return FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-cache"})
 

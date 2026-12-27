@@ -1,10 +1,11 @@
 // @ts-check
 
-import { load, save } from "../state.js";
+import { load, save, state } from "../state.js";
 import { $ } from "../dom.js";
 import { ask } from "../dialog.js";
 import { t } from "../i18n.js";
 import { api, reason } from "../hub.js";
+import { nameTab, visited } from "../address.js";
 import { showPage } from "../conversations.js";
 import { works } from "../live/works.js";
 import { branch, idea, map, received, redo, replay, show, undo } from "./model.js";
@@ -28,8 +29,6 @@ import { wireExport } from "./export.js";
 const MAP_KEY = "claire.map";
 const KEEP_MS = 500;
 
-// The map the user asked for last, which one still being read may no longer be
-let wanted = "";
 let keeping = 0;
 
 export function wireMaps() {
@@ -72,7 +71,7 @@ export function wireMaps() {
 	$("map-fit").onclick = () => fit();
 	$("map-zoom-in").onclick = () => zoom(1.2);
 	$("map-zoom-out").onclick = () => zoom(1 / 1.2);
-	$("map-back").onclick = () => (map.id ? closeMap() : showPage(""));
+	$("map-back").onclick = () => (map.id ? closeMap() : showPage("", "leave"));
 	$("map-new").onclick = newMap;
 	/** @type {HTMLInputElement} */
 	const file = $("map-import");
@@ -112,12 +111,19 @@ function keepOpen() {
 	if (map.root && !map.past) keep(map.id, { revision: map.revision, ideas: branch(map.root).map(idea) });
 }
 
-export async function showMaps() {
+/**
+ * Shows the page on a map, or on the list without one
+ * @param {string} id
+ */
+export async function showMap(id) {
+	state.map = id;
 	showPage("maps");
-	const last = load(MAP_KEY);
-	if (last && !map.id) openMap(last);
-	else if (!map.id) listMaps();
+	if (id && map.id !== id) await openMap(id);
+	else if (!id && map.id) closeMap();
+	else if (!id) listMaps();
 }
+
+export const showMaps = () => showMap(state.map || load(MAP_KEY));
 
 /**
  * Shows the idea a session works on in its map, the one that folds it when it is in a folded branch
@@ -125,8 +131,7 @@ export async function showMaps() {
  * @param {string} ideaId
  */
 export async function showIdea(mapId, ideaId) {
-	showPage("maps");
-	if (map.id !== mapId) await openMap(mapId);
+	await showMap(mapId);
 	const shown = map.id === mapId && visible(ideaId);
 	if (!shown) return;
 	select(shown);
@@ -139,10 +144,8 @@ export async function showIdea(mapId, ideaId) {
  * @param {string} name The name of its session
  */
 export function pickIdea(conversation, name, mapId = "") {
-	if (mapId && map.id !== mapId) {
-		showPage("maps");
-		openMap(mapId);
-	} else showMaps();
+	if (mapId) showMap(mapId);
+	else showMaps();
 	pickWork(conversation, name);
 }
 
@@ -161,7 +164,8 @@ async function newMap() {
 
 // Shows a map as this device last knew it, then as the hub has it once the hub has the changes made here
 async function openMap(id) {
-	wanted = id;
+	state.map = id;
+	visited();
 	const held = map.id !== id && kept(id);
 	if (held) display(id, held);
 	let data;
@@ -174,17 +178,19 @@ async function openMap(id) {
 			// A change made meanwhile may be missing from what was read
 		} while (sent.size !== known);
 	} catch (error) {
-		if (wanted !== id) return;
+		if (state.map !== id) return;
 		status(error.status ? reason(error) : t("mapOffline"));
 		if (error.status ? error.status !== 404 : map.id === id) return;
-		if (map.id) closeMap();
+		if (map.id) closeMap("replace");
 		else {
+			state.map = "";
+			visited("replace");
 			save(MAP_KEY, "");
 			listMaps();
 		}
 		return;
 	}
-	if (wanted === id && !map.past && (map.id !== id || data.revision !== map.revision)) display(id, data);
+	if (state.map === id && !map.past && (map.id !== id || data.revision !== map.revision)) display(id, data);
 }
 
 /** @param {string} id @param {{ revision: number, ideas: import("./model.js").Idea[] }} data */
@@ -201,13 +207,16 @@ function display(id, { revision, ideas }) {
 	$("map-area").hidden = false;
 	map.changed();
 	$("map-title").textContent = idea(map.root)?.title.split("\n")[0] || t("mapUntitled");
+	nameTab();
 	if (!first) return;
 	fit();
 	hold(board.aim);
 }
 
-function closeMap() {
-	wanted = "";
+/** @param {"replace" | "leave"} how */
+function closeMap(how = "leave") {
+	state.map = "";
+	visited(how);
 	hideHistory();
 	keepOpen();
 	redraw(map.id);
@@ -228,8 +237,9 @@ function closeMap() {
 export function onMaps(message) {
 	setMaps(message.maps);
 	const open = message.maps.find((entry) => entry.id === map.id && !entry.deleted);
-	if (map.id && !open) closeMap();
+	if (map.id && !open) closeMap("replace");
 	else if (open) $("map-title").textContent = open.title.split("\n")[0] || t("mapUntitled");
+	nameTab();
 }
 
 /** @param {Protocol.ToClient.MapChanged} message */
@@ -242,6 +252,6 @@ export function onMapChanged(message) {
 export function onHello() {
 	if (map.id && !map.past) openMap(map.id);
 	else flush();
-	if (!map.id && !wanted && !$("maps").hidden) listMaps();
+	if (!map.id && !state.map && !$("maps").hidden) listMaps();
 }
 

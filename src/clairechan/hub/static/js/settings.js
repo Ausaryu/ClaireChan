@@ -50,7 +50,7 @@ export function zonePicker() {
 
 export function showSettings(shown) {
 	if (shown) $("confirmations").replaceChildren(element("h3", "", t("confirmations")), ...confirmationSettings());
-	showPage(shown ? "settings" : "");
+	showPage(shown ? "settings" : "", shown ? "push" : "leave");
 }
 
 // Her tools: the PC's matrix, a switch per themed group, per group of actions or MCP server in it, and per tool.

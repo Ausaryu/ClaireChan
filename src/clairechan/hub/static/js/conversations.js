@@ -12,9 +12,9 @@ import { renderUsage } from "./usage.js";
 import { accountPicker } from "./accounts.js";
 import { contextOpen, placeContext, refreshContext, renderGauge } from "./context.js";
 import { chosen, machineBadge, machineMover, machineName, machinePicker, modelPickers, renderRunners } from "./machines.js";
-import { showSettings } from "./settings.js";
 import { listen } from "./voice.js";
 import { renderCall } from "./call.js";
+import { nameTab, visited } from "./address.js";
 
 // A child session Claire started in the background: read only, told by the PC as it runs, then ends or fails
 const CHILD_STATES = { running: "childRunning", done: "childDone", failed: "childFailed" };
@@ -54,8 +54,12 @@ export function title(conversation) {
 
 // Conversations
 
-// The settings or the consumption take the place of the conversation, until one is opened or the back button pressed
-export function showPage(page) {
+/**
+ * The settings or the consumption take the place of the conversation, until one is opened or the back button pressed
+ * @param {string} page
+ * @param {"push" | "replace" | "leave"} [how] What becomes of the tab's history, as `visited` has it
+ */
+export function showPage(page, how) {
 	state.page = page;
 	for (const id of ["settings", "consumption", "maps", "live"]) $(id).hidden = id !== page;
 	document.querySelector("main").hidden = Boolean(page);
@@ -68,11 +72,24 @@ export function showPage(page) {
 	renderCall();
 	placeContext();
 	closeDrawer();
+	visited(how);
 }
 
-export async function open(id, through = 0) {
-	showSettings(false);
-	state.current = id;
+// The conversation an address or a link names, or the new one, which tells that it is gone once the hub said those it has
+export function known(id) {
+	state.missing = state.greeted && Boolean(id) && !state.conversations.has(id);
+	return state.missing ? "" : id;
+}
+
+/** @param {string} id @param {number} [through] @param {"push" | "replace"} [how] */
+export async function open(id, through = 0, how) {
+	state.current = known(id);
+	showPage("", state.missing ? "replace" : how);
+	await resume(state.current, through);
+}
+
+// Shows a conversation again, under the page that may cover it
+export async function resume(id, through = 0) {
 	state.pending = null;
 	save(CURRENT_KEY, id);
 	listen();
@@ -329,6 +346,7 @@ export function renderList() {
 export function renderBar() {
 	const conversation = state.conversations.get(state.current);
 	$("title").textContent = title(conversation);
+	nameTab();
 	for (const id of ["call", "tasks", "session-messages", "rename", "delete", "more", "toggle-context"]) $(id).hidden = !conversation;
 	renderCall();
 	placeContext();

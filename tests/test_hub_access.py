@@ -27,6 +27,9 @@ def test_the_pwa_is_served_with_headers_that_let_it_run_only_its_own_files(clien
 	assert client.get("/sw.js").headers["content-type"].startswith("text/javascript")
 	assert client.get("/sw.js").text.startswith("const SHELL = ")
 	assert client.get("/static/icon-192.png").status_code == 200
+	for address in ("/c/secret", "/c/..%5Csw.js", "/live", "/maps", "/maps/secret", "/consumption", "/settings"):
+		assert client.get(address).content == page.content
+	assert client.get("/c/a/b").status_code == client.get("/unknown").status_code == 404
 
 
 def test_only_a_paired_device_of_the_right_role_from_the_vpn_gets_in(store: Store, tmp_path: Path) -> None:

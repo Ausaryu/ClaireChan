@@ -4,6 +4,7 @@ import { $, element } from "../dom.js";
 import { confirmAction } from "../dialog.js";
 import { ago, moment, t, when } from "../i18n.js";
 import { api, reason } from "../hub.js";
+import { nameTab } from "../address.js";
 import { works, workersOn } from "../live/works.js";
 import { keepList, keptList, sketched } from "./outbox.js";
 import { dueLabel, dueState } from "./view.js";
@@ -58,6 +59,7 @@ export async function listMaps() {
 	$("maps-list").hidden = false;
 	$("map-area").hidden = true;
 	$("map-title").textContent = t("maps");
+	nameTab();
 	// The maps as this device last knew them, until the hub answers or in its place
 	listed = keptList();
 	if (listed.length) renderList();
