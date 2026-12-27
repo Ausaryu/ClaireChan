@@ -7,6 +7,7 @@ It waits for a `control_response`.
 """
 # Imports
 import logging
+import math
 import time
 from collections.abc import Sequence
 from concurrent.futures import Future, wait
@@ -19,7 +20,8 @@ from stouputils.typing import JsonDict
 from clairechan.app import loop
 from clairechan.app.sessions import session
 from clairechan.app.sessions.prompt import SYSTEM_PROMPT
-from clairechan.claude_code import COMPACTED, hooks, stream
+from clairechan.claude_code import COMPACTED, hooks, partial, queued, stream
+from clairechan.codex import protocol
 from clairechan.config import Config
 from clairechan.conversations.permission import refusal
 from clairechan.engines.codex_process import CodexProcess
@@ -40,11 +42,12 @@ class HeadlessProcess(Process):
 
 	@override
 	async def start(self) -> None:
-		await self.launch([*session.COMMAND, *stream.OPTIONS, *self.options], self.variables, errors=True)
+		await self.launch([*session.COMMAND, *stream.OPTIONS, partial.FLAG, *self.options], self.variables, errors=True)
 
 	@override
-	async def send(self, text: str, images: Sequence[stream.Image] = ()) -> None:
-		await self.write(stream.prompt(text, images))
+	async def ensure_started(self) -> None:
+		if self.process is None and math.isinf(self.started_at):
+			await super().ensure_started()
 
 	@override
 	def parse(self, line: str) -> list[stream.Event]:
@@ -70,11 +73,45 @@ class HeadlessProcess(Process):
 				await super().on_message(message)
 
 
+class DesktopCodex(CodexProcess):
+	""" Codex as her PC runs it: it tells each prompt it takes up, as the hook of a Claude Code does. """
+
+	async def run(self, text: str | None = None, images: Sequence[stream.Image] = (), prompt: str = "") -> None:
+		""" Starts Codex, then sends it a prompt if any. One that fails ends, as its session starts another one. """
+		try:
+			if text is None:
+				await self.ensure_started()
+				return
+
+			if text == "/compact":
+				await self.report(to_hub.Prompt(text=text))
+			await self.send(text, images, prompt)
+		except (OSError, ValueError, TimeoutError) as error:
+			if not self.closed:
+				await self.report(to_hub.Failed(text=str(error) or "Codex timed out"))
+				await self.close()
+				await self.listener(self, to_hub.Died())
+
+	@override
+	async def report(self, told: Told) -> None:
+		# An older Codex tells none of those it read, all of them once its turn ends
+		if isinstance(told, to_hub.Reply | to_hub.Failed) and not self.unread.followed:
+			for given in list(self.unread.waiting.values()):
+				await super().report(to_hub.Prompt(text=given.text))
+		await super().report(told)
+
+	@override
+	async def on_message(self, message: protocol.Message) -> None:
+		if isinstance(message, queued.Read) and (given := self.unread.waiting.get(message.name)):
+			await self.report(to_hub.Prompt(text=given.text))
+		await super().on_message(message)
+
+
 @stp.inheritable
 class StreamSession(session.Session):
 	""" The default engine: a headless `claude --print` in stream-json, its permission requests asked on its own pipes. """
 	intro = SYSTEM_PROMPT
-	process: HeadlessProcess | CodexProcess
+	process: HeadlessProcess | DesktopCodex
 
 	@override
 	def launch(self, options: list[str], folder: Path, variables: dict[str, str]) -> None:
@@ -83,7 +120,7 @@ class StreamSession(session.Session):
 		self.compacting = False
 		""" Whether the next reply ends a manual compaction. """
 		if self.account.engine == "codex":
-			self.process = CodexProcess(
+			self.process = DesktopCodex(
 				self.conversation.id, self.conversation.session, self.account, "pc", loop.tell, str(folder), self.hub_servers,
 			)
 			self.process.tools_url = self.tools_url
@@ -95,9 +132,9 @@ class StreamSession(session.Session):
 			)
 		self.process.choice, self.process.permission_wait_s = self.choice, self.permission_wait_s
 		self.process.idle = bool(self.conversation.parent)
-		if isinstance(self.process, CodexProcess):
+		if isinstance(self.process, DesktopCodex):
 			self.started.clear()
-			loop.submit(self.process.run_desktop())
+			loop.submit(self.process.run())
 			return
 
 		loop.submit(self.process.ensure_started()).result(START_WAIT_S)
@@ -109,8 +146,9 @@ class StreamSession(session.Session):
 		wait([self.close()], loop.CLOSE_WAIT_S)
 		self.start(config)
 
-	def on_told(self, told: Told) -> None:
+	def on_told(self, told: Told, left: list[str]) -> None:
 		""" Follows what its Claude Code told on the loop, which the core hands it on the Qt thread. """
+		self.left = left
 		match told:
 			case stream.Started(model=model):
 				self.model = model
@@ -122,10 +160,13 @@ class StreamSession(session.Session):
 			case _:
 				pass
 		self.happened.emit(self, told)
-		if isinstance(told, to_hub.Reply | to_hub.Failed) and self.stopping:
+		if not isinstance(told, to_hub.Reply | to_hub.Failed):
+			return
+		if self.stopping:
 			self.stopping = self.busy = self.taking = False
 			self.active_at = time.monotonic()
 			self.stopped.emit(self)
+		self.taking = self.taking or bool(left)
 
 	@override
 	def on_hook(self, event: hooks.Event) -> None:
@@ -136,10 +177,8 @@ class StreamSession(session.Session):
 	@override
 	def send(self, prompt: str, images: Sequence[stream.Image] = ()) -> None:
 		self.taking = True
-		if isinstance(self.process, CodexProcess):
-			loop.submit(self.process.run_desktop(self.before_prompt(prompt), images))
-		else:
-			loop.submit(self.process.send(self.before_prompt(prompt), images))
+		give = self.process.run if isinstance(self.process, DesktopCodex) else self.process.send
+		loop.submit(give(self.before_prompt(prompt), images, prompt))
 
 	@override
 	def stop(self) -> None:

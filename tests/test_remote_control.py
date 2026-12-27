@@ -3,7 +3,6 @@ its permission dialogs answered through the hook server. """
 # Imports
 import base64
 import json
-import queue
 import subprocess
 import sys
 import threading
@@ -13,11 +12,11 @@ from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
-from typing import ClassVar, Self
 
 import pytest
 import stouputils as stp
 from claude_hooks import body, event
+from fake_terminal import FakePty
 from PySide6.QtCore import QObject
 from PySide6.QtWidgets import QApplication
 from stouputils.typing import JsonDict
@@ -26,7 +25,7 @@ from waiting import eventually
 import clairechan.app.sessions.remote.session as remote_module
 import clairechan.app.sessions.session as session_module
 from clairechan.app.sessions.hook_server import HookServer
-from clairechan.app.sessions.remote import turns
+from clairechan.app.sessions.remote import turns, typed_into
 from clairechan.app.sessions.remote.session import RemoteSession
 from clairechan.app.sessions.remote.workers import HELD, work
 from clairechan.app.sessions.session import Session
@@ -44,40 +43,6 @@ FAKE_CLAUDE: Path = Path(__file__).with_name("fake_claude.py")
 RUN: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run
 """ Runs a process, which a test replaces to record what it runs. """
 READY: str = "Remote Control active https://claude.ai/code/session_01AbC\r\n"
-
-
-# Classes
-class FakePty:
-	""" Stands in for the pseudo-terminal: draws what a test gives it, keeps what the session types, ends on None. """
-	spawned: ClassVar[list[FakePty]] = []
-
-	def __init__(self, argv: list[str]) -> None:
-		self.argv = argv
-		self.output: queue.Queue[str | None] = queue.Queue()
-		self.typed: list[str] = []
-		self.alive = True
-		self.pid = 0
-
-	@classmethod
-	def spawn(cls, argv: list[str], **_options: object) -> Self:
-		pty = cls(argv)
-		cls.spawned.append(pty)
-		return pty
-
-	def isalive(self) -> bool:
-		return self.alive
-
-	def read(self, _size: int) -> str:
-		if (text := self.output.get()) is None:
-			self.alive = False
-			raise EOFError
-		return text
-
-	def write(self, text: str) -> None:
-		self.typed.append(text)
-
-	def close(self, **_options: object) -> None:
-		self.alive = False
 
 
 # Functions
@@ -111,7 +76,8 @@ def wait_s() -> float:
 def session(
 	server: HookServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, session_files: None, wait_s: float,
 ) -> Iterator[RemoteSession]:
-	""" The session on a `FakePty` that already shows Remote Control's address, its hooks followed as the core does. """
+	""" The session on a `FakePty` that already shows Remote Control's address, then its prompt box,
+	its hooks followed as the core does. """
 	monkeypatch.setattr(remote_module, "PtyProcess", FakePty)
 	monkeypatch.setattr(stp, "kill_process_tree", kill_nothing)
 	FakePty.spawned.clear()
@@ -123,6 +89,7 @@ def session(
 
 	server.posted.connect(follow)
 	FakePty.spawned[-1].output.put(READY)
+	FakePty.spawned[-1].show_box()
 	yield session
 	join_turns()
 	session.close()
@@ -217,10 +184,10 @@ def test_the_stop_hooks_of_a_turn_run_until_its_transcript_holds_their_end(
 	assert not session.stop_hooks_running()
 
 
-def test_a_prompt_is_typed_then_entered_and_one_that_starts_no_turn_shows_the_screen(
+def test_a_prompt_that_starts_no_turn_shows_the_screen_and_is_typed_once_the_dialog_over_the_box_is_closed(
 	app: QApplication, session: RemoteSession, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-	monkeypatch.setattr(remote_module, "SUBMIT_WAIT_MS", 600)
+	monkeypatch.setattr(typed_into, "SUBMIT_WAIT_MS", 200)
 	eventually(session.started.is_set, "the session to start")
 	stuck: list[str] = []
 
@@ -228,10 +195,15 @@ def test_a_prompt_is_typed_then_entered_and_one_that_starts_no_turn_shows_the_sc
 		stuck.append(screen)
 
 	session.stuck.connect(on_stuck)
+	pty = FakePty.spawned[-1]
+	pty.output.put(f"\x1b[2J\x1b[H What's new\r\n {terminal.PROMPT} 1. Close\r\n")
+	eventually(lambda: "What's new" in session.text(), "the dialog to be shown")
 	session.send("hello")
 	eventually(lambda: stuck, "the screen she is stuck on")
-	assert FakePty.spawned[-1].typed == ["hello", "\r"]
-	assert "Remote Control active" in stuck[0]
+	assert "What's new" in stuck[0]
+	assert pty.keys == [terminal.ESCAPE]
+	pty.show_box()
+	eventually(lambda: pty.sent == ["hello"], "the prompt to be typed")
 
 	# The conversation would wait for that turn forever: a stop ends it
 	stopped: list[Session] = []
@@ -240,17 +212,52 @@ def test_a_prompt_is_typed_then_entered_and_one_that_starts_no_turn_shows_the_sc
 	assert stopped == [session]
 	assert not session.occupied
 
-	# One stopped before that wait ended is not stuck
+	# One stopped before that wait ended is not stuck, nor typed
 	session.send("hello again")
 	session.stop()
-	session.check_submitted(session.submitted)
+	session.check_submitted(session.pty, session.submitted)
 	assert len(stuck) == 1
+	session.send("Range.")
+	eventually(lambda: pty.sent == ["hello", "Range."], "the last prompt to be typed")
+
+
+def test_prompts_sent_during_a_turn_are_each_entered_though_a_busy_claude_code_misses_an_enter(
+	app: QApplication, session: RemoteSession,
+) -> None:
+	eventually(session.started.is_set, "the session to start")
+	pty = FakePty.spawned[-1]
+	pty.missed = 1
+	session.on_hook(event("UserPromptSubmit", prompt="Lance les tests."))
+	session.send("Et le lint ?")
+	session.send("Puis commit.")
+	session.on_hook(event("Stop", last_assistant_message="Fini."))
+	assert session.occupied
+	eventually(lambda: pty.sent == ["Et le lint ?", "Puis commit."], "both prompts to be entered")
+	eventually(lambda: not session.occupied, "the session to see them gone")
+
+
+def test_a_prompt_its_turn_did_not_read_is_left_for_the_one_that_starts_by_itself(session: RemoteSession, tmp_path: Path) -> None:
+	(transcript := tmp_path / "s1.jsonl").write_text('{"type": "user", "message": {"content": "Range."}}', encoding="utf-8")
+	for prompt in ("Range.", "Et le lint ?"):
+		session.on_hook(event("UserPromptSubmit", prompt=prompt))
+	for left in (["Et le lint ?"], []):
+		session.on_hook(event("Stop", last_assistant_message="Fini.", transcript_path=str(transcript)))
+		assert (session.left, session.occupied) == (left, bool(left))
+
+
+def test_a_command_that_starts_no_turn_ends_with_what_the_screen_shows_of_it(
+	app: QApplication, session: RemoteSession, told: list[Told], monkeypatch: pytest.MonkeyPatch,
+) -> None:
+	monkeypatch.setattr(typed_into, "COMMAND_WAIT_MS", 50)
+	eventually(session.started.is_set, "the session to start")
+	session.send("/cost")
+	eventually(lambda: told, "what the command shows to be told")
+	assert isinstance(told[0], to_hub.Reply) and not session.occupied
 
 
 def test_a_session_another_account_wrote_is_copied_to_this_one_then_takes_the_prompt_that_waited(
-	app: QApplication, session: RemoteSession, monkeypatch: pytest.MonkeyPatch,
+	app: QApplication, session: RemoteSession,
 ) -> None:
-	monkeypatch.setattr(remote_module, "READY_POLL_MS", 1)
 	eventually(session.started.is_set, "the first session to start")
 	session.restart(Config.load())
 	session.send("hello")
@@ -261,11 +268,10 @@ def test_a_session_another_account_wrote_is_copied_to_this_one_then_takes_the_pr
 		rows = "\r\n".join(f"  {terminal.PROMPT if option == chosen else ' '} {option}" for option in options)
 		for _ in range(2):
 			pty.output.put(f"\x1b[2J\x1b[H  {title}\r\n\r\n{rows}\r\n")
-	eventually(lambda: len(pty.typed) >= 5, "the keys that answer the dialogs")
-	assert pty.typed == [terminal.DOWN, terminal.DOWN, terminal.ENTER, terminal.UP, terminal.ENTER]
-	# In the app's hidden terminal Claude Code draws its prompt with a plain ">"
-	pty.output.put(f"\x1b[2J\x1b[H  Copied to me@example.com.\r\n{terminal.RULE * 9}\r\n> \r\n")
-	eventually(lambda: pty.typed[5:] == ["hello", "\r"], "the prompt that waited")
+	eventually(lambda: len(pty.keys) >= 5, "the keys that answer the dialogs")
+	assert pty.keys == [terminal.DOWN, terminal.DOWN, terminal.ENTER, terminal.UP, terminal.ENTER]
+	pty.show_box()
+	eventually(lambda: pty.sent == ["hello"], "the prompt that waited")
 
 
 def test_a_blocked_call_is_asked_and_allowing_it_types_its_keys(
@@ -279,7 +285,7 @@ def test_a_blocked_call_is_asked_and_allowing_it_types_its_keys(
 	asked = next(item for item in told if isinstance(item, stream.Asked))
 	assert asked.input["command"] == "bash probe.sh"
 	session.answer(asked.request, asked.input, allowed=True)
-	assert FakePty.spawned[-1].typed == [terminal.ALLOW_ONCE]
+	assert FakePty.spawned[-1].keys == [terminal.ALLOW_ONCE]
 	assert session.busy
 
 
@@ -423,7 +429,7 @@ def test_a_permission_request_that_waited_as_long_as_the_config_permits_is_left_
 def test_a_command_goes_to_the_background_on_the_key_of_claude_code(app: QApplication, session: RemoteSession) -> None:
 	eventually(session.started.is_set, "the session to start")
 	session.background()
-	assert FakePty.spawned[-1].typed == [terminal.BACKGROUND]
+	assert FakePty.spawned[-1].keys == [terminal.BACKGROUND]
 
 
 def test_a_turn_stops_on_escape_and_a_picture_reaches_the_terminal_as_a_file(
@@ -442,7 +448,8 @@ def test_a_turn_stops_on_escape_and_a_picture_reaches_the_terminal_as_a_file(
 	session.send("Et ça ?", [("image/png", base64.b64encode(b"png").decode())])
 	picture = next(tmp_path.glob("pasted-*.png"))
 	assert picture.read_bytes() == b"png"
-	assert FakePty.spawned[-1].typed == [terminal.ESCAPE, f"Et ça ? (pictures: {picture})"]
+	assert FakePty.spawned[-1].keys == [terminal.ESCAPE]
+	eventually(lambda: FakePty.spawned[-1].sent == [f"Et ça ? (pictures: {picture})"], "the prompt to be typed")
 
 
 @pytest.mark.usefixtures("session_files")
@@ -451,16 +458,16 @@ def test_a_prompt_sent_while_the_session_starts_is_typed_once_it_is_ready(
 ) -> None:
 	""" As a phone's prompt to a conversation whose Claude Code the hub just had start. """
 	monkeypatch.setattr(remote_module, "PtyProcess", FakePty)
-	monkeypatch.setattr(remote_module, "READY_POLL_MS", 10)
 	monkeypatch.setattr(stp, "kill_process_tree", kill_nothing)
 	account = Account("default", tmp_path / "config")
 	session = RemoteSession(Conversation("c1"), account, server.url, "http://127.0.0.1:2", Config.load())
 	try:
 		session.send("Bonjour")
 		assert session.occupied
-		assert FakePty.spawned[-1].typed == []
+		assert FakePty.spawned[-1].keys == []
 		FakePty.spawned[-1].output.put(READY)
-		eventually(lambda: FakePty.spawned[-1].typed == ["Bonjour", "\r"], "the prompt to be typed")
+		FakePty.spawned[-1].show_box()
+		eventually(lambda: FakePty.spawned[-1].sent == ["Bonjour"], "the prompt to be typed")
 	finally:
 		session.close()
 		FakePty.spawned[-1].output.put(None)
@@ -482,13 +489,14 @@ def test_her_tool_calls_reach_the_hub_with_the_pictures_they_returned_and_the_er
 	]
 
 
-def test_what_she_says_between_tool_calls_reaches_the_hub_once_each_message_is_written(
+def test_a_text_reaches_the_hub_as_it_is_written_then_whole_though_two_of_its_pieces_come_in_the_wrong_order(
 	app: QApplication, session: RemoteSession, told: list[Told],
 ) -> None:
-	session.on_hook(event("MessageDisplay", message_id="m1", delta="Je regarde ", final=False))
-	assert not told
-	session.on_hook(event("MessageDisplay", message_id="m1", delta="le code.", final=True))
-	assert told == [to_hub.Said(text="Je regarde le code.")]
+	for index, delta in ((0, "Je regarde.\n"), (2, "Trois."), (1, "Deux.\n")):
+		session.on_hook(event("MessageDisplay", message_id="m1", index=index, delta=delta, final=index == 2))
+	assert told == [
+		to_hub.Writing(text="Je regarde."), to_hub.Writing(text="Je regarde."), to_hub.Said(text="Je regarde.\nDeux.\nTrois."),
+	]
 
 
 def test_a_compaction_asked_for_ends_its_turn_on_the_hub_and_one_claude_code_makes_alone_tells_nothing(

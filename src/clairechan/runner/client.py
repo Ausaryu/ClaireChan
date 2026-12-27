@@ -12,19 +12,19 @@ from websockets.exceptions import WebSocketException
 from clairechan.claude_code import Choice, environment, instructions, stream, transcripts
 from clairechan.conversations.accounts import Account, Pool
 from clairechan.conversations.copies import Copies, Rules
-from clairechan.conversations.disk import lower_priority
 from clairechan.conversations.permission import ACTING_TOOLS
 from clairechan.engines.codex_process import CodexProcess, account_list
 from clairechan.engines.engine import PROMPT, Engine, Told
 from clairechan.engines.process import Process
 from clairechan.engines.sign_in import SignIns
-from clairechan.hub_protocol import to_hub, to_runner
-from clairechan.hub_protocol.connection import Socket, images_of
+from clairechan.hub_protocol import receipts, to_hub, to_runner
+from clairechan.hub_protocol.connection import Socket
 from clairechan.hub_protocol.copier import Copier
+from clairechan.hub_protocol.handoff import CONTINUE
 from clairechan.hub_protocol.mcp_relay import Relay
 from clairechan.hub_protocol.shell_tasks import Pulse
 from clairechan.paths import APP_DATA
-from clairechan.runner import carried, shell_tasks, sisters
+from clairechan.runner import carried, copying, prompts, shell_tasks, sisters, writing
 
 # Constants
 LOG: logging.Logger = logging.getLogger("clairechan.runner")
@@ -51,6 +51,7 @@ class Runner:
 		""" The conversations whose session here already knows their history. """
 		self.unsent: list[str] = []
 		""" The events told while the hub was out of reach, in order. """
+		self.journal = receipts.Journal(receipts.FILE)
 		self.sign_ins = SignIns()
 		self.copier = Copier(rules or Rules())
 		self.carried = Copies(carried)
@@ -63,11 +64,14 @@ class Runner:
 		self.pulse = Pulse()
 		self.telling: set[asyncio.Future[None]] = set()
 		""" What tells the hub how far the turns are and the sister sessions, kept until done. """
+		self.texts = writing.Texts(self)
 
 	async def connected(self) -> None:
-		""" Sends the hub what it missed while it was out of reach. """
+		""" Sends the hub what it missed while it was out of reach. What it follows, it tells again. """
 		self.loop = asyncio.get_running_loop()
 		self.copier.lost()
+		await self.send(self.journal.receipt())
+		await self.texts.follow([])
 		unsent, self.unsent = self.unsent, []
 		for line in unsent:
 			await self.deliver(line)
@@ -93,14 +97,16 @@ class Runner:
 		match message:
 			case to_runner.Held():
 				self.copier.on_held(message)
-				self.copy_all()
+				copying.copy_all(self)
 				sisters.start(self, message.steps)
 			case to_runner.Copied():
 				self.copier.on_copied(message)
 			case to_runner.Prompt(conversation=conversation, text=to_runner.CLEAR) | to_runner.Forget(conversation=conversation):
 				await self.forget(conversation)
+			case to_runner.Prompt(id=""):
+				await prompts.give(self, message)
 			case to_runner.Prompt():
-				await self.prompt(message)
+				await prompts.take(self, message)
 			case to_runner.Verdict(conversation=conversation) if process := self.processes.get(conversation):
 				await process.answer(message.request, allowed=message.allowed, answers=message.answers)
 			case to_runner.Stop(conversation=conversation) if process := self.processes.get(conversation):
@@ -116,7 +122,9 @@ class Runner:
 			case to_runner.Deleted(conversation=conversation):
 				self.known.pop(conversation, None)
 			case to_runner.CopyWanted(conversation=conversation):
-				self.copy_soon(conversation)
+				copying.copy_soon(self, conversation)
+			case to_runner.Followed(conversations=followed):
+				await self.texts.follow(followed)
 			case to_runner.Carry():
 				await asyncio.to_thread(self.carried.write, self.machine, message)
 			case to_runner.Carried():
@@ -152,37 +160,9 @@ class Runner:
 		""" Drops what this runner keeps of a conversation, and stops its agent. """
 		self.told.discard(conversation)
 		self.picked.pop(conversation, None)
+		self.journal.end(conversation)
 		if process := self.processes.pop(conversation, None):
 			await process.close()
-
-	async def prompt(self, message: to_runner.Prompt) -> None:
-		""" Sends a prompt, after the history of the conversation when its session here is a new one. """
-		conversation, text = message.conversation, message.text
-		choice = Choice.offered(message.model, message.effort, message.reviewer, message.autocompact)
-		if message.account_picked and self.pool.refused.get(conversation) != message.account:
-			self.picked[conversation] = message.account
-		elif self.picked.get(conversation) == message.account:
-			del self.picked[conversation]  # The user let go of it
-		# The hub changes them between turns only: the agent starts again with the new ones, resuming its session
-		live = self.processes.get(conversation)
-		if live and (live.choice != choice or self.picked.get(conversation, live.account.name) != live.account.name):
-			await live.close()
-			del self.processes[conversation]
-		process = self.process_of(conversation, message.session, message.account, choice, message.cwd)
-		try:
-			await process.ensure_started()
-		except (OSError, ValueError, TimeoutError):
-			self.processes.pop(conversation, None)
-			await process.close()
-			raise
-
-		switched = message.account and self.pool.find(message.account).engine != process.account.engine
-		if message.history and (message.moved or switched or (not process.resumed and conversation not in self.told)):
-			text = message.history + text
-		elif process.resumed and (notice := message.notice):
-			text = notice + text
-		self.told.add(conversation)
-		await process.send(text, images_of(message.images))
 
 	def process_of(self, conversation: str, session: str, account: str, choice: Choice, cwd: str = "") -> Agent:
 		""" The conversation's agent, on the account the pool chooses, started on its first prompt. """
@@ -219,6 +199,21 @@ class Runner:
 		# Only the PC's core reads a start and a request's whole input, which its own agents tell
 		if isinstance(told, stream.Started | stream.Asked):
 			return
+		if isinstance(told, to_hub.Writing):
+			await self.texts.write(engine.conversation, told.text)
+			return
+
+		# A text its turn cut is told as it was left
+		events = [told]
+		if isinstance(told, to_hub.Said | to_hub.Reply | to_hub.Failed | to_hub.Died):
+			cut = self.texts.writer.end(engine.conversation)
+			if cut and isinstance(told, to_hub.Failed | to_hub.Died):
+				events = [to_hub.Said(text=cut), told]
+
+		frames: list[to_hub.Frame] = [
+			*prompts.receipts(self.journal, engine, told),
+			*(to_hub.Event(conversation=engine.conversation, event=event) for event in events),
+		]
 		match told:
 			case to_hub.Died():
 				# Before the await below, in which a prompt may start the conversation's agent again
@@ -229,12 +224,14 @@ class Runner:
 				self.pool.update(engine.account.name, used, resets, allowed=allowed)
 			case _:
 				pass
-		await self.deliver(to_hub.ENCODER.encode(to_hub.Event(conversation=engine.conversation, event=told)).decode())
+
+		for frame in frames:
+			await self.deliver(to_hub.ENCODER.encode(frame).decode())
 		telling = asyncio.ensure_future(shell_tasks.tell_live(self, engine.conversation))
 		self.telling.add(telling)
 		telling.add_done_callback(self.telling.discard)
 		if isinstance(told, to_hub.Reply | to_hub.Failed):
-			self.copy_soon(engine.conversation)
+			copying.copy_soon(self, engine.conversation)
 		if isinstance(told, to_hub.Failed) and engine.limited and engine.account.engine == "claude":
 			await self.switch_account(engine, told.retry_at)
 
@@ -251,30 +248,10 @@ class Runner:
 		LOG.info("Conversation %s goes on with the account %s", conversation[:8], fresh.account.name)
 		await fresh.start()
 		if fresh.resumed:
-			await fresh.send(to_runner.CONTINUE)
-
-	def copy_all(self) -> None:
-		""" Brings up to date the copies of every conversation this machine holds, once the hub told the sizes it has. """
-		for conversation, entry in self.known.items():
-			if entry.runner == self.machine and not entry.child:
-				self.copy_soon(conversation)
-
-	def copy_soon(self, conversation: str) -> None:
-		""" Brings the hub's copy of a conversation up to date on a thread of its own, at a low priority. """
-		if conversation in self.copying or self.loop is None:
-			return
-		self.copying.add(conversation)
-		task = asyncio.ensure_future(asyncio.to_thread(self.copy_now, conversation))
-		task.add_done_callback(lambda _task: self.copying.discard(conversation))
-
-	def copy_now(self, conversation: str) -> None:
-		lower_priority()
-		if not self.copier.known.wait(SEND_WAIT_S) or not (found := shell_tasks.transcript_of(self, conversation)):
-			return
-		for piece in self.copier.pieces(conversation, *found):
-			if not self.send_now(piece):
-				self.copier.lost()
-				return
+			await fresh.send(CONTINUE)
+			await fresh.give_again(process.unread.left().values())
+		elif cut := self.journal.cut(conversation):
+			await self.deliver(to_hub.ENCODER.encode(receipts.Taken(cut=cut)).decode())
 
 	def send_now(self, piece: to_runner.Copy | to_hub.Uncopy | to_hub.Child | to_hub.Event) -> bool:
 		""" Sends the hub a message from a thread, and says whether it went. """

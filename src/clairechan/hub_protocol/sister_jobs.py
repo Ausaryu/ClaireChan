@@ -2,14 +2,16 @@
 Each function blocks for seconds, on a thread of its caller's, and raises `RefusedError` with what the user is told. """
 # Imports
 import threading
+import time
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from clairechan.claude_code import Choice, attached, background, environment, is_claude, run, terminal, transcripts, trust
+from clairechan.claude_code import Choice, attached, background, environment, is_claude, run, terminal, transcripts, trust, typed
 from clairechan.conversations import accounts
 from clairechan.conversations.registry import folder_of
 from clairechan.hub_protocol import sister_asks, to_runner
+from clairechan.hub_protocol.events import echoes
 from clairechan.hub_protocol.sisters import CHILD_PREFIX, Made, job_of, keep_made, made
 from clairechan.i18n import tr
 
@@ -46,19 +48,39 @@ def listed(pool: accounts.Pool, *, ended: bool = False) -> dict[str, Listed]:
 	}
 
 
-def tell(child_id: str, text: str, pool: accounts.Pool) -> Listed:
-	""" Types the user's message into the sister session, which starts it again when its process ended, and gives what it was. """
+def tell(child_id: str, text: str, pool: accounts.Pool, ago: float = 0.0) -> Listed:
+	""" Types the user's message into the sister session, which starts it again when its process ended, and gives what it was before.
+
+	Args:
+		ago: For a message that may have been typed already, how many seconds ago it was first sent, 0 for a new one.
+			It is typed only if the session did not take it since.
+	"""
+	since = time.time() - ago
 	with CHANGING:
 		child = listed(pool, ended=True).get(child_id)
+		if child and ago and took(child_id, child, text, since):
+			return child
 		if child and child_id not in listed(pool) and child_id in background.jobs(child.config):
 			background.change_flags(child_id, environment(child.config), Choice(), sister_asks.settings())
 		# Enter would answer the permission dialog of a session that waits for one
-		if child and not child.waiting and attached.type_into(child_id, text, child.config):
+		if child and not child.waiting and (
+			attached.type_into(child_id, text, child.config) or took(child_id, child, text, since)
+		):
 			return child
-	raise RefusedError(tr(
-		"Your message did not reach the sister session: it waits for a permission, or its terminal did not open.",
-		"Ton message n'a pas atteint la session sœur : elle attend une permission, ou son terminal ne s'est pas ouvert.",
-	))
+	if child and child.waiting:
+		raise RefusedError(tr("The sister session waits for a permission.", "La session sœur attend une permission."))
+	raise RefusedError(tr("The sister session did not take the message.", "La session sœur n'a pas pris le message."))
+
+
+def took(child_id: str, child: Listed, text: str, since: float) -> bool:
+	""" Whether the sister session read a message typed into it, or keeps it for the next step of its turn. """
+	row = background.row_of(child_id, child.config)
+	projects = background.account_folder(environment(child.config)) / "projects"
+	return any(
+		echoes(prompt, text)
+		for transcript in transcripts.sessions(row.session_id, projects)
+		for prompt in typed.taken(transcript, since, at_work=child.awake)
+	)
 
 
 def press(child_id: str, key: str, pool: accounts.Pool) -> None:

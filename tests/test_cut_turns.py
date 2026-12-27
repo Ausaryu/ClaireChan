@@ -1,5 +1,6 @@
 """ The prompts of a turn that a restart, a crash or an account at its limits cut, which its conversation is told again. """
 # Imports
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -14,9 +15,12 @@ from clairechan.app import quitting, spoken_conversations
 from clairechan.app.hub_link.bridge import HubBridge
 from clairechan.app.hub_link.link import HubLink
 from clairechan.app.sessions import cut
+from clairechan.app.sessions.session import Session
 from clairechan.conversations.accounts import Account
+from clairechan.conversations.registry import Conversation
 from clairechan.hub_protocol import to_hub
 from clairechan.hub_protocol.handoff import told_again
+from clairechan.hub_protocol.receipts import Taken, Untaken
 from clairechan.link import to_core
 
 # Constants
@@ -71,6 +75,7 @@ def test_a_turn_that_ended_or_was_stopped_is_not_told_again(
 	core.on_hook(answered.conversation.id, event("Stop", last_assistant_message="Rangé."))
 	spoken_conversations.answer(core, "new", "la météo")
 	core.type("Quel temps ?")
+	core.on_hook(core.registry.focused, event("UserPromptSubmit", prompt="Quel temps ?"))
 	core.on_stopped(core.focused())
 
 	again = restarted(tmp_path, monkeypatch)
@@ -81,6 +86,7 @@ def test_a_turn_that_failed_on_no_limit_is_not_told_again(
 	core: app_module.Core, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
 	core.type("Range le projet.")
+	core.on_hook(core.registry.focused, event("UserPromptSubmit", prompt="Range le projet."))
 	core.on_happened(core.focused(), to_hub.Failed(text="overloaded_error"))
 	assert fake(restarted(tmp_path, monkeypatch).focused()).sent == []
 
@@ -147,6 +153,66 @@ def test_the_hub_shows_what_the_app_tells_again_as_the_apps(
 	assert fake(core.sessions["phone-1"]).sent == [text]
 	core.on_hook("phone-1", event("UserPromptSubmit", prompt=text))
 	assert to_hub.Event(conversation="phone-1", event=to_hub.Prompt(text=text, origin="app")) in told
+
+
+def test_the_hub_learns_which_of_its_prompts_a_turn_answered_and_is_sent_none_of_them_twice(
+	paired: tuple[app_module.Core, list[to_hub.Frame]],
+) -> None:
+	core, told = paired
+	assert core.hub
+	first, second = ({"kind": "prompt", "conversation": "phone-1", "text": text, "id": text[0]} for text in ("Range.", "Et le lint ?"))
+	for prompt in (first, second, first):
+		core.hub.on_message(decoded(prompt))
+	assert [each for each in told if isinstance(each, Taken)] == [Taken(prompts=["R"]), Taken(prompts=["E"]), Taken(prompts=["R"])]
+	session = fake(core.sessions["phone-1"])
+	assert session.sent == ["Range.", "Et le lint ?"]
+
+	# The turn ends before the model read the second one, which the next turn answers
+	core.on_hook("phone-1", event("UserPromptSubmit", prompt="Range."))
+	session.left = ["Et le lint ?"]
+	core.on_hook("phone-1", event("Stop", last_assistant_message="Rangé."))
+	assert Taken(done=["R"]) in told
+	assert session.conversation.unanswered == ["Et le lint ?"]
+	core.on_hook("phone-1", event("UserPromptSubmit", prompt="Et le lint ?"))
+	session.left = []
+	core.on_hook("phone-1", event("Stop", last_assistant_message="Propre."))
+	assert Taken(done=["E"]) in told
+	core.hub.on_message(decoded(second))
+	assert told[-1] == Taken(done=["E"]) and len(session.sent) == 2
+
+
+def test_the_hub_sends_again_the_prompts_of_a_claude_code_that_is_not_started_again(
+	paired: tuple[app_module.Core, list[to_hub.Frame]],
+) -> None:
+	core, told = paired
+	assert core.hub
+	for prompt, text in (("p1", "Range."), ("p2", "Et le lint ?")):
+		core.hub.on_message(decoded({"kind": "prompt", "conversation": "phone-1", "text": text, "id": prompt}))
+	core.on_hook("phone-1", event("UserPromptSubmit", prompt="Range."))
+	session = core.sessions["phone-1"]
+	session.started_at = time.monotonic()
+	core.on_happened(session, to_hub.Died())
+	assert Taken(cut=["p1"]) in told
+	assert [each.prompt for each in told if isinstance(each, Untaken)] == ["p2"]
+	core.hub.on_message(decoded({"kind": "prompt", "conversation": "phone-1", "text": "Et le lint ?", "id": "p2"}))
+	assert fake(core.sessions["phone-1"]).sent == ["Et le lint ?"]
+
+
+def test_a_prompt_whose_session_does_not_start_is_told_to_the_hub_with_the_reason(
+	paired: tuple[app_module.Core, list[to_hub.Frame]], monkeypatch: pytest.MonkeyPatch,
+) -> None:
+	core, told = paired
+	assert core.hub
+
+	def fails(_conversation: Conversation) -> Session:
+		raise FileNotFoundError("claude is not installed")
+
+	with monkeypatch.context() as broken:
+		broken.setattr(core, "session_of", fails)
+		core.hub.on_message(decoded({"kind": "prompt", "conversation": "phone-1", "text": "Range.", "id": "p1"}))
+	assert told[-1] == Untaken(prompt="p1", text="claude is not installed")
+	core.hub.on_message(decoded({"kind": "prompt", "conversation": "phone-1", "text": "Range.", "id": "p1"}))
+	assert fake(core.sessions["phone-1"]).sent == ["Range."]
 
 
 def test_a_cut_turn_the_server_took_over_is_left_to_it(

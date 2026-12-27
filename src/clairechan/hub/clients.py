@@ -1,9 +1,9 @@
 """ What a client tells the hub, the history and pictures it reads and the usage it shows. """
 # Imports
 import asyncio
+import contextlib
 import logging
 import time
-import uuid
 from collections.abc import Callable
 from typing import TYPE_CHECKING, assert_never
 
@@ -12,11 +12,11 @@ from fastapi import FastAPI, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse
 from starlette.requests import HTTPConnection
 
-from clairechan.claude_code import Choice
 from clairechan.hub import (
 	accounts,
 	appearance,
 	children,
+	deliveries,
 	from_client,
 	live_view,
 	placement,
@@ -24,6 +24,7 @@ from clairechan.hub import (
 	resume,
 	runners,
 	security,
+	sign_in,
 	to_client,
 	voice,
 )
@@ -73,24 +74,22 @@ async def serve(hub: Hub, socket: WebSocket, device: Device | None = None) -> No
 		hub.clients.discard(socket)
 		hub.sign_ins.pop(socket, None)
 		hub.listening.pop(socket, None)
+		await hub.writing.follow(socket, "")
 
 
 async def on_message(hub: Hub, socket: WebSocket, message: from_client.Message) -> None:
 	match message:
-		case from_client.Prompt(conversation=conversation_id, text=text, images=images, runner=runner, model=model, effort=effort):
-			if conversation_id not in hub.busy and conversation_id not in hub.waits:
-				choice = Choice.offered(model, effort, message.reviewer, message.autocompact)
-				await placement.prompt(hub, conversation_id, text, images, runner, choice)
-			elif text == to_runner.CLEAR:
-				await hub.broadcast(to_client.Error(conversation=conversation_id, text="It runs a turn: clear it once done."))
-			else:
-				await queues.enqueue(hub, conversation_id, text, images)
+		case from_client.Prompt():
+			kept = await deliveries.take(hub, message)
+			await acknowledge(socket, message.id, kept)
+			await deliveries.advance(hub, kept)
 		case from_client.Speak(conversation=conversation_id):
 			voice.listen(hub, socket, conversation_id)
 		case from_client.Unqueue(conversation=conversation_id, id=number):
 			await queues.unqueue(hub, conversation_id, number)
 		case from_client.Verdict():
 			await verdict(hub, message)
+			await acknowledge(socket, message.id, message.conversation)
 		case from_client.Voice(conversation=conversation_id):
 			if "pc" in hub.runners and (not conversation_id or speakable(hub, conversation_id)):
 				await hub.send_runner("pc", to_runner.Focus(conversation=conversation_id))
@@ -103,8 +102,10 @@ async def on_message(hub: Hub, socket: WebSocket, message: from_client.Message) 
 				await hub.broadcast(to_hub.Located(request=path, paths=[]))
 		case from_client.MatrixSet():
 			await appearance.set_switch(hub, message)
-		case from_client.SignIn(runner=runner, engine=engine, name=name, code=code):
-			await sign_in(hub, socket, runner, engine, name, code)
+		case from_client.Follow(conversation=conversation_id):
+			await hub.writing.follow(socket, conversation_id)
+		case from_client.SignIn():
+			await sign_in.ask(hub, socket, message)
 		case from_client.Prefer(account=account):
 			await accounts.prefer(hub, account)
 		case from_client.NameMachine(machine=machine, name=name):
@@ -120,23 +121,25 @@ async def on_message(hub: Hub, socket: WebSocket, message: from_client.Message) 
 			assert_never(message)
 
 
+async def acknowledge(socket: WebSocket, message_id: str, conversation_id: str) -> None:
+	""" Tells a client the hub has its message, which goes on without it: once back, a client that missed this sends it again. """
+	if message_id:
+		with contextlib.suppress(*SOCKET_ERRORS):
+			await socket.send_text(to_client.encode(to_client.Received(prompt=message_id, conversation=conversation_id)))
+
+
 async def on_conversation(hub: Hub, conversation: Conversation, message: from_client.Known) -> None:
 	""" Does what the user asked of a conversation the hub has. """
 	match message:
 		case from_client.Stop():
-			hub.queues.pop(conversation.id, None)
-			hub.held.pop(conversation.id, None)
-			await queues.tell_queue(hub, conversation.id)
-			await hub.tell_runner(conversation, to_runner.Stop(conversation=conversation.id))
-			# A terminal session, which no runner holds even on a machine that has one, is stopped by its next hook
-			hub.stopping.add(conversation.id)
+			await deliveries.stop(hub, conversation)
 		case from_client.SendNow():
-			await queues.send_now(hub, conversation)
+			await deliveries.send_now(hub, conversation)
 		case from_client.Background():
 			await hub.tell_runner(conversation, to_runner.Background(conversation=conversation.id))
 			# Claude Code reads a prompt typed now with the result of the command, at the step this opens
 			if conversation.id not in hub.after_turn:
-				await queues.release(hub, conversation.id)
+				await deliveries.release(hub, conversation.id)
 		case from_client.Promote():
 			hub.once_released.pop(conversation.id, None)
 			await children.promote(hub, conversation)
@@ -182,16 +185,15 @@ async def locate(hub: Hub, message: from_client.Locate) -> None:
 
 
 def drop(hub: Hub, conversation_id: str) -> None:
-	""" Forgets the turn, queues and held prompts of a deleted conversation, so that no waiting queue brings it back. """
+	""" Forgets the turn and the prompts of a deleted conversation. """
 	hub.busy.pop(conversation_id, None)
 	hub.after_turn.discard(conversation_id)
-	hub.queues.pop(conversation_id, None)
-	hub.held.pop(conversation_id, None)
-	hub.sent_pictures.pop(conversation_id, None)
-	hub.stopping.discard(conversation_id)
+	hub.store.end_prompts(conversation_id)
+	hub.stopping.pop(conversation_id, None)
 	hub.contexts.pop(conversation_id, None)
 	hub.live.pop(conversation_id, None)
 	hub.late.discard(conversation_id)
+	hub.writing.forget(conversation_id)
 	if wait := hub.waits.pop(conversation_id, None):
 		wait.cancel()
 
@@ -206,12 +208,14 @@ def speakable(hub: Hub, conversation_id: str) -> bool:
 
 async def verdict(hub: Hub, message: from_client.Verdict) -> None:
 	conversation = hub.store.conversation(message.conversation)
-	if conversation:
-		answer = to_runner.Verdict(
-			conversation=message.conversation, request=message.request, allowed=message.allowed, answers=message.answers,
-		)
-		if not await hub.send_runner(conversation.runner, answer):
-			await hub.broadcast(to_client.Error(conversation=conversation.id, text="No runner is connected."))
+	# A sister session refuses aloud an answer to what it waits on no more, as one sent twice
+	if not conversation or (conversation.child and message.request not in children.waits_on(hub, conversation)):
+		return
+	answer = to_runner.Verdict(
+		conversation=message.conversation, request=message.request, allowed=message.allowed, answers=message.answers,
+	)
+	if not await hub.send_runner(conversation.runner, answer):
+		await hub.broadcast(to_client.Error(conversation=conversation.id, text="No runner is connected."))
 
 
 def add_clients(app: FastAPI, authorize: Callable[[HTTPConnection, str], Device | None], hub: Hub) -> None:
@@ -283,18 +287,4 @@ def add_usage(app: FastAPI, store: Store, authorize: Callable[[HTTPConnection, s
 			return JSONResponse({"error": "unauthorized"}, status_code=401)
 		days = min(max(days, 1), 366)
 		return JSONResponse(store.usage(time.time() - days * 86400) | {"days_shown": days, "heavy_context": runners.HEAVY_CONTEXT})
-
-
-async def sign_in(hub: Hub, socket: WebSocket, runner: str, engine: str, name: str, code: str) -> None:
-	if code:
-		target, request = hub.sign_ins.get(socket, ("", ""))
-		if target != runner or not request:
-			return
-	else:
-		request = uuid.uuid4().hex
-		hub.sign_ins[socket] = runner, request
-	sign_in = to_runner.SignIn(request=request, engine=engine, name=name, code=code)
-	if not await hub.send_runner(runner, sign_in):
-		hub.sign_ins.pop(socket, None)
-		await socket.send_text(to_client.encode(to_hub.SignInStatus(request=request, status="failed")))
 

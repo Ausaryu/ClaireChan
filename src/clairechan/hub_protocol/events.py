@@ -2,9 +2,9 @@
 the tools it uses, shortened, where it works, and what a turn used. """
 # Imports
 import base64
+import hashlib
 import json
 import subprocess
-import time
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
@@ -32,14 +32,25 @@ PICTURES: str = "(pictures: "
 def with_pictures(prompt: str, images: Sequence[stream.Image]) -> str:
 	""" The prompt followed by the paths of its pictures, for a terminal, which takes text only.
 
-	They are saved in `CAPTURES`, a folder her sessions read without asking.
+	They are saved in `CAPTURES`, a folder her sessions read without asking, each named by what it holds:
+	a prompt sent once more is the same text.
 	"""
 	paths: list[str] = []
 	for media_type, data in images:
-		path = CAPTURES / f"pasted-{time.time_ns()}.{media_type.rpartition('/')[2]}"
-		path.write_bytes(base64.b64decode(data))
+		picture = base64.b64decode(data)
+		path = CAPTURES / f"pasted-{hashlib.sha256(picture).hexdigest()[:16]}.{media_type.rpartition('/')[2]}"
+		path.write_bytes(picture)
 		paths.append(str(path))
 	return f"{prompt} {PICTURES}{', '.join(paths)})".lstrip() if paths else prompt
+
+
+def echoes(prompt: str, sent: str) -> bool:
+	""" Whether the prompt Claude Code gives back starts with the text sent to it, whose tabs and line ends it rewrites.
+
+	>>> echoes("Ajoute :\\n    un prestige (pictures: a.png)", "Ajoute :\\r\\n\\tun prestige"), echoes("Et ça ?", "Range.")
+	(True, False)
+	"""
+	return " ".join(prompt.split()).startswith(" ".join(sent.split()))
 
 
 def shortened(tool_input: dict[str, object]) -> dict[str, object]:

@@ -1,5 +1,11 @@
 """ What a session that takes a conversation over is told of it: moved from another machine or engine, or cut during a turn. """
 
+# Constants
+CONTINUE: str = 'Continue. Answer my last message if it has no answer: "No response requested." is written by Claude Code.'
+""" What a conversation is told to take up a turn its account's limits ended. """
+
+
+# Functions
 def told_again(prompts: list[str]) -> str:
 	""" What a session is told of a turn that was cut, with the user's `prompts` it had not answered, as it goes on with it.
 

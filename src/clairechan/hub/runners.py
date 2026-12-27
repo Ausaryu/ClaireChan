@@ -11,9 +11,9 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from starlette.requests import HTTPConnection
 
 from clairechan.conversations.registry import title_of
-from clairechan.hub import accounts, appearance, children, live_view, mcp, placement, queues, security, to_client, voice
+from clairechan.hub import accounts, appearance, children, deliveries, live_view, mcp, queues, security, sign_in, to_client, voice
 from clairechan.hub.store import Conversation, Device, Store
-from clairechan.hub_protocol import SUBPROTOCOL, sisters, to_hub, to_runner
+from clairechan.hub_protocol import SUBPROTOCOL, receipts, sisters, to_hub, to_runner
 from clairechan.hub_protocol.pictures import IMAGES, MARKDOWN
 
 if TYPE_CHECKING:
@@ -33,11 +33,15 @@ async def serve(hub: Hub, socket: WebSocket, name: str) -> None:
 	""" Hands prompts to a runner and follows its events until it goes away. """
 	await socket.accept(subprotocol=SUBPROTOCOL)
 	hub.runners[name] = socket
+	for names in (hub.receipts, hub.arriving):
+		(names.add if receipts.HEADER in socket.headers else names.discard)(name)
 	try:
 		await hub.send_runner(name, hub.listing())
+		await hub.writing.connected(name)
 		await hub.copying.connected(name)
 		await hub.broadcast(to_client.Runners(runners=sorted(hub.runners)))
-		await queues.resume_queues(hub, name)
+		if name not in hub.arriving:
+			await queues.resume_queues(hub, name)
 		while True:
 			text = await socket.receive_text()
 			try:
@@ -64,6 +68,10 @@ async def on_message(hub: Hub, name: str, message: to_hub.Frame) -> None:
 	match message:
 		case to_hub.Event(conversation=conversation, event=event):
 			await on_event(hub, name, conversation, event)
+		case receipts.Taken():
+			await deliveries.on_taken(hub, name, message)
+		case receipts.Untaken():
+			await deliveries.on_untaken(hub, message)
 		case to_hub.Adopt():
 			await adopt(hub, name, message)
 		case to_runner.Copy():
@@ -87,7 +95,7 @@ async def on_message(hub: Hub, name: str, message: to_hub.Frame) -> None:
 			if name == "pc":
 				await on_pc_message(hub, message)
 		case to_hub.SignInStatus():
-			await sign_in_status(hub, name, message)
+			await sign_in.on_status(hub, name, message)
 		case to_hub.Accounts():
 			await accounts.on_accounts(hub, name, message)
 		case to_hub.Focus(conversation=conversation):
@@ -114,7 +122,7 @@ async def focus(hub: Hub, conversation_id: str) -> None:
 	await hub.broadcast(to_client.Voice(conversation=conversation_id))
 
 
-async def on_event(hub: Hub, runner: str, conversation_id: str, event: to_hub.Events | to_hub.Live) -> None:
+async def on_event(hub: Hub, runner: str, conversation_id: str, event: to_hub.Events | to_hub.Live | to_hub.Writing) -> None:
 	""" Keeps what a runner tells of a conversation it holds, or of the turn it runs, and passes it on to the clients. """
 	if isinstance(event, to_hub.Limits) and runner == "pc" and not conversation_id:
 		hub.limits[event.account] = to_client.Limit.of(event)
@@ -128,6 +136,9 @@ async def on_event(hub: Hub, runner: str, conversation_id: str, event: to_hub.Ev
 		case to_hub.Prompt():
 			await on_prompt(hub, runner, conversation, event)
 		case _ if conversation.runner != runner and hub.busy.get(conversation.id) != runner:
+			return
+		case to_hub.Writing():
+			await hub.writing.on_piece(conversation, event)
 			return
 		case _:
 			pass
@@ -158,7 +169,7 @@ async def on_event(hub: Hub, runner: str, conversation_id: str, event: to_hub.Ev
 		case to_hub.Limits():
 			hub.limits[event.account] = to_client.Limit.of(event)
 		case to_hub.Result(images=images):
-			fields["images"] = keep_pictures(hub.store, images)
+			fields["images"] = hub.store.keep_pictures(images)
 		case to_hub.Reply(images=links) if links:
 			fields = keep_reply(hub.store, event)
 		case (
@@ -170,7 +181,8 @@ async def on_event(hub: Hub, runner: str, conversation_id: str, event: to_hub.Ev
 			assert_never(event)
 
 	number = hub.store.add_event(conversation.id, kind, fields) if kind in KEPT else 0
-	await hub.broadcast(to_client.frame(conversation.id, kind, {"id": number, "at": time.time()} | fields))
+	told = {"id": number, "at": time.time()} | fields | hub.writing.settle(conversation, kind, fields)
+	await hub.broadcast(to_client.frame(conversation.id, kind, told))
 	match event:
 		case to_hub.Reply(text=text) if text:
 			if hub.notifications:
@@ -182,7 +194,7 @@ async def on_event(hub: Hub, runner: str, conversation_id: str, event: to_hub.Ev
 		case _:
 			pass
 	await live_view.on_steps(hub, conversation.id, [{"kind": kind} | fields])
-	await queues.follow_turn(hub, conversation.id, kind, runner)
+	await queues.follow_turn(hub, conversation.id, kind, runner, str(fields.get("text", "")))
 
 
 async def on_context(hub: Hub, conversation_id: str, event: to_hub.Context) -> None:
@@ -254,20 +266,9 @@ async def left(hub: Hub, name: str, socket: WebSocket) -> None:
 
 
 def keep_reply(store: Store, reply: to_hub.Reply) -> to_client.Fields:
-	names = {link: name for link, image in list(reply.images.items())[:IMAGES] for name in keep_pictures(store, [image])}
+	names = {link: name for link, image in list(reply.images.items())[:IMAGES] for name in store.keep_pictures([image])}
 	text = MARKDOWN.sub(lambda m: f"![{m['alt']}](/api/images/{names[m['path']]})" if m["path"] in names else m[0], reply.text)
 	return {"text": text, "images": list(names.values()), "paths": {name: reply.images[link].path for link, name in names.items()}}
-
-
-def keep_pictures(store: Store, pictures: list[to_runner.Picture]) -> list[str]:
-	""" Keeps the pictures apart, returning the names the history holds in their place. """
-	names: list[str] = []
-	for image in placement.fit(pictures):
-		try:
-			names.append(store.keep_image(image.type, image.data))
-		except (OSError, ValueError):
-			LOG.warning("A picture could not be kept")
-	return names
 
 
 def add_runners(app: FastAPI, authorize: Callable[[HTTPConnection, str], Device | None], hub: Hub) -> None:
@@ -284,17 +285,4 @@ def add_runners(app: FastAPI, authorize: Callable[[HTTPConnection, str], Device 
 			offered = ", ".join(socket.scope["subprotocols"]) or "none"
 			await socket.accept()
 			await socket.close(security.UPGRADE_REQUIRED, f"The hub speaks {SUBPROTOCOL}, not {offered[:40]}")
-
-
-
-async def sign_in_status(hub: Hub, name: str, message: to_hub.SignInStatus) -> None:
-	request, status = message.request, message.status
-	for client, login in list(hub.sign_ins.items()):
-		if login == (name, request):
-			if status != "waiting":
-				hub.sign_ins.pop(client, None)
-			try:
-				await client.send_text(to_client.encode(message))
-			except (RuntimeError, OSError, WebSocketDisconnect):
-				hub.sign_ins.pop(client, None)
 

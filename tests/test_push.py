@@ -52,6 +52,7 @@ def reply(store: Store, client: TestClient, phone: str) -> None:
 		conversation = receive_until(on_pc, "prompt")["conversation"]
 		# A turn may also end without a word, such as the one the end of a background command started
 		for text in ("", "Il fait beau."):
+			on_pc.send_json({"kind": "event", "conversation": conversation, "event": {"kind": "writing", "text": text[:7]}})
 			on_pc.send_json({"kind": "event", "conversation": conversation, "event": {"kind": "reply", "text": text}})
 			receive_until(user, "event", "reply")
 

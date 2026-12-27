@@ -37,7 +37,8 @@ def reply_on_server(client: TestClient, store: Store, text: str, *, listening: b
 		conversation = receive_until(on_server, "prompt")["conversation"]
 		if listening:
 			user.send_json({"kind": "speak", "conversation": conversation})
-		on_server.send_json({"kind": "event", "conversation": conversation, "event": {"kind": "reply", "text": text}})
+		for told in ({"kind": "writing", "text": text[:7]}, {"kind": "said", "text": text}, {"kind": "reply", "text": text}):
+			on_server.send_json({"kind": "event", "conversation": conversation, "event": told})
 		number = receive_until(user, "event", "reply")["id"]
 	return conversation, number, phone
 

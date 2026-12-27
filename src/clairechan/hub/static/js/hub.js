@@ -5,6 +5,7 @@ import { $ } from "./dom.js";
 import { hubText, t } from "./i18n.js";
 import { receive } from "./messages.js";
 import { forgetMaps } from "./maps/outbox.js";
+import { forgetLetters } from "./outbox.js";
 
 const RETRY_MS = [1000, 2000, 5000, 10000];
 
@@ -22,6 +23,7 @@ function dropSocket() {
 
 export function connect() {
 	dropSocket();
+	state.connected = false;
 	// Another tab may have renewed the token since: the stored one is the one that works
 	state.token = load(TOKEN_KEY) || state.token;
 	const token = state.token;
@@ -34,6 +36,7 @@ export function connect() {
 	};
 	socket.onmessage = (message) => receive(JSON.parse(message.data));
 	socket.onclose = (closing) => {
+		state.connected = false;
 		if (closing.code === 4401 && load(TOKEN_KEY) === token) {
 			forget(t("tokenRefused"));
 			return;
@@ -80,6 +83,7 @@ export async function renew() {
 export async function signOut() {
 	try { await api("/api/token", { method: "DELETE" }); } catch { /* forgotten here all the same */ }
 	forgetMaps();
+	forgetLetters();
 	forget();
 }
 

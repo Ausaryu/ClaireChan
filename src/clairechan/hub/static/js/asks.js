@@ -4,7 +4,7 @@ import { state } from "./state.js";
 import { element } from "./dom.js";
 import { confirmAction } from "./dialog.js";
 import { t } from "./i18n.js";
-import { send } from "./hub.js";
+import { answering, post } from "./outbox.js";
 import { renderThread } from "./thread.js";
 import { summary } from "./steps.js";
 
@@ -12,12 +12,23 @@ import { summary } from "./steps.js";
 const READ_ONLY = new Set(["Read", "Glob", "Grep", "LS", "NotebookRead", "WebSearch", "TodoWrite"]);
 const confirmed = async (event) => READ_ONLY.has(event.tool) || await confirmAction(t("allowConfirm", event.tool, summary(event.input)));
 
+// How long a machine has to settle a request once it was told the answer, longer than it takes to type it into a terminal
+const SETTLED_MS = 30_000;
+
 function verdict(id, request, allowed, answers) {
-	if (send({ kind: "verdict", conversation: id, request, allowed, answers })) {
-		state.answered.add(`${id}/${request}`);
-		state.drafts.delete(`${id}/${request}`);
-		renderThread();
-	}
+	post({ kind: "verdict", conversation: id, request, allowed, answers });
+	state.answered.add(`${id}/${request}`);
+	renderThread();
+	reopenLater(id, request);
+}
+
+// A request that still waits shows its buttons again, with what was picked and typed
+function reopenLater(id, request) {
+	setTimeout(() => {
+		if (answering(id, request)) return reopenLater(id, request);
+		state.answered.delete(`${id}/${request}`);
+		if (id === state.current) renderThread();
+	}, SETTLED_MS);
 }
 
 // The built-in tools by what they do, as the hub names them in a permission request's detail
@@ -64,6 +75,7 @@ export function renderAsk(event, waiting, expired) {
 	const done = !waiting || state.answered.has(`${id}/${event.request}`);
 	const card = element("div", `ask${done ? " done" : ""}`);
 	if (expired) card.append(element("div", "alert", t("askExpired")));
+	if (answering(id, event.request)) card.append(element("div", "unsent", t("unsent")));
 	if (event.detail?.questions?.length) return renderQuestions(card, event, done);
 	if (event.detail) card.append(...askDetail(event.detail));
 	else card.append(element("div", "what", t("asks", event.tool)), element("code", "", summary(event.input)));

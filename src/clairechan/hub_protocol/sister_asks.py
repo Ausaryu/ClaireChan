@@ -17,7 +17,7 @@ import stouputils as stp
 
 from clairechan.claude_code import background, hooks
 from clairechan.conversations.permission import QUESTION_TOOL, answered, refusal
-from clairechan.hub_protocol import steps, to_hub
+from clairechan.hub_protocol import sister_texts, steps, to_hub
 from clairechan.hub_protocol.events import asked_of
 from clairechan.i18n import tr
 from clairechan.paths import APP_DATA
@@ -83,10 +83,11 @@ def main() -> None:
 
 
 def settings() -> dict[str, object]:
-	""" The settings that give a sister session the hook. `-I` keeps the modules of the folder it works in out of it. """
+	""" The settings that give a sister session the hook, `-I` keeping the modules of the folder it works in out of it,
+	and the one that tells its texts. """
 	python = Path(sys.executable).with_name("python.exe" if sys.platform == "win32" else "python")
 	hook = {"type": "command", "command": str(python), "args": ["-I", "-m", __name__, str(FOLDER)], "timeout": WAIT_S}
-	return {"hooks": {hooks.PERMISSION_REQUEST: [{"hooks": [hook]}]}}
+	return {"hooks": {hooks.PERMISSION_REQUEST: [{"hooks": [hook]}], **sister_texts.hook()}}
 
 
 def hooked(session: str) -> dict[str, hooks.PermissionRequest]:

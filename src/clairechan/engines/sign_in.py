@@ -12,7 +12,8 @@ import msgspec
 
 from clairechan.claude_code import NO_WINDOW, environment
 from clairechan.conversations.accounts import DEFAULT, FILE, Account, AccountsFile, Pool
-from clairechan.engines.codex_process import CodexProcess, account_list, ignore
+from clairechan.engines.codex_limits import ignore
+from clairechan.engines.codex_process import CodexProcess, account_list
 from clairechan.hub_protocol import to_hub, to_runner
 
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_. -]{0,47}")

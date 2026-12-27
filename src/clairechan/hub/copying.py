@@ -246,7 +246,7 @@ class Copying:
 		try:
 			await asyncio.sleep(self.takeover_s)
 			conversation = self.hub.store.conversation(conversation_id)
-			if conversation is None or conversation_id not in self.hub.late or not self.hub.queues.get(conversation_id):
+			if conversation is None or conversation_id not in self.hub.late:
 				return
 			others = [name for name in self.hub.runners if name != conversation.runner]
 			if not others:

@@ -25,13 +25,19 @@ class ToClient(msgspec.Struct, frozen=True, tag_field="kind"):
 
 
 class Queued(msgspec.Struct, frozen=True):
-	""" A prompt waiting for its conversation's turn or its runner, as a client shows it. """
+	""" A prompt that is not in its conversation's history yet, as a client shows it below. """
 	id: int
+	prompt: str
+	""" Its id everywhere, which the client that sent it gave it. """
 	text: str
-	images: int
-	""" How many pictures it carries. """
-	held: bool
-	""" Whether a runner holds it for its session, rather than the hub for a turn. """
+	images: list[str]
+	""" The names of its pictures. """
+	state: str
+	""" Where it is, one of the states of `store.prompts`. """
+	at: float
+	""" When it came to that state. """
+	why: str
+	""" Why its machine could not give it to its session the last time, empty when it did not try. """
 
 
 class Limit(msgspec.Struct, frozen=True, omit_defaults=True):
@@ -139,6 +145,15 @@ class Queue(ToClient, tag="queue"):
 	conversation: str
 	items: list[Queued]
 	late: bool
+	busy: bool
+	""" Whether it runs a turn, which may start with prompts the last one did not read, and no event then tells it. """
+
+
+class Received(ToClient, tag="received"):
+	""" The hub has this prompt or verdict of the client, which stops sending it again. """
+	prompt: str
+	conversation: str
+	""" Its conversation, which the hub made for a prompt that named none. """
 
 
 class Runners(ToClient, tag="runners"):
@@ -186,6 +201,14 @@ class Event(ToClient, tag="event"):
 	event: Fields
 
 
+class Writing(ToClient, tag="writing"):
+	""" The text the conversation is writing, told to the clients that show it: what follows what they have when `more`,
+	else all of it. An `event` that changes it carries what is left of it in its `writing`. """
+	conversation: str
+	text: str
+	more: bool
+
+
 class Maps(ToClient, tag="maps"):
 	""" The mind maps, told when one is created, renamed or deleted. """
 	maps: list[MapEntry]
@@ -219,8 +242,8 @@ class Error(ToClient, tag="error"):
 
 # Constants
 Message = (
-	Hello | Changed | to_runner.Deleted | Usage | Context | Voice | to_hub.Located | Queue | Runners | to_hub.SignInStatus
-	| Accounts | Machines | Matrix | Appearance | Takeover | Event | Maps | MapChanged | Working | Dismissed | Error
+	Hello | Changed | to_runner.Deleted | Usage | Context | Voice | to_hub.Located | Queue | Received | Runners | to_hub.SignInStatus
+	| Accounts | Machines | Matrix | Appearance | Takeover | Event | Writing | Maps | MapChanged | Working | Dismissed | Error
 )
 """ Every message of the hub to a client. """
 type Fields = dict[str, object]

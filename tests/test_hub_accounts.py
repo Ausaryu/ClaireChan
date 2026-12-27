@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
-from hub_clients import decoded, receive_until, runner
+from hub_clients import decoded, receive_queue, receive_until, runner
 from stouputils.typing import JsonDict
 from test_runner import FAKE_CLAUDE, FAKE_CODEX, Hub, replies, wait_for, wait_for_text
 from waiting import eventually_async
@@ -94,7 +94,7 @@ def test_a_prompt_sent_after_an_account_was_picked_during_a_turn_waits_for_its_e
 		user.send_json({"kind": "model", "conversation": "c1", "account": "max"})
 		assert receive_until(on_pc, "model")["account"] == "max"
 		user.send_json({"kind": "prompt", "conversation": "c1", "text": "Encore."})
-		receive_until(user, "queue")
+		receive_queue(user, "Encore.")
 		# The session that runs the turn names its own account, which does not undo the pick
 		started = {"kind": "session", "session": "s1", "account": "pro"}
 		for event in (started, {"kind": "said", "text": "Je range."}, {"kind": "reply", "text": "Rangé."}):

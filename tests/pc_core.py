@@ -16,6 +16,7 @@ from clairechan.claude_code import hooks
 from clairechan.config import Config
 from clairechan.conversations.accounts import Account, Pool
 from clairechan.conversations.registry import Conversation, Registry
+from clairechan.hub_protocol import to_hub
 from clairechan.link import to_face
 from clairechan.voice.correction import Corrector
 
@@ -50,6 +51,7 @@ class FakeSession(QObject):
 		self.choice = conversation.choice
 		self.busy = self.taking = self.hooks_running = False
 		self.sent: list[str] = []
+		self.left: list[str] = []
 		self.answers: list[tuple[str, bool | None]] = []
 		self.closed = False
 		self.stops = 0
@@ -72,6 +74,8 @@ class FakeSession(QObject):
 
 	def on_hook(self, event: hooks.Event) -> None:
 		self.busy, self.taking = isinstance(event, hooks.UserPromptSubmit), False
+		if isinstance(event, hooks.Stop):
+			self.happened.emit(self, to_hub.Reply(text=event.text))
 
 	def stop(self) -> None:
 		self.stops += 1

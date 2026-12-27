@@ -1,17 +1,75 @@
-""" What a prompt of the hub changes of its conversation, what its session resumes, and which prompts already came from the hub. """
+""" The prompts of the hub: each goes to its conversation's session once, with what it changes of the conversation,
+and the hub is told what became of it. """
 # Imports
+import logging
+from collections.abc import Iterable
 from typing import TYPE_CHECKING
 
 from clairechan.app.sessions.session import Session
 from clairechan.claude_code import Choice, resume
 from clairechan.conversations.registry import Conversation
 from clairechan.hub_protocol import to_runner
+from clairechan.hub_protocol.connection import images_of
+from clairechan.hub_protocol.events import echoes, with_pictures
+from clairechan.hub_protocol.receipts import Taken, Untaken
 
 if TYPE_CHECKING:
 	from clairechan.app.hub_link.bridge import Core, HubBridge
 
+# Constants
+LOG: logging.Logger = logging.getLogger("clairechan")
+
 
 # Functions
+def take_prompt(bridge: HubBridge, message: to_runner.Prompt) -> None:
+	""" Gives a prompt to its session, unless it did already, and the hub its receipt, or why the session does not have it. """
+	account = message.account if message.session else ""
+	conversation = bridge.core.registry.adopt(message.conversation, message.title, message.session, message.cwd, account)
+	receipt: Taken | Untaken = Taken(prompts=[message.id])
+	if message.id and message.id in conversation.taken:
+		receipt = receipts([conversation], message.id)
+	else:
+		try:
+			give(bridge, conversation, message)
+		except Exception as error:
+			LOG.exception("A prompt of the hub did not reach the session of the conversation %s", conversation.id[:8])
+			bridge.core.cut.withdrawn(conversation, conversation.taken.pop(message.id, message.text))
+			receipt = Untaken(prompt=message.id, text=str(error) or type(error).__name__)
+	# A hub of an older version names no prompt, and expects no receipt
+	if message.id:
+		bridge.link.send(receipt)
+
+
+def give(bridge: HubBridge, conversation: Conversation, message: to_runner.Prompt) -> None:
+	""" Sends a prompt, after the history of the conversation when its session here is a new one. """
+	core, text = bridge.core, message.text
+	before = core.pool.find(conversation.account)
+	follow(core, conversation, message)
+	session = core.session_of(conversation)
+	switched = before.engine != session.account.engine
+	if message.history and (message.moved or switched or (not resumes(session) and conversation.id not in bridge.told)):
+		text = message.history + text
+	elif resumes(session) and (notice := message.notice):
+		text = notice + text
+
+	images = images_of(message.images)
+	bridge.told.add(conversation.id)
+	bridge.from_hub.setdefault(conversation.id, []).append(text)
+	core.cut.asked(conversation, text, kept=with_pictures(text, images), prompt_id=message.id)
+	session.send(text, images)
+
+
+def receipts(conversations: Iterable[Conversation], only: str = "") -> Taken:
+	""" Which prompts of the hub the PC has, and which it answered: all those it remembers, or `only` one. """
+	prompts: list[str] = []
+	done: list[str] = []
+	for conversation in conversations:
+		for prompt, text in conversation.taken.items():
+			if not only or prompt == only:
+				(prompts if text and text in conversation.unanswered else done).append(prompt)
+	return Taken(prompts=prompts, done=done)
+
+
 def on_choice(bridge: HubBridge, conversation: Conversation, message: to_runner.Model) -> None:
 	""" Keeps what the user picked for the conversation, whose session on another account is told its history unless it resumes it. """
 	if message.account:
@@ -86,11 +144,6 @@ def took_sent(sent: list[str], prompt: str) -> bool:
 		return False
 	sent.remove(found)
 	return True
-
-
-def echoes(prompt: str, sent: str) -> bool:
-	""" Whether the prompt Claude Code gives back starts with the text sent to it, whose tabs and line ends it rewrites. """
-	return " ".join(prompt.split()).startswith(" ".join(sent.split()))
 
 
 def resumes(session: Session) -> bool:

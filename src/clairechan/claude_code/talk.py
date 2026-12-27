@@ -9,7 +9,7 @@ from collections.abc import AsyncGenerator
 import msgspec
 import stouputils as stp
 
-from clairechan.claude_code import NO_WINDOW, stream
+from clairechan.claude_code import NO_WINDOW, partial, stream
 
 # Constants
 MODEL: str = "sonnet"
@@ -50,7 +50,7 @@ class Talker:
 		await self.close()
 		self.answering = False
 		self.process = await asyncio.create_subprocess_exec(
-			*stream.helper(self.system_prompt, MODEL), "--include-partial-messages", cwd=tempfile.gettempdir(), env=self.env,
+			*stream.helper(self.system_prompt, MODEL), partial.FLAG, cwd=tempfile.gettempdir(), env=self.env,
 			stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, limit=LINE_BYTES, creationflags=NO_WINDOW,
 		)
 

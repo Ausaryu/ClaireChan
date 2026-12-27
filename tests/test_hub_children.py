@@ -164,8 +164,8 @@ def test_the_requests_of_a_sister_session_are_asked_the_clients_until_its_machin
 	headers = {"Authorization": f"Bearer {phone}"}
 	child: JsonDict = {"kind": "child", "conversation": "child-ab12", "title": "Inventaire", "state": "running", "session": "s1"}
 	brief, said = {"kind": "prompt", "text": "Range."}, {"kind": "said", "text": "Je range."}
-	first, second = (
-		msgspec.to_builtins(asked_of(request, "Bash", {"command": f"touch {request}.txt"})) for request in ("r1", "r2")
+	first, second, third = (
+		msgspec.to_builtins(asked_of(request, "Bash", {"command": f"touch {request}.txt"})) for request in ("r1", "r2", "r3")
 	)
 	verdict: JsonDict = {"kind": "verdict", "conversation": "child-ab12", "request": "r1", "allowed": True}
 
@@ -192,12 +192,14 @@ def test_the_requests_of_a_sister_session_are_asked_the_clients_until_its_machin
 			on_server.send_json({**child, "state": "done", "start": 2, "events": [{"kind": "reply", "text": "Rangé."}]})
 			assert receive_until(user, "event", "answered")["request"] == "r2"
 			assert waiting() is None
+			on_server.send_json({**child, "start": 3, "events": [], "asked": [third]})
+			assert receive_until(user, "event", "asked")["request"] == "r3"
 
 		# Answered while its machine is away, the request is not lost without a word
-		user.send_json(verdict)
+		user.send_json(verdict | {"request": "r3"})
 		assert receive_until(user, "error")["text"] == "No runner is connected."
 	assert [event["kind"] for event in store.events("child-ab12")] == [
-		"prompt", "asked", "said", "asked", "answered", "reply", "answered",
+		"prompt", "asked", "said", "asked", "answered", "reply", "answered", "asked",
 	]
 
 

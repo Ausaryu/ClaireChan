@@ -7,16 +7,16 @@ import { notice, renderThread } from "./thread.js";
 import { markWaiting } from "./waiting.js";
 import { onLocated } from "./attachments.js";
 import { onUsage, rememberLimits, renderUsage } from "./usage.js";
-import { contextOpen, followContext, refreshContext, renderContext, renderGauge } from "./context.js";
+import { contextOpen, followContext, renderContext, renderGauge } from "./context.js";
 import { $ } from "./dom.js";
 import { signInStatus, machineName, renderRunners, setRunners } from "./machines.js";
 import { visited } from "./address.js";
-import {
-	confirmChildPrompt, isChild, known, loadHistory, open, renderAll, renderBar, renderChildren, renderList, resume, settleDrafts,
-} from "./conversations.js";
+import { isChild, known, loadHistory, open, renderAll, renderBar, renderChildren, renderList, show } from "./conversations.js";
+import { drop, flush, onReceived } from "./outbox.js";
 import { renderTools } from "./settings.js";
 import { followMessages } from "./session-messages.js";
 import { listen, say } from "./voice.js";
+import { onWriting } from "./writing.js";
 import { onHello, onMapChanged, onMaps } from "./maps/page.js";
 import { followLive, onLiveHello } from "./live/page.js";
 import { onDismissed } from "./live/model.js";
@@ -53,8 +53,11 @@ export function receive(message) {
 			state.current = known(state.current);
 			if (state.missing) save(CURRENT_KEY, "");
 			visited("replace");
+			state.connected = true;
+			for (const items of Object.values(state.queues)) drop(items.map(({ prompt }) => prompt));
+			flush();
 			listen();
-			if (state.current) resume(state.current);
+			if (state.current) show(state.current);
 			else renderAll();
 			renderTools();
 			onHello();
@@ -79,7 +82,12 @@ export function receive(message) {
 			state.queues[message.conversation] = message.items;
 			if (message.late) state.late.add(message.conversation);
 			else if (state.late.delete(message.conversation)) state.keptWaiting.delete(message.conversation);
+			drop(message.items.map(({ prompt }) => prompt));
+			follows(message.conversation, message.busy);
 			if (message.conversation === state.current) renderThread();
+			break;
+		case "received":
+			onReceived(message);
 			break;
 		case "located":
 			onLocated(message);
@@ -138,6 +146,9 @@ export function receive(message) {
 		case "event":
 			onEvent(message);
 			break;
+		case "writing":
+			onWriting(message);
+			break;
 		case "usage": {
 			onUsage(message);
 			// A turn's end tells the tokens its context holds, not the window a measure gave
@@ -170,7 +181,6 @@ export function receive(message) {
 			onDismissed(message);
 			break;
 		case "error":
-			state.childDrafts.get(message.conversation)?.shift();
 			if (message.conversation) state.busy.delete(message.conversation);
 			reopenAsks(message.conversation);
 			renderThread();
@@ -182,6 +192,16 @@ export function receive(message) {
 			return unhandled;
 		}
 	}
+}
+
+// Whether a conversation runs a turn, told apart from its steps: one starts without a prompt with those the last one did not read
+/** @param {string} id @param {boolean | undefined} busy */
+function follows(id, busy) {
+	if (busy === undefined || busy === state.busy.has(id)) return;
+	if (busy) state.busy.add(id);
+	else state.busy.delete(id);
+	renderList();
+	if (id === state.current) renderBar();
 }
 
 // The answers a machine did not take: the requests that still wait show their buttons again
@@ -205,23 +225,17 @@ function reread(id) {
 function onChild(message, before) {
 	if (message.child !== "running") state.busy.delete(message.id);
 	const ended = before?.child === "running" && message.child !== "running";
-	if (ended) settleDrafts(message.id);
 	if (ended && message.id !== state.current) state.unread.add(message.id);
 	if (message.id === state.current && before?.child !== message.child) renderThread();
 }
 
+// A step that tells a text whole says what is still being written after it, so that the one takes the place of the other at once
 function onEvent({ conversation: id, event }) {
+	if ("writing" in event && id === state.current) state.writing = { conversation: id, text: event.writing };
+	delete event.writing;
 	followLive(id, event);
-	if (event.kind === "prompt" && !state.current && (event.text ?? "") === state.pending) {
-		state.current = id;
-		save(CURRENT_KEY, id);
-		visited("replace");
-		state.pending = null;
-		state.loaded.add(id);
-		listen();
-		// The panel still shows the conversation that was open before this one
-		if (contextOpen()) refreshContext();
-	}
+	// While the history loads, it shows with it
+	if (event.kind === "prompt" && !state.loading.has(id)) drop([event.prompt]);
 	if (event.kind === "limits") {
 		rememberLimits(event.account || "", event);
 		renderUsage();
@@ -250,10 +264,8 @@ function onEvent({ conversation: id, event }) {
 	// Not on a `thought`: read in the transcript, the last one of a turn may come after its reply
 	if (["prompt", "said", "tool"].includes(event.kind)) state.busy.add(id);
 	if (["reply", "failed", "died"].includes(event.kind)) state.busy.delete(id);
-	if (["said", "tool", "failed"].includes(event.kind)) settleDrafts(id);
 	if (event.kind === "failed") reopenAsks(id);
 	if (state.loaded.has(id)) {
-		confirmChildPrompt(id, event);
 		if (!state.events.has(id)) state.events.set(id, []);
 		state.events.get(id).push(event);
 	} else state.loading.get(id)?.push(event);

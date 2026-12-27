@@ -98,6 +98,14 @@ def receive_until(socket: WebSocketTestSession, kind: str, event: str = "") -> J
 			return message["event"] if event else message
 
 
+def receive_queue(socket: WebSocketTestSession, *texts: str) -> list[JsonDict]:
+	""" The prompts a conversation's queue shows, once they are those of these texts. """
+	while True:
+		items: list[JsonDict] = receive_until(socket, "queue")["items"]
+		if [item["text"] for item in items] == list(texts):
+			return items
+
+
 def send(socket: WebSocketTestSession, frame: to_hub.Frame) -> None:
 	""" What a runner tells the hub, written as the wire carries it. """
 	socket.send_text(to_hub.ENCODER.encode(frame).decode())

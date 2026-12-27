@@ -24,7 +24,8 @@ function claire {
 	$curl = 'curl -s -m 3 -o /dev/null -w ''%{http_code}'' -H "@' + $path + '" -H Content-Type:application/json --data-binary @- "' + $url + '/api/hook"'
 	$post = '[ "$(' + $curl + ')" = 200 ] && echo ''{"continue":false,"stopReason":"Stopped from the phone."}''; exit 0'
 	$hook = @{ type = 'command'; command = $post; timeout = 5 }
-	$hooks = @{}
+	# A piece of text is posted beside the session, which would wait for each curl otherwise
+	$hooks = @{ MessageDisplay = @(@{ hooks = @($hook + @{ async = $true }) }) }
 	foreach ($name in 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'PostToolUseFailure', 'Stop') { $hooks[$name] = @(@{ hooks = @($hook) }) }
 	# RTK (rtk-oss), when installed: shell commands go through it, which compacts their output before the model reads it
 	$rtk = [bool](Get-Command rtk -ErrorAction SilentlyContinue)

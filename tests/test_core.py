@@ -176,11 +176,11 @@ def test_a_stuck_session_shows_its_screen_on_her_face_or_in_the_thread_of_a_conv
 	assert peer.sent[-1] == to_face.SessionStuck(screen="Copy this session?")
 	assert not told
 
-	# No screen shows the other conversation: its thread on the hub does, and its turn ends there
+	# No screen shows the other conversation: its thread on the hub does, and the message still waits to be typed
 	core_.on_stuck(first, "Copy this session?")
-	said = to_hub.Said(text="Claude Code did not take this message. Its screen shows:\n\n```\nCopy this session?\n```")
+	said = to_hub.Said(text="Claude Code did not take this message yet. Its screen shows:\n\n```\nCopy this session?\n```")
 	assert told == [(first.conversation.id, said)]
-	assert fake(first).stops == 1
+	assert fake(first).stops == 0
 
 
 def test_stopping_a_headless_conversation_interrupts_its_turn(core: tuple[app_module.Core, Peer]) -> None:

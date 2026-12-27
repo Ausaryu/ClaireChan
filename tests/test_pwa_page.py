@@ -7,7 +7,7 @@ from pathlib import Path
 
 import msgspec
 import pytest
-from pwa_pages import CHECKS, COLOR, EVENTS, QUESTIONS_MOCK, Devtools, asked, loaded, serve, shown
+from pwa_pages import CHECKS, COLOR, EVENTS, HUB, QUESTIONS_MOCK, Devtools, asked, loaded, serve, shown
 from stouputils.typing import JsonDict
 from test_pwa_gestures import opened
 from waiting import eventually
@@ -17,7 +17,7 @@ from clairechan.hub_protocol import to_hub
 
 # Constants
 pytestmark: pytest.MarkDecorator = pytest.mark.browser
-MOCK: str = """
+MOCK: str = HUB + """
 window.__errors = [];
 window.addEventListener("error", (event) => window.__errors.push(String(event.message)));
 window.addEventListener("unhandledrejection", (event) => window.__errors.push(String(event.reason)));
@@ -70,7 +70,7 @@ window.WebSocket = class {
 		window.__socket = this;
 		setTimeout(() => (closing ? this.onclose({ code: closing }) : this.onmessage({ data: JSON.stringify(hello) })), 100);
 	}
-	send(line) { (window.__sent ??= []).push(JSON.parse(line)); }
+	send(line) { take(this, line); }
 	close() {}
 };
 localStorage.setItem("claire.token", "token");
@@ -131,7 +131,7 @@ if (location.search === "?pictured") after(1500, async () => {
 	state.attachments.push({ type: "image/jpeg", data: canvas.toDataURL("image/jpeg").split(",")[1], url: "" });
 	submitChild("Regarde.");
 	const text = "Regarde. (pictures: C:\\\\captures\\\\pasted-1.png)";
-	const event = { kind: "prompt", id: 2, images: ["a.png"], at: 2, text };
+	const event = { kind: "prompt", id: 2, images: ["a.png"], at: 2, text, prompt: window.__ids[0] };
 	window.__socket.onmessage({ data: JSON.stringify({ kind: "event", conversation: "child-1", event }) });
 });
 // A step of the sister session arrives while its brief is read, then again after the user closed and reopened it
@@ -140,14 +140,14 @@ const copies = [];
 function submitChild(text) {
 	document.getElementById("text").value = text;
 	document.getElementById("composer").requestSubmit();
-	copies.push(document.querySelectorAll(".child-prompt[open] .pictures img").length);
+	copies.push(document.querySelectorAll(".msg.mine .pictures img").length);
 	copies.push(countCopies(text));
 }
-const countCopies = (text) => [...document.querySelectorAll(".child-prompt p")].filter((node) => node.textContent === text).length;
+const countCopies = (text) => [...document.querySelectorAll("#thread p")].filter((node) => node.textContent === text).length;
 if (location.search === "?child") after(2400, () => {
 	const text = "Continue";
 	submitChild(text);
-	const event = { kind: "prompt", id: 4, at: 4, text };
+	const event = { kind: "prompt", id: 4, at: 4, text, prompt: window.__ids[0] };
 	window.__socket.onmessage({ data: JSON.stringify({ kind: "event", conversation: "child-1", event }) });
 	copies.push(countCopies(text));
 });

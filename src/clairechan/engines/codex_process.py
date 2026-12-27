@@ -9,10 +9,10 @@ from pathlib import Path
 
 from stouputils.typing import JsonDict
 
-from clairechan.claude_code import COMPACTED, catalog, environment, is_claude, stream, usage
+from clairechan.claude_code import COMPACTED, catalog, environment, is_claude, partial, queued, stream, usage
 from clairechan.codex import protocol, rollout, settings
 from clairechan.conversations.accounts import Account, Pool
-from clairechan.engines.engine import PROMPT, Engine, Listener, Told
+from clairechan.engines.engine import PROMPT, Engine, Listener
 from clairechan.hub_protocol import to_hub
 from clairechan.hub_protocol.events import STOPPED, asked_of, context_of, place_of
 
@@ -23,8 +23,6 @@ HOME_VAR: str = "CODEX_HOME"
 """ The environment variable that gives Codex another folder of its own, and so another account. """
 CALL_WAIT_S: float = 60.0
 """ How long a request to Codex may take before the runner gives up on it. """
-PROBE_WAIT_S: float = 15.0
-""" How long a `codex app-server` started for one request, with no conversation, has to answer. """
 
 
 # Classes
@@ -53,6 +51,10 @@ class CodexProcess(Engine[protocol.Message]):
 		self.offset: int | None = None
 		self.turn = ""
 		""" The id of the running turn, which a stop interrupts, empty between turns. """
+		self.asking: set[str] = set()
+		""" The names of the prompts sent whose turn Codex did not tell yet. """
+		self.giving: asyncio.Task[None] | None = None
+		""" What sends again the prompts a turn left unread. """
 		self.full_until = 0
 		""" When the fullest window of the account's limits resets, in Unix seconds, as Codex last told it. """
 
@@ -101,7 +103,7 @@ class CodexProcess(Engine[protocol.Message]):
 		response = await self.call("thread/resume", params | {"threadId": self.session}) if self.session else None
 		self.resumed = bool(response and not response.error)
 		if not response or response.error:
-			if response and not missing_thread(response.error):
+			if response and not protocol.missing_thread(response.error):
 				raise ConnectionError(response.error)
 			response = await self.call("thread/start", params)
 			thread: JsonDict = response.result.get("thread") or {}
@@ -142,32 +144,30 @@ class CodexProcess(Engine[protocol.Message]):
 		finally:
 			self.pending.pop(number, None)
 
-	async def run_desktop(self, text: str | None = None, images: Sequence[stream.Image] = ()) -> None:
-		try:
-			if text is None:
-				await self.ensure_started()
-				return
+	def forget_requests(self) -> None:
+		super().forget_requests()
+		for answer in self.pending.values():
+			if not answer.done():
+				answer.set_exception(ConnectionError("Codex stopped"))
 
-			await self.report(to_hub.Prompt(text=text))
-			await self.send(text, images)
-		except (OSError, ValueError, TimeoutError) as error:
-			if not self.closed:
-				await self.report(to_hub.Failed(text=str(error) or "Codex timed out"))
-				await self.close()
-				await self.listener(self, to_hub.Died())
-
-	async def send(self, text: str, images: Sequence[stream.Image] = ()) -> None:
+	async def give(self, name: str, text: str, images: Sequence[stream.Image]) -> None:
 		self.stopping = False
-		await self.ensure_started()
 		if self.rollout and self.offset is None:
 			self.offset, _ = await asyncio.to_thread(rollout.activity, self.rollout, None, "")
 		self.compacting = text == "/compact"
+		request = ("thread/compact/start", {"threadId": self.session})
 		if self.compacting:
-			answer = await self.call("thread/compact/start", {"threadId": self.session})
+			self.unread.waiting.pop(name)
 		else:
-			answer = await self.call("turn/start", protocol.turn(self.session, text, images))
+			request = ("turn/start", protocol.turn(self.session, name, text, images))
+
+		self.asking.add(name)
+		try:
+			answer = await self.call(*request)
+		finally:
+			self.asking.discard(name)
 		if answer.error:
-			await self.on_message(stream.Finished(failed=True, text=answer.error))
+			raise ValueError(answer.error)
 
 	async def usage_report(self, name: str) -> str:
 		if name == "context":
@@ -220,8 +220,7 @@ class CodexProcess(Engine[protocol.Message]):
 			case protocol.Refused(number):
 				await self.write(protocol.answer(number, allowed=False))
 			case protocol.Begun(turn):
-				self.turn = turn
-				self.began = time.monotonic()
+				self.turn, self.began = turn, time.monotonic()
 				if self.stopping:
 					await self.stop()
 			case stream.Asked(request, tool, tool_input):
@@ -233,13 +232,16 @@ class CodexProcess(Engine[protocol.Message]):
 				self.full_until = resets.get(max(used, key=used.__getitem__, default=""), self.full_until)
 				if used or not allowed:
 					await self.report(to_hub.Limits(used=used, allowed=allowed, account=self.account.name, resets=resets))
+			case queued.Read(name):
+				self.unread.read(name)
+			case partial.Piece(words):
+				self.on_piece(words)
 			case stream.Said(text):
 				await self.report(to_hub.Said(text=text))
 			case to_hub.Tool() | to_hub.Live():
 				await self.report(message)
 			case usage.Measured(breakdown):
-				self.context = int(breakdown["used"])
-				self.window = int(breakdown["window"])
+				self.context, self.window = int(breakdown["used"]), int(breakdown["window"])
 				await self.report(context_of({**breakdown, "model": self.model}))
 			case protocol.Tokens() if self.turn:
 				self.estimates.append(message)
@@ -264,32 +266,16 @@ class CodexProcess(Engine[protocol.Message]):
 		self.compacting = False
 		retry_at = self.full_until if self.limited else 0
 		await self.report(to_hub.Failed(text=text, retry_at=retry_at) if failed else to_hub.Reply(text=text))
+		self.giving = asyncio.create_task(self.give_left())
+
+	async def give_left(self) -> None:
+		""" Codex drops the prompts that joined a turn whose model did not read them before its end: they start another one.
+		A prompt it did not answer yet came after that end, and starts one by itself. """
+		names = [name for name in self.unread.left() if name not in self.asking]
+		await self.give_again([self.unread.waiting.pop(name) for name in names])
 
 
 # Functions
-async def ignore(_agent: Engine[protocol.Message], _event: Told) -> None:
-	""" The listener of a `CodexProcess` that only answers a request, whose conversation nobody follows. """
-
-
-async def plan_limits(account: Account) -> to_hub.Limits | None:
-	""" What a Codex account used of its plan's limits, asked of a `codex app-server` started for it alone.
-	None when it did not answer within `PROBE_WAIT_S`. """
-	probe = CodexProcess("limits", "", account, "", ignore)
-	try:
-		async with asyncio.timeout(PROBE_WAIT_S):
-			await probe.initialize()
-			limits = await probe.read_limits()
-	except (TimeoutError, OSError, ValueError):
-		return None
-	finally:
-		await probe.close()
-	return to_hub.Limits(used=limits.used, allowed=limits.allowed, account=account.name, resets=limits.resets)
-
-
-def missing_thread(error: str) -> bool:
-	return "no rollout" in error.lower() or "not found" in error.lower()
-
-
 def account_list(pool: Pool) -> to_hub.Accounts:
 	return to_hub.Accounts(
 		names=[account.name for account in pool.accounts],

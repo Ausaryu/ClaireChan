@@ -11,8 +11,10 @@ from clairechan.conversations.registry import folder_of
 from clairechan.hub_protocol import sisters, to_hub, to_runner
 from clairechan.hub_protocol.connection import images_of
 from clairechan.hub_protocol.events import with_pictures
+from clairechan.hub_protocol.receipts import Taken, Untaken
 from clairechan.hub_protocol.sisters import job_of
-from clairechan.link import PEER, to_face
+from clairechan.i18n import tr
+from clairechan.link import PEER, to_core, to_face
 
 if TYPE_CHECKING:
 	from clairechan.app.hub_link.bridge import HubBridge
@@ -23,6 +25,7 @@ type Asked = (
 	| to_runner.Verdict
 )
 """ What the hub asks of a sister session, as of any conversation. """
+type Told = to_core.Child | to_core.ChildRefused | to_core.AgentsLogged | Taken | Untaken
 
 
 # Classes
@@ -71,16 +74,14 @@ def on_message(bridge: HubBridge, message: Asked) -> None:
 		PEER.send(to_face.MakeChild(conversation=entry))
 		return
 	if not (child_id := job_of(conversation_id)) or (entry and not entry.child):
+		if isinstance(message, to_runner.ChildPrompt) and message.id:
+			why = tr("The PC has no such sister session.", "Le PC n'a pas cette session sœur.")
+			bridge.link.send(Untaken(prompt=message.id, text=why))
 		return
 
 	match message:
-		case to_runner.ChildPrompt(text=text, images=images):
-			typed = with_pictures(text, images_of(images))
-			if entry and not sisters.account_of(conversation_id, bridge.core.pool):
-				# Its job is gone, as a restart of the PC may leave it: it starts again on its session, then takes the message
-				PEER.send(to_face.MakeChild(conversation=entry, text=typed))
-			else:
-				PEER.send(to_face.TellChild(id=child_id, text=typed))
+		case to_runner.ChildPrompt():
+			type_into(bridge, child_id, message)
 		case to_runner.Verdict(request=request, allowed=allowed, answers=answers):
 			PEER.send(to_face.AnswerChild(id=child_id, request=request, allowed=allowed, answers=answers))
 		case to_runner.Promote():
@@ -95,6 +96,30 @@ def on_message(bridge: HubBridge, message: Asked) -> None:
 		case to_runner.Context():
 			known = bridge.child_sessions.get(conversation_id)
 			bridge.teller.opened(conversation_id, known, lambda told: bridge.link.tell(conversation_id, told))
+		case _:
+			assert_never(message)
+
+
+def type_into(bridge: HubBridge, child_id: str, message: to_runner.ChildPrompt) -> None:
+	entry, typed = bridge.known.get(message.conversation), with_pictures(message.text, images_of(message.images))
+	if entry and not sisters.account_of(message.conversation, bridge.core.pool):
+		# Its job is gone, as a restart of the PC may leave it: it starts again on its session, then takes the message
+		PEER.send(to_face.MakeChild(conversation=entry, text=typed, prompt=message.id))
+	else:
+		PEER.send(to_face.TellChild(id=child_id, text=typed, prompt=message.id, ago=message.ago))
+
+
+def on_face(bridge: HubBridge, message: Told) -> None:
+	""" Tells the hub what her face says of the sister sessions and of her agents. """
+	match message:
+		case to_core.Child():
+			bridge.on_child(message)
+		case to_core.ChildRefused(conversation=conversation_id, text=text):
+			bridge.link.tell(conversation_id, to_hub.Failed(text=text))
+		case Taken() | Untaken():
+			bridge.link.send(message)
+		case to_core.AgentsLogged():
+			bridge.tell_agent_usage()
 		case _:
 			assert_never(message)
 

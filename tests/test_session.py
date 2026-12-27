@@ -49,9 +49,9 @@ class Follower(QObject):
 		super().__init__()
 		self.session = session
 
-	def on_told(self, engine: Engine[stream.Event], told: Told) -> None:
+	def on_told(self, engine: Engine[stream.Event], told: Told, left: list[str]) -> None:
 		if engine is self.session.process:
-			self.session.on_told(told)
+			self.session.on_told(told, left)
 
 
 # Functions

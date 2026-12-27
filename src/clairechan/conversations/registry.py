@@ -56,6 +56,8 @@ class Conversation:
 	which Claude Code restores when it resumes, or `tasks` in the background. """
 	unanswered: list[str] = field(default_factory=list[str])
 	""" The prompts of its running turn, which `CutTurns` tells it again when that turn is cut. """
+	taken: dict[str, str] = field(default_factory=dict[str, str])
+	""" The text of the last prompts the hub sent it, by their id, empty once answered. """
 	parent: str = ""
 	""" The conversation that started this sister, whose tools stay restricted to the child role. """
 	peers: bool = False

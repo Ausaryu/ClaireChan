@@ -9,6 +9,7 @@
 		"sqlite index events_by_conversation: CREATE INDEX events_by_conversation ON events (conversation, id)",
 		"sqlite index map_batches: CREATE INDEX map_batches ON map_changes (map, batch)",
 		"sqlite index moments: CREATE INDEX moments ON events (at) WHERE kind IN ('prompt', 'asked', 'reply', 'failed', 'died')",
+		"sqlite index open_prompts: CREATE INDEX open_prompts ON prompts (number) WHERE state <> 'done'",
 		"sqlite index turns: CREATE INDEX turns ON events(conversation, id) WHERE kind IN ('prompt','reply')",
 		"sqlite index usage_by_time: CREATE INDEX usage_by_time ON usage (at)",
 		"sqlite table agents: CREATE TABLE agents ( agent TEXT PRIMARY KEY, session TEXT NOT NULL, description TEXT NOT NULL, model TEXT NOT NULL, turns INTEGER NOT NULL, peak_context INTEGER NOT NULL, input INTEGER NOT NULL, output INTEGER NOT NULL, cache_read INTEGER NOT NULL, cache_write INTEGER NOT NULL, at REAL NOT NULL )",
@@ -26,18 +27,20 @@
 		"sqlite table messages_data: CREATE TABLE 'messages_data'(id INTEGER PRIMARY KEY, block BLOB)",
 		"sqlite table messages_docsize: CREATE TABLE 'messages_docsize'(id INTEGER PRIMARY KEY, sz BLOB)",
 		"sqlite table messages_idx: CREATE TABLE 'messages_idx'(segid, term, pgno, PRIMARY KEY(segid, term)) WITHOUT ROWID",
+		"sqlite table prompts: CREATE TABLE prompts (number INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, state TEXT NOT NULL, since REAL NOT NULL, data TEXT NOT NULL)",
 		"sqlite table pushes: CREATE TABLE pushes (endpoint TEXT PRIMARY KEY, device INTEGER NOT NULL, subscription TEXT NOT NULL)",
 		"sqlite table usage: CREATE TABLE usage ( id INTEGER PRIMARY KEY, conversation TEXT NOT NULL, runner TEXT NOT NULL, account TEXT NOT NULL, model TEXT NOT NULL, input INTEGER NOT NULL, output INTEGER NOT NULL, cache_read INTEGER NOT NULL, cache_write INTEGER NOT NULL, cost REAL NOT NULL, duration_ms INTEGER NOT NULL, steps INTEGER NOT NULL, context INTEGER NOT NULL, at REAL NOT NULL )",
 		"sqlite table works: CREATE TABLE works (conversation TEXT PRIMARY KEY, map TEXT NOT NULL, idea TEXT NOT NULL, at REAL NOT NULL)",
 		"sqlite trigger forget_message: CREATE TRIGGER forget_message AFTER DELETE ON events WHEN old.kind IN ('prompt','reply') BEGIN DELETE FROM messages WHERE rowid = old.id; END",
 		"sqlite trigger index_message: CREATE TRIGGER index_message AFTER INSERT ON events WHEN new.kind IN ('prompt','reply') BEGIN INSERT INTO messages(rowid, body) VALUES(new.id, json_extract(new.data, '$.text')); END",
-		"sqlite user_version: 16"
+		"sqlite user_version: 17"
 	],
 	"test_a_call_is_refused_without_a_token_or_a_conversation": [
 		"sqlite index agents_by_time: CREATE INDEX agents_by_time ON agents (at)",
 		"sqlite index events_by_conversation: CREATE INDEX events_by_conversation ON events (conversation, id)",
 		"sqlite index map_batches: CREATE INDEX map_batches ON map_changes (map, batch)",
 		"sqlite index moments: CREATE INDEX moments ON events (at) WHERE kind IN ('prompt', 'asked', 'reply', 'failed', 'died')",
+		"sqlite index open_prompts: CREATE INDEX open_prompts ON prompts (number) WHERE state <> 'done'",
 		"sqlite index turns: CREATE INDEX turns ON events(conversation, id) WHERE kind IN ('prompt','reply')",
 		"sqlite index usage_by_time: CREATE INDEX usage_by_time ON usage (at)",
 		"sqlite table agents: CREATE TABLE agents ( agent TEXT PRIMARY KEY, session TEXT NOT NULL, description TEXT NOT NULL, model TEXT NOT NULL, turns INTEGER NOT NULL, peak_context INTEGER NOT NULL, input INTEGER NOT NULL, output INTEGER NOT NULL, cache_read INTEGER NOT NULL, cache_write INTEGER NOT NULL, at REAL NOT NULL )",
@@ -55,12 +58,13 @@
 		"sqlite table messages_data: CREATE TABLE 'messages_data'(id INTEGER PRIMARY KEY, block BLOB)",
 		"sqlite table messages_docsize: CREATE TABLE 'messages_docsize'(id INTEGER PRIMARY KEY, sz BLOB)",
 		"sqlite table messages_idx: CREATE TABLE 'messages_idx'(segid, term, pgno, PRIMARY KEY(segid, term)) WITHOUT ROWID",
+		"sqlite table prompts: CREATE TABLE prompts (number INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, state TEXT NOT NULL, since REAL NOT NULL, data TEXT NOT NULL)",
 		"sqlite table pushes: CREATE TABLE pushes (endpoint TEXT PRIMARY KEY, device INTEGER NOT NULL, subscription TEXT NOT NULL)",
 		"sqlite table usage: CREATE TABLE usage ( id INTEGER PRIMARY KEY, conversation TEXT NOT NULL, runner TEXT NOT NULL, account TEXT NOT NULL, model TEXT NOT NULL, input INTEGER NOT NULL, output INTEGER NOT NULL, cache_read INTEGER NOT NULL, cache_write INTEGER NOT NULL, cost REAL NOT NULL, duration_ms INTEGER NOT NULL, steps INTEGER NOT NULL, context INTEGER NOT NULL, at REAL NOT NULL )",
 		"sqlite table works: CREATE TABLE works (conversation TEXT PRIMARY KEY, map TEXT NOT NULL, idea TEXT NOT NULL, at REAL NOT NULL)",
 		"sqlite trigger forget_message: CREATE TRIGGER forget_message AFTER DELETE ON events WHEN old.kind IN ('prompt','reply') BEGIN DELETE FROM messages WHERE rowid = old.id; END",
 		"sqlite trigger index_message: CREATE TRIGGER index_message AFTER INSERT ON events WHEN new.kind IN ('prompt','reply') BEGIN INSERT INTO messages(rowid, body) VALUES(new.id, json_extract(new.data, '$.text')); END",
-		"sqlite user_version: 16"
+		"sqlite user_version: 17"
 	],
 	"test_a_call_with_a_sister_session_leaves_its_steps_followed": [
 		"hub call>hub: str",
@@ -72,6 +76,7 @@
 		"sqlite index events_by_conversation: CREATE INDEX events_by_conversation ON events (conversation, id)",
 		"sqlite index map_batches: CREATE INDEX map_batches ON map_changes (map, batch)",
 		"sqlite index moments: CREATE INDEX moments ON events (at) WHERE kind IN ('prompt', 'asked', 'reply', 'failed', 'died')",
+		"sqlite index open_prompts: CREATE INDEX open_prompts ON prompts (number) WHERE state <> 'done'",
 		"sqlite index turns: CREATE INDEX turns ON events(conversation, id) WHERE kind IN ('prompt','reply')",
 		"sqlite index usage_by_time: CREATE INDEX usage_by_time ON usage (at)",
 		"sqlite table agents: CREATE TABLE agents ( agent TEXT PRIMARY KEY, session TEXT NOT NULL, description TEXT NOT NULL, model TEXT NOT NULL, turns INTEGER NOT NULL, peak_context INTEGER NOT NULL, input INTEGER NOT NULL, output INTEGER NOT NULL, cache_read INTEGER NOT NULL, cache_write INTEGER NOT NULL, at REAL NOT NULL )",
@@ -89,12 +94,13 @@
 		"sqlite table messages_data: CREATE TABLE 'messages_data'(id INTEGER PRIMARY KEY, block BLOB)",
 		"sqlite table messages_docsize: CREATE TABLE 'messages_docsize'(id INTEGER PRIMARY KEY, sz BLOB)",
 		"sqlite table messages_idx: CREATE TABLE 'messages_idx'(segid, term, pgno, PRIMARY KEY(segid, term)) WITHOUT ROWID",
+		"sqlite table prompts: CREATE TABLE prompts (number INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, state TEXT NOT NULL, since REAL NOT NULL, data TEXT NOT NULL)",
 		"sqlite table pushes: CREATE TABLE pushes (endpoint TEXT PRIMARY KEY, device INTEGER NOT NULL, subscription TEXT NOT NULL)",
 		"sqlite table usage: CREATE TABLE usage ( id INTEGER PRIMARY KEY, conversation TEXT NOT NULL, runner TEXT NOT NULL, account TEXT NOT NULL, model TEXT NOT NULL, input INTEGER NOT NULL, output INTEGER NOT NULL, cache_read INTEGER NOT NULL, cache_write INTEGER NOT NULL, cost REAL NOT NULL, duration_ms INTEGER NOT NULL, steps INTEGER NOT NULL, context INTEGER NOT NULL, at REAL NOT NULL )",
 		"sqlite table works: CREATE TABLE works (conversation TEXT PRIMARY KEY, map TEXT NOT NULL, idea TEXT NOT NULL, at REAL NOT NULL)",
 		"sqlite trigger forget_message: CREATE TRIGGER forget_message AFTER DELETE ON events WHEN old.kind IN ('prompt','reply') BEGIN DELETE FROM messages WHERE rowid = old.id; END",
 		"sqlite trigger index_message: CREATE TRIGGER index_message AFTER INSERT ON events WHEN new.kind IN ('prompt','reply') BEGIN INSERT INTO messages(rowid, body) VALUES(new.id, json_extract(new.data, '$.text')); END",
-		"sqlite user_version: 16"
+		"sqlite user_version: 17"
 	],
 	"test_a_request_goes_to_the_session_with_what_was_said_and_its_end_is_told_aloud": [
 		"hub call>hub: str",
@@ -105,12 +111,13 @@
 		"hub hub>runner conversation: {account: str, account_picked: bool, autocompact: number, child: str, cwd: str, effort: str, id: str, kind: str, model: str, resume_at: number, reviewer: str, runner: str, session: str, title: str, updated: number}",
 		"hub hub>runner conversations: {conversations: [{account: str, account_picked: bool, autocompact: number, child: str, cwd: str, effort: str, id: str, model: str, resume_at: number, reviewer: str, runner: str, session: str, title: str, updated: number}], kind: str}",
 		"hub hub>runner copies: {held: {}, kind: str}",
-		"hub hub>runner prompt: {account: str, account_picked: bool, autocompact: number, conversation: str, cwd: str, effort: str, history: str, images: [], kind: str, model: str, moved: bool, reviewer: str, session: str, text: str, title: str}",
+		"hub hub>runner prompt: {account: str, account_picked: bool, autocompact: number, conversation: str, cwd: str, effort: str, history: str, id: str, images: [], kind: str, model: str, moved: bool, reviewer: str, session: str, text: str, title: str}",
 		"hub runner>hub event/reply: {conversation: str, event: {kind: str, text: str}, kind: str}",
 		"sqlite index agents_by_time: CREATE INDEX agents_by_time ON agents (at)",
 		"sqlite index events_by_conversation: CREATE INDEX events_by_conversation ON events (conversation, id)",
 		"sqlite index map_batches: CREATE INDEX map_batches ON map_changes (map, batch)",
 		"sqlite index moments: CREATE INDEX moments ON events (at) WHERE kind IN ('prompt', 'asked', 'reply', 'failed', 'died')",
+		"sqlite index open_prompts: CREATE INDEX open_prompts ON prompts (number) WHERE state <> 'done'",
 		"sqlite index turns: CREATE INDEX turns ON events(conversation, id) WHERE kind IN ('prompt','reply')",
 		"sqlite index usage_by_time: CREATE INDEX usage_by_time ON usage (at)",
 		"sqlite table agents: CREATE TABLE agents ( agent TEXT PRIMARY KEY, session TEXT NOT NULL, description TEXT NOT NULL, model TEXT NOT NULL, turns INTEGER NOT NULL, peak_context INTEGER NOT NULL, input INTEGER NOT NULL, output INTEGER NOT NULL, cache_read INTEGER NOT NULL, cache_write INTEGER NOT NULL, at REAL NOT NULL )",
@@ -128,12 +135,13 @@
 		"sqlite table messages_data: CREATE TABLE 'messages_data'(id INTEGER PRIMARY KEY, block BLOB)",
 		"sqlite table messages_docsize: CREATE TABLE 'messages_docsize'(id INTEGER PRIMARY KEY, sz BLOB)",
 		"sqlite table messages_idx: CREATE TABLE 'messages_idx'(segid, term, pgno, PRIMARY KEY(segid, term)) WITHOUT ROWID",
+		"sqlite table prompts: CREATE TABLE prompts (number INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, state TEXT NOT NULL, since REAL NOT NULL, data TEXT NOT NULL)",
 		"sqlite table pushes: CREATE TABLE pushes (endpoint TEXT PRIMARY KEY, device INTEGER NOT NULL, subscription TEXT NOT NULL)",
 		"sqlite table usage: CREATE TABLE usage ( id INTEGER PRIMARY KEY, conversation TEXT NOT NULL, runner TEXT NOT NULL, account TEXT NOT NULL, model TEXT NOT NULL, input INTEGER NOT NULL, output INTEGER NOT NULL, cache_read INTEGER NOT NULL, cache_write INTEGER NOT NULL, cost REAL NOT NULL, duration_ms INTEGER NOT NULL, steps INTEGER NOT NULL, context INTEGER NOT NULL, at REAL NOT NULL )",
 		"sqlite table works: CREATE TABLE works (conversation TEXT PRIMARY KEY, map TEXT NOT NULL, idea TEXT NOT NULL, at REAL NOT NULL)",
 		"sqlite trigger forget_message: CREATE TRIGGER forget_message AFTER DELETE ON events WHEN old.kind IN ('prompt','reply') BEGIN DELETE FROM messages WHERE rowid = old.id; END",
 		"sqlite trigger index_message: CREATE TRIGGER index_message AFTER INSERT ON events WHEN new.kind IN ('prompt','reply') BEGIN INSERT INTO messages(rowid, body) VALUES(new.id, json_extract(new.data, '$.text')); END",
-		"sqlite user_version: 16"
+		"sqlite user_version: 17"
 	],
 	"test_a_user_who_goes_on_after_a_pause_is_answered_once_for_the_whole[settled]": [
 		"hub call>hub: str",
@@ -144,6 +152,7 @@
 		"sqlite index events_by_conversation: CREATE INDEX events_by_conversation ON events (conversation, id)",
 		"sqlite index map_batches: CREATE INDEX map_batches ON map_changes (map, batch)",
 		"sqlite index moments: CREATE INDEX moments ON events (at) WHERE kind IN ('prompt', 'asked', 'reply', 'failed', 'died')",
+		"sqlite index open_prompts: CREATE INDEX open_prompts ON prompts (number) WHERE state <> 'done'",
 		"sqlite index turns: CREATE INDEX turns ON events(conversation, id) WHERE kind IN ('prompt','reply')",
 		"sqlite index usage_by_time: CREATE INDEX usage_by_time ON usage (at)",
 		"sqlite table agents: CREATE TABLE agents ( agent TEXT PRIMARY KEY, session TEXT NOT NULL, description TEXT NOT NULL, model TEXT NOT NULL, turns INTEGER NOT NULL, peak_context INTEGER NOT NULL, input INTEGER NOT NULL, output INTEGER NOT NULL, cache_read INTEGER NOT NULL, cache_write INTEGER NOT NULL, at REAL NOT NULL )",
@@ -161,12 +170,13 @@
 		"sqlite table messages_data: CREATE TABLE 'messages_data'(id INTEGER PRIMARY KEY, block BLOB)",
 		"sqlite table messages_docsize: CREATE TABLE 'messages_docsize'(id INTEGER PRIMARY KEY, sz BLOB)",
 		"sqlite table messages_idx: CREATE TABLE 'messages_idx'(segid, term, pgno, PRIMARY KEY(segid, term)) WITHOUT ROWID",
+		"sqlite table prompts: CREATE TABLE prompts (number INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, state TEXT NOT NULL, since REAL NOT NULL, data TEXT NOT NULL)",
 		"sqlite table pushes: CREATE TABLE pushes (endpoint TEXT PRIMARY KEY, device INTEGER NOT NULL, subscription TEXT NOT NULL)",
 		"sqlite table usage: CREATE TABLE usage ( id INTEGER PRIMARY KEY, conversation TEXT NOT NULL, runner TEXT NOT NULL, account TEXT NOT NULL, model TEXT NOT NULL, input INTEGER NOT NULL, output INTEGER NOT NULL, cache_read INTEGER NOT NULL, cache_write INTEGER NOT NULL, cost REAL NOT NULL, duration_ms INTEGER NOT NULL, steps INTEGER NOT NULL, context INTEGER NOT NULL, at REAL NOT NULL )",
 		"sqlite table works: CREATE TABLE works (conversation TEXT PRIMARY KEY, map TEXT NOT NULL, idea TEXT NOT NULL, at REAL NOT NULL)",
 		"sqlite trigger forget_message: CREATE TRIGGER forget_message AFTER DELETE ON events WHEN old.kind IN ('prompt','reply') BEGIN DELETE FROM messages WHERE rowid = old.id; END",
 		"sqlite trigger index_message: CREATE TRIGGER index_message AFTER INSERT ON events WHEN new.kind IN ('prompt','reply') BEGIN INSERT INTO messages(rowid, body) VALUES(new.id, json_extract(new.data, '$.text')); END",
-		"sqlite user_version: 16"
+		"sqlite user_version: 17"
 	],
 	"test_a_user_who_goes_on_after_a_pause_is_answered_once_for_the_whole[short]": [
 		"hub call>hub: str",
@@ -177,6 +187,7 @@
 		"sqlite index events_by_conversation: CREATE INDEX events_by_conversation ON events (conversation, id)",
 		"sqlite index map_batches: CREATE INDEX map_batches ON map_changes (map, batch)",
 		"sqlite index moments: CREATE INDEX moments ON events (at) WHERE kind IN ('prompt', 'asked', 'reply', 'failed', 'died')",
+		"sqlite index open_prompts: CREATE INDEX open_prompts ON prompts (number) WHERE state <> 'done'",
 		"sqlite index turns: CREATE INDEX turns ON events(conversation, id) WHERE kind IN ('prompt','reply')",
 		"sqlite index usage_by_time: CREATE INDEX usage_by_time ON usage (at)",
 		"sqlite table agents: CREATE TABLE agents ( agent TEXT PRIMARY KEY, session TEXT NOT NULL, description TEXT NOT NULL, model TEXT NOT NULL, turns INTEGER NOT NULL, peak_context INTEGER NOT NULL, input INTEGER NOT NULL, output INTEGER NOT NULL, cache_read INTEGER NOT NULL, cache_write INTEGER NOT NULL, at REAL NOT NULL )",
@@ -194,12 +205,13 @@
 		"sqlite table messages_data: CREATE TABLE 'messages_data'(id INTEGER PRIMARY KEY, block BLOB)",
 		"sqlite table messages_docsize: CREATE TABLE 'messages_docsize'(id INTEGER PRIMARY KEY, sz BLOB)",
 		"sqlite table messages_idx: CREATE TABLE 'messages_idx'(segid, term, pgno, PRIMARY KEY(segid, term)) WITHOUT ROWID",
+		"sqlite table prompts: CREATE TABLE prompts (number INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, state TEXT NOT NULL, since REAL NOT NULL, data TEXT NOT NULL)",
 		"sqlite table pushes: CREATE TABLE pushes (endpoint TEXT PRIMARY KEY, device INTEGER NOT NULL, subscription TEXT NOT NULL)",
 		"sqlite table usage: CREATE TABLE usage ( id INTEGER PRIMARY KEY, conversation TEXT NOT NULL, runner TEXT NOT NULL, account TEXT NOT NULL, model TEXT NOT NULL, input INTEGER NOT NULL, output INTEGER NOT NULL, cache_read INTEGER NOT NULL, cache_write INTEGER NOT NULL, cost REAL NOT NULL, duration_ms INTEGER NOT NULL, steps INTEGER NOT NULL, context INTEGER NOT NULL, at REAL NOT NULL )",
 		"sqlite table works: CREATE TABLE works (conversation TEXT PRIMARY KEY, map TEXT NOT NULL, idea TEXT NOT NULL, at REAL NOT NULL)",
 		"sqlite trigger forget_message: CREATE TRIGGER forget_message AFTER DELETE ON events WHEN old.kind IN ('prompt','reply') BEGIN DELETE FROM messages WHERE rowid = old.id; END",
 		"sqlite trigger index_message: CREATE TRIGGER index_message AFTER INSERT ON events WHEN new.kind IN ('prompt','reply') BEGIN INSERT INTO messages(rowid, body) VALUES(new.id, json_extract(new.data, '$.text')); END",
-		"sqlite user_version: 16"
+		"sqlite user_version: 17"
 	],
 	"test_each_line_is_said_by_the_voice_of_its_language_whatever_that_of_the_page": [
 		"hub call>hub: str",
@@ -211,6 +223,7 @@
 		"sqlite index events_by_conversation: CREATE INDEX events_by_conversation ON events (conversation, id)",
 		"sqlite index map_batches: CREATE INDEX map_batches ON map_changes (map, batch)",
 		"sqlite index moments: CREATE INDEX moments ON events (at) WHERE kind IN ('prompt', 'asked', 'reply', 'failed', 'died')",
+		"sqlite index open_prompts: CREATE INDEX open_prompts ON prompts (number) WHERE state <> 'done'",
 		"sqlite index turns: CREATE INDEX turns ON events(conversation, id) WHERE kind IN ('prompt','reply')",
 		"sqlite index usage_by_time: CREATE INDEX usage_by_time ON usage (at)",
 		"sqlite table agents: CREATE TABLE agents ( agent TEXT PRIMARY KEY, session TEXT NOT NULL, description TEXT NOT NULL, model TEXT NOT NULL, turns INTEGER NOT NULL, peak_context INTEGER NOT NULL, input INTEGER NOT NULL, output INTEGER NOT NULL, cache_read INTEGER NOT NULL, cache_write INTEGER NOT NULL, at REAL NOT NULL )",
@@ -228,12 +241,13 @@
 		"sqlite table messages_data: CREATE TABLE 'messages_data'(id INTEGER PRIMARY KEY, block BLOB)",
 		"sqlite table messages_docsize: CREATE TABLE 'messages_docsize'(id INTEGER PRIMARY KEY, sz BLOB)",
 		"sqlite table messages_idx: CREATE TABLE 'messages_idx'(segid, term, pgno, PRIMARY KEY(segid, term)) WITHOUT ROWID",
+		"sqlite table prompts: CREATE TABLE prompts (number INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, state TEXT NOT NULL, since REAL NOT NULL, data TEXT NOT NULL)",
 		"sqlite table pushes: CREATE TABLE pushes (endpoint TEXT PRIMARY KEY, device INTEGER NOT NULL, subscription TEXT NOT NULL)",
 		"sqlite table usage: CREATE TABLE usage ( id INTEGER PRIMARY KEY, conversation TEXT NOT NULL, runner TEXT NOT NULL, account TEXT NOT NULL, model TEXT NOT NULL, input INTEGER NOT NULL, output INTEGER NOT NULL, cache_read INTEGER NOT NULL, cache_write INTEGER NOT NULL, cost REAL NOT NULL, duration_ms INTEGER NOT NULL, steps INTEGER NOT NULL, context INTEGER NOT NULL, at REAL NOT NULL )",
 		"sqlite table works: CREATE TABLE works (conversation TEXT PRIMARY KEY, map TEXT NOT NULL, idea TEXT NOT NULL, at REAL NOT NULL)",
 		"sqlite trigger forget_message: CREATE TRIGGER forget_message AFTER DELETE ON events WHEN old.kind IN ('prompt','reply') BEGIN DELETE FROM messages WHERE rowid = old.id; END",
 		"sqlite trigger index_message: CREATE TRIGGER index_message AFTER INSERT ON events WHEN new.kind IN ('prompt','reply') BEGIN INSERT INTO messages(rowid, body) VALUES(new.id, json_extract(new.data, '$.text')); END",
-		"sqlite user_version: 16"
+		"sqlite user_version: 17"
 	],
 	"test_she_hangs_up_once_the_user_says_goodbye": [
 		"hub call>hub: str",
@@ -245,6 +259,7 @@
 		"sqlite index events_by_conversation: CREATE INDEX events_by_conversation ON events (conversation, id)",
 		"sqlite index map_batches: CREATE INDEX map_batches ON map_changes (map, batch)",
 		"sqlite index moments: CREATE INDEX moments ON events (at) WHERE kind IN ('prompt', 'asked', 'reply', 'failed', 'died')",
+		"sqlite index open_prompts: CREATE INDEX open_prompts ON prompts (number) WHERE state <> 'done'",
 		"sqlite index turns: CREATE INDEX turns ON events(conversation, id) WHERE kind IN ('prompt','reply')",
 		"sqlite index usage_by_time: CREATE INDEX usage_by_time ON usage (at)",
 		"sqlite table agents: CREATE TABLE agents ( agent TEXT PRIMARY KEY, session TEXT NOT NULL, description TEXT NOT NULL, model TEXT NOT NULL, turns INTEGER NOT NULL, peak_context INTEGER NOT NULL, input INTEGER NOT NULL, output INTEGER NOT NULL, cache_read INTEGER NOT NULL, cache_write INTEGER NOT NULL, at REAL NOT NULL )",
@@ -262,12 +277,13 @@
 		"sqlite table messages_data: CREATE TABLE 'messages_data'(id INTEGER PRIMARY KEY, block BLOB)",
 		"sqlite table messages_docsize: CREATE TABLE 'messages_docsize'(id INTEGER PRIMARY KEY, sz BLOB)",
 		"sqlite table messages_idx: CREATE TABLE 'messages_idx'(segid, term, pgno, PRIMARY KEY(segid, term)) WITHOUT ROWID",
+		"sqlite table prompts: CREATE TABLE prompts (number INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, state TEXT NOT NULL, since REAL NOT NULL, data TEXT NOT NULL)",
 		"sqlite table pushes: CREATE TABLE pushes (endpoint TEXT PRIMARY KEY, device INTEGER NOT NULL, subscription TEXT NOT NULL)",
 		"sqlite table usage: CREATE TABLE usage ( id INTEGER PRIMARY KEY, conversation TEXT NOT NULL, runner TEXT NOT NULL, account TEXT NOT NULL, model TEXT NOT NULL, input INTEGER NOT NULL, output INTEGER NOT NULL, cache_read INTEGER NOT NULL, cache_write INTEGER NOT NULL, cost REAL NOT NULL, duration_ms INTEGER NOT NULL, steps INTEGER NOT NULL, context INTEGER NOT NULL, at REAL NOT NULL )",
 		"sqlite table works: CREATE TABLE works (conversation TEXT PRIMARY KEY, map TEXT NOT NULL, idea TEXT NOT NULL, at REAL NOT NULL)",
 		"sqlite trigger forget_message: CREATE TRIGGER forget_message AFTER DELETE ON events WHEN old.kind IN ('prompt','reply') BEGIN DELETE FROM messages WHERE rowid = old.id; END",
 		"sqlite trigger index_message: CREATE TRIGGER index_message AFTER INSERT ON events WHEN new.kind IN ('prompt','reply') BEGIN INSERT INTO messages(rowid, body) VALUES(new.id, json_extract(new.data, '$.text')); END",
-		"sqlite user_version: 16"
+		"sqlite user_version: 17"
 	],
 	"test_the_last_device_that_calls_takes_the_call_over_and_it_holds_the_updates_back": [
 		"hub hub>call ready: {kind: str}",
@@ -275,6 +291,7 @@
 		"sqlite index events_by_conversation: CREATE INDEX events_by_conversation ON events (conversation, id)",
 		"sqlite index map_batches: CREATE INDEX map_batches ON map_changes (map, batch)",
 		"sqlite index moments: CREATE INDEX moments ON events (at) WHERE kind IN ('prompt', 'asked', 'reply', 'failed', 'died')",
+		"sqlite index open_prompts: CREATE INDEX open_prompts ON prompts (number) WHERE state <> 'done'",
 		"sqlite index turns: CREATE INDEX turns ON events(conversation, id) WHERE kind IN ('prompt','reply')",
 		"sqlite index usage_by_time: CREATE INDEX usage_by_time ON usage (at)",
 		"sqlite table agents: CREATE TABLE agents ( agent TEXT PRIMARY KEY, session TEXT NOT NULL, description TEXT NOT NULL, model TEXT NOT NULL, turns INTEGER NOT NULL, peak_context INTEGER NOT NULL, input INTEGER NOT NULL, output INTEGER NOT NULL, cache_read INTEGER NOT NULL, cache_write INTEGER NOT NULL, at REAL NOT NULL )",
@@ -292,12 +309,13 @@
 		"sqlite table messages_data: CREATE TABLE 'messages_data'(id INTEGER PRIMARY KEY, block BLOB)",
 		"sqlite table messages_docsize: CREATE TABLE 'messages_docsize'(id INTEGER PRIMARY KEY, sz BLOB)",
 		"sqlite table messages_idx: CREATE TABLE 'messages_idx'(segid, term, pgno, PRIMARY KEY(segid, term)) WITHOUT ROWID",
+		"sqlite table prompts: CREATE TABLE prompts (number INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, state TEXT NOT NULL, since REAL NOT NULL, data TEXT NOT NULL)",
 		"sqlite table pushes: CREATE TABLE pushes (endpoint TEXT PRIMARY KEY, device INTEGER NOT NULL, subscription TEXT NOT NULL)",
 		"sqlite table usage: CREATE TABLE usage ( id INTEGER PRIMARY KEY, conversation TEXT NOT NULL, runner TEXT NOT NULL, account TEXT NOT NULL, model TEXT NOT NULL, input INTEGER NOT NULL, output INTEGER NOT NULL, cache_read INTEGER NOT NULL, cache_write INTEGER NOT NULL, cost REAL NOT NULL, duration_ms INTEGER NOT NULL, steps INTEGER NOT NULL, context INTEGER NOT NULL, at REAL NOT NULL )",
 		"sqlite table works: CREATE TABLE works (conversation TEXT PRIMARY KEY, map TEXT NOT NULL, idea TEXT NOT NULL, at REAL NOT NULL)",
 		"sqlite trigger forget_message: CREATE TRIGGER forget_message AFTER DELETE ON events WHEN old.kind IN ('prompt','reply') BEGIN DELETE FROM messages WHERE rowid = old.id; END",
 		"sqlite trigger index_message: CREATE TRIGGER index_message AFTER INSERT ON events WHEN new.kind IN ('prompt','reply') BEGIN INSERT INTO messages(rowid, body) VALUES(new.id, json_extract(new.data, '$.text')); END",
-		"sqlite user_version: 16"
+		"sqlite user_version: 17"
 	],
 	"test_the_user_cuts_her_off_with_words_and_not_by_showing_they_listen": [
 		"hub call>hub: str",
@@ -311,6 +329,7 @@
 		"sqlite index events_by_conversation: CREATE INDEX events_by_conversation ON events (conversation, id)",
 		"sqlite index map_batches: CREATE INDEX map_batches ON map_changes (map, batch)",
 		"sqlite index moments: CREATE INDEX moments ON events (at) WHERE kind IN ('prompt', 'asked', 'reply', 'failed', 'died')",
+		"sqlite index open_prompts: CREATE INDEX open_prompts ON prompts (number) WHERE state <> 'done'",
 		"sqlite index turns: CREATE INDEX turns ON events(conversation, id) WHERE kind IN ('prompt','reply')",
 		"sqlite index usage_by_time: CREATE INDEX usage_by_time ON usage (at)",
 		"sqlite table agents: CREATE TABLE agents ( agent TEXT PRIMARY KEY, session TEXT NOT NULL, description TEXT NOT NULL, model TEXT NOT NULL, turns INTEGER NOT NULL, peak_context INTEGER NOT NULL, input INTEGER NOT NULL, output INTEGER NOT NULL, cache_read INTEGER NOT NULL, cache_write INTEGER NOT NULL, at REAL NOT NULL )",
@@ -328,11 +347,12 @@
 		"sqlite table messages_data: CREATE TABLE 'messages_data'(id INTEGER PRIMARY KEY, block BLOB)",
 		"sqlite table messages_docsize: CREATE TABLE 'messages_docsize'(id INTEGER PRIMARY KEY, sz BLOB)",
 		"sqlite table messages_idx: CREATE TABLE 'messages_idx'(segid, term, pgno, PRIMARY KEY(segid, term)) WITHOUT ROWID",
+		"sqlite table prompts: CREATE TABLE prompts (number INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, state TEXT NOT NULL, since REAL NOT NULL, data TEXT NOT NULL)",
 		"sqlite table pushes: CREATE TABLE pushes (endpoint TEXT PRIMARY KEY, device INTEGER NOT NULL, subscription TEXT NOT NULL)",
 		"sqlite table usage: CREATE TABLE usage ( id INTEGER PRIMARY KEY, conversation TEXT NOT NULL, runner TEXT NOT NULL, account TEXT NOT NULL, model TEXT NOT NULL, input INTEGER NOT NULL, output INTEGER NOT NULL, cache_read INTEGER NOT NULL, cache_write INTEGER NOT NULL, cost REAL NOT NULL, duration_ms INTEGER NOT NULL, steps INTEGER NOT NULL, context INTEGER NOT NULL, at REAL NOT NULL )",
 		"sqlite table works: CREATE TABLE works (conversation TEXT PRIMARY KEY, map TEXT NOT NULL, idea TEXT NOT NULL, at REAL NOT NULL)",
 		"sqlite trigger forget_message: CREATE TRIGGER forget_message AFTER DELETE ON events WHEN old.kind IN ('prompt','reply') BEGIN DELETE FROM messages WHERE rowid = old.id; END",
 		"sqlite trigger index_message: CREATE TRIGGER index_message AFTER INSERT ON events WHEN new.kind IN ('prompt','reply') BEGIN INSERT INTO messages(rowid, body) VALUES(new.id, json_extract(new.data, '$.text')); END",
-		"sqlite user_version: 16"
+		"sqlite user_version: 17"
 	]
 }

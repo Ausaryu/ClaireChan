@@ -90,7 +90,7 @@ class Turn:
 		fields = {"session_id": self.session, "transcript_path": str(self.tail.transcript)}
 		return [
 			written if isinstance(written, Thought)
-			else hooks.MessageDisplay(message_id=entry.uuid, delta=written.text, final=True, **fields)
+			else hooks.MessageDisplay(message_id=entry.uuid, delta=written.text, final=True, index=0, **fields)
 			for entry, block in blocks if block.type == "thinking" and (written := entry.written(block))
 		]
 

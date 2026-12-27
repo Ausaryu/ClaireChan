@@ -44,23 +44,26 @@ async def on_hook(hub: Hub, machine: str, event: hooks.Event) -> bytes:
 
 	match event:
 		case hooks.PreToolUse() | hooks.PostToolUse() if session in hub.stopping:
-			hub.stopping.discard(session)
+			del hub.stopping[session]
 			await runners.on_event(hub, machine, session, to_hub.Failed(text=STOPPED))
 			return hooks.stop_order("Stopped from the phone.")
 		case hooks.PostToolUse() | hooks.PostToolUseFailure():
 			if session and (result := hooks.result_of(event)):
 				await runners.on_event(hub, machine, session, outcome_of(result))
 			return b""
+		case hooks.MessageDisplay():
+			await on_displayed(hub, machine, held, event)
+			return b""
 		case hooks.UserPromptSubmit(prompt=prompt):
-			hub.stopping.discard(session)
+			hub.stopping.pop(session, None)
 			title = title_of(prompt)
 		case hooks.Stop():
-			hub.stopping.discard(session)
+			hub.stopping.pop(session, None)
 			title = ""
 		case hooks.PreToolUse():
 			title = ""
 		case _:
-			# A terminal's session shows its prompts, tool calls, results and replies
+			# A terminal's session shows its prompts, texts, tool calls, results and replies
 			return b""
 
 	if not session:
@@ -68,6 +71,9 @@ async def on_hook(hub: Hub, machine: str, event: hooks.Event) -> bytes:
 
 	conversation = hub.store.conversation(session)
 	if isinstance(event, hooks.UserPromptSubmit) or conversation is None:
+		# Claude Code posts nothing of a turn interrupted in the terminal, whose text stays before the next prompt
+		for cut in hub.writing.texts.pop(session, []):
+			await runners.on_event(hub, machine, session, to_hub.Said(text=cut))
 		conversation = conversation or Conversation(session, title=title, session=session, cwd=event.cwd)
 		conversation.runner, conversation.updated = machine, time.time()
 		conversation.pinned = machine == "server"
@@ -78,6 +84,17 @@ async def on_hook(hub: Hub, machine: str, event: hooks.Event) -> bytes:
 	if isinstance(event, hooks.Stop):
 		await hub.copying.terminal_turn_ended(session)
 	return b""
+
+
+async def on_displayed(hub: Hub, machine: str, conversation: Conversation | None, event: hooks.MessageDisplay) -> None:
+	""" Shows a text as a terminal's session writes it, and keeps it once whole. A piece may come after its turn ended. """
+	text, whole = hub.writing.terminals.take(event)
+	if not conversation or conversation.id not in hub.busy or not (text := text.strip()):
+		return
+	if whole:
+		await runners.on_event(hub, machine, conversation.id, to_hub.Said(text=text))
+	else:
+		await hub.writing.on_text(conversation, text)
 
 
 def terminal_step(event: hooks.UserPromptSubmit | hooks.PreToolUse | hooks.Stop) -> to_hub.Prompt | to_hub.Tool | to_hub.Reply:

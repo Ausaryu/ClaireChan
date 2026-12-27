@@ -5,12 +5,11 @@ from typing import Literal, dataclass_transform
 
 import msgspec
 
+from clairechan.hub_protocol.writing import Followed
+
 # Constants
 CLEAR: str = "/clear"
-""" The prompt that points a conversation at the session it names, new to clear its context or the one a clear left to undo it:
-its agent stops, and its next prompt goes to that session. """
-CONTINUE: str = 'Continue. Answer my last message if it has no answer: "No response requested." is written by Claude Code.'
-""" What a conversation is told to take up a turn its account's limits ended. """
+""" The prompt that points a conversation at the session it names, new or the one a clear left: its agent stops first. """
 type McpServer = Literal["maps", "clairechan", "ask_first"]
 """ What a session's request is for: the hub's mind maps, the PC's actions, or the hook asking the PC if one needs the user's word. """
 
@@ -49,11 +48,9 @@ class Listed(msgspec.Struct, frozen=True):
 
 
 class Picture(msgspec.Struct, frozen=True, omit_defaults=True):
-	""" A picture pasted into a prompt. """
+	""" A picture pasted into a prompt: its media type, and its bytes in base64. """
 	type: str
-	""" Its media type. """
 	data: str
-	""" Its bytes in base64. """
 	path: str = ""
 	""" The file a reply linked it from. """
 
@@ -88,7 +85,8 @@ class Piece(About):
 
 
 class Prompt(About, tag="prompt", kw_only=True):
-	""" A prompt for a conversation, with the history a session that cannot resume it is told first. """
+	""" A prompt for a conversation, its `id` for the receipt, with the history a session that cannot resume it is told first. """
+	id: str = ""
 	session: str = ""
 	""" The session its machine resumes it from, empty when it has none. """
 	account: str = ""
@@ -109,9 +107,11 @@ class Prompt(About, tag="prompt", kw_only=True):
 
 
 class ChildPrompt(About, tag="child_prompt"):
-	""" A message to type into a sister session, which only the PC runs. """
+	""" A message to type into a sister session, its `id` for the receipt. One first sent `ago` seconds ago may be typed already. """
 	text: str
 	images: list[Picture]
+	id: str = ""
+	ago: float = 0.0
 
 
 class Promote(About, tag="promote"):
@@ -291,7 +291,7 @@ class Carried(About, tag="carried"):
 Message = (
 	Prompt | ChildPrompt | Verdict | Stop | Context | Model | Rename | Focus | Forget | Unqueue | MatrixSet | Prefer | Locate | Reveal
 	| SignIn | Limits | McpAnswer | Conversations | Conversation | Deleted | Held | Copied | Copy | Uncopy | CopyWanted
-	| Carry | Carried | Tasks | McpCall | Video | Transcribe | Background | Promote
+	| Carry | Carried | Tasks | McpCall | Video | Transcribe | Background | Promote | Followed
 )
 """ Every message a runner reads. """
 DECODER: msgspec.json.Decoder[Message] = msgspec.json.Decoder(Message)

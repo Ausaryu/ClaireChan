@@ -52,6 +52,7 @@ from clairechan.hub.notifications import Notifications, Notifier
 from clairechan.hub.store import Conversation, Device, Store
 from clairechan.hub.store.session_messages import SessionMessage
 from clairechan.hub.voice import Speaker
+from clairechan.hub.writing import Writing
 from clairechan.hub_protocol import PROTOCOL, to_hub, to_runner
 from clairechan.paths import APP_DATA
 
@@ -97,6 +98,8 @@ class Hub:
 		""" The conversation the PC's voice talks to, which its push to talk goes to, while the PC is connected. """
 		self.busy: dict[str, str] = {}
 		""" The runner that runs each conversation's turn, between a prompt and its reply, even once it went elsewhere. """
+		self.ended: set[str] = set()
+		""" The conversations kept busy though their turn ended, by the prompts it did not answer, which start the next one. """
 		self.after_turn: set[str] = set()
 		""" Conversations whose queued prompts go once the turn ended: they need other settings, or interrupt it. """
 		self.switched: set[str] = set()
@@ -106,19 +109,16 @@ class Hub:
 		""" The queues waiting for their runner to come back, by conversation. """
 		self.leaving: set[asyncio.Future[None]] = set()
 		""" The runners being forgotten, kept until done even when their handler is cancelled. """
-		self.queues: dict[str, list[queues.Waiting]] = {}
-		""" The prompts sent while their conversation's turn runs, by conversation: shown at the bottom of its thread,
-		which the user may still cancel, until the turn's next step takes them, as Claude Code does with what is typed. """
-		self.stopping: set[str] = set()
-		""" The conversations whose turn the phone stopped, which a terminal session is told by its next hook. """
-		self.held: dict[str, list[queues.Held]] = {}
-		""" The prompts a runner gave its session during a turn, shown until the session takes them. """
-		self.sent_pictures: dict[str, list[tuple[str, list[to_runner.Picture]]]] = {}
-		""" The pictures sent to a sister session, with how its prompt will start, until that prompt comes back. """
+		self.receipts: set[str] = set()
+		""" The runners that say they have each prompt they are sent. """
+		self.arriving: set[str] = set()
+		""" Those that just connected and have yet to name the prompts they have, before which they are sent none. """
+		self.releasing: set[str] = set()
+		""" The conversations whose waiting prompts are being sent. """
+		self.stopping: dict[str, float] = {}
+		""" When the phone stopped the turn of each conversation, which a terminal session is told by its next hook. """
 		self.once_released: dict[str, from_client.Move | from_client.Model] = {}
 		""" What the user asked of a sister session that only a conversation takes, done once its machine made it one. """
-		self.queued = 0
-		""" The number of the last prompt put in a queue. """
 		self.late: set[str] = set()
 		""" The conversations whose queue waited `grace` for their runner, which is still away. """
 		self.listening: dict[WebSocket, str] = {}
@@ -129,6 +129,7 @@ class Hub:
 		""" What last filled each conversation's context, as its runner told it. """
 		self.live: dict[str, to_hub.Live] = {}
 		""" How far each conversation's turn is, as its runner last told it. """
+		self.writing = Writing(self)
 		self.written: list[SessionMessage] | None = None
 		""" What the sessions wrote to one another, as the live view last read it: None once a step that may hold a message came. """
 		self.asked: dict[str, asyncio.Future[to_hub.Tasks | to_hub.Transcribed]] = {}
@@ -239,7 +240,8 @@ class Hub:
 			limits=self.limits, voice=self.voice, busy=sorted(self.busy), machines=self.machine_names(),
 			speech=self.speaker is not None,
 			queues={
-				conversation: queue for conversation in {*self.queues, *self.held} if (queue := queues.queue_of(self, conversation))
+				conversation: queue for conversation in sorted({prompt.conversation for prompt in self.store.prompts()})
+				if (queue := queues.queue_of(self, conversation))
 			},
 			late=sorted(self.late), matrix=self.matrix, appearance=self.appearance, accounts=accounts.listed(self), protocol=PROTOCOL,
 			live=self.live, works=self.store.works(),

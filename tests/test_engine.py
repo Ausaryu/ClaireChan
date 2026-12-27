@@ -14,8 +14,9 @@ from waiting import eventually_async
 import clairechan.engines.codex_process as codex_module
 import clairechan.engines.engine as engine_module
 import clairechan.engines.process as process_module
-from clairechan.claude_code import peers, stream
+from clairechan.claude_code import partial, peers, stream
 from clairechan.conversations.accounts import Account, Pool
+from clairechan.engines import codex_limits
 from clairechan.hub_protocol import to_hub
 from clairechan.runner.client import Runner
 
@@ -74,7 +75,7 @@ def test_a_process_starts_claude_code_with_the_options_and_environment_its_host_
 		await agent.close()
 
 	asyncio.run(scenario())
-	assert replies == ["given " + " ".join([*stream.OPTIONS, peers.REPLAY, "--mine", "value", "--session-id", "c1"])]
+	assert replies == ["given " + " ".join([*stream.OPTIONS, partial.FLAG, peers.REPLAY, "--mine", "value", "--session-id", "c1"])]
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="idle priority is a Windows process class")
@@ -145,7 +146,7 @@ def test_a_codex_accounts_plan_limits_are_read_without_any_conversation(tmp_path
 	monkeypatch.setattr(codex_module, "COMMAND", (sys.executable, str(FAKE_CODEX), str(tmp_path / "seen.jsonl")))
 	monkeypatch.setattr(engine_module, "HOME", tmp_path / "home")
 
-	limits = asyncio.run(codex_module.plan_limits(Account("plus", tmp_path / "codex", engine="codex")))
+	limits = asyncio.run(codex_limits.plan_limits(Account("plus", tmp_path / "codex", engine="codex")))
 
 	assert limits == to_hub.Limits(used={"five_hour": 0.37}, allowed=True, account="plus", resets={"five_hour": 1800000000})
 
@@ -160,7 +161,7 @@ def test_what_a_codex_session_runs_loads_numpy_with_one_thread(tmp_path: Path, m
 	monkeypatch.setattr(codex_module, "COMMAND", (sys.executable, "-c", program, str(tmp_path / "seen"), str(told), str(FAKE_CODEX)))
 	monkeypatch.setattr(engine_module, "HOME", tmp_path / "home")
 
-	asyncio.run(codex_module.plan_limits(Account("plus", tmp_path / "codex", engine="codex")))
+	asyncio.run(codex_limits.plan_limits(Account("plus", tmp_path / "codex", engine="codex")))
 
 	assert told.read_text(encoding="utf-8") == "1"
 

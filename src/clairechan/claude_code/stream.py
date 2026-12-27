@@ -9,7 +9,7 @@ import msgspec
 import stouputils as stp
 from stouputils.typing import JsonDict, is_generic_instance
 
-from clairechan.claude_code import mcp_servers, peers, thinking
+from clairechan.claude_code import mcp_servers, partial, peers, queued, thinking
 from clairechan.claude_code.transcripts import context_size
 from clairechan.claude_code.usage import Measured, Spent, breakdown, spent
 from clairechan.paths import APP_DATA
@@ -19,7 +19,7 @@ FLAGS: tuple[str, ...] = (
 	"--print", "--input-format", "--output-format", "--verbose", "--permission-prompt-tool", "--permission-mode", "--model",
 	"--mcp-config", "--allowedTools", "--settings", "--append-system-prompt", "--resume", "--session-id", "--add-dir",
 	"--effort", "--no-session-persistence", "--tools", "--setting-sources", "--system-prompt", "--fork-session", peers.REPLAY,
-	"--allow-account-switch", "--include-partial-messages",
+	"--allow-account-switch", partial.FLAG,
 )
 """ The options `claude` is started with, which its `--help` must still list. """
 OPTIONS: tuple[str, ...] = (
@@ -30,12 +30,9 @@ OPTIONS: tuple[str, ...] = (
 SEEN: Path = APP_DATA / "stream_lines.json"
 """ The field names of the last line of each kind the session wrote, which no `claude` command can produce without a model call. """
 FIELDS: dict[str, tuple[str, ...]] = {
-	"assistant": ("message",),
-	"control_request": ("request_id", "request"), "control_response": ("response",),
-	"rate_limit_event": ("rate_limit_info",),
-	"result": ("is_error", "session_id"),
+	"assistant": ("message",), "user": ("message",), "result": ("is_error", "session_id"), "rate_limit_event": ("rate_limit_info",),
+	"control_request": ("request_id", "request"), "control_response": ("response",), "command_lifecycle": ("command_uuid", "state"),
 	"system": ("subtype", "session_id"), "system/init": ("session_id", "tools", "mcp_servers"),
-	"user": ("message",),
 }
 """ What the app reads of each kind of line. """
 ERROR_CHARS: int = 600
@@ -107,27 +104,30 @@ class Finished:
 	text: str
 
 
-type Event = Started | Asked | Limits | Said | thinking.Thought | Used | Result | Context | Spent | Finished | Measured | peers.Written
+type Event = (
+	Started | Asked | Limits | partial.Piece | Said | thinking.Thought | Used | Result | Context | Spent | Finished | Measured
+	| peers.Written | queued.Read
+)
 type Image = tuple[str, str]
 """ A picture sent with a prompt: its media type, such as image/jpeg, and its bytes in base64. """
 
 
 # Functions
-def prompt(text: str, images: Sequence[Image] = ()) -> str:
+def prompt(text: str, images: Sequence[Image] = (), name: str = "") -> str:
 	""" The line that sends a prompt, or a slash command such as `/compact`, with the pictures pasted along, the model seeing them.
+	`queued.Read` tells it was taken up by its `name`, a UUID the session had no prompt of.
 
 	>>> prompt("Bonjour")
 	'{"type": "user", "message": {"role": "user", "content": "Bonjour"}}\\n'
 	>>> json.loads(prompt("Et ça ?", [("image/png", "iVBO")]))["message"]["content"][0]
 	{'type': 'image', 'source': {'type': 'base64', 'media_type': 'image/png', 'data': 'iVBO'}}
 	"""
-	if not images:
-		return json.dumps({"type": "user", "message": {"role": "user", "content": text}}) + "\n"
 	blocks: list[JsonDict] = [
 		{"type": "image", "source": {"type": "base64", "media_type": media_type, "data": data}} for media_type, data in images
 	]
-	blocks += [{"type": "text", "text": text}] if text else []
-	return json.dumps({"type": "user", "message": {"role": "user", "content": blocks}}) + "\n"
+	content = blocks + ([{"type": "text", "text": text}] if text else []) if images else text
+	named = {"uuid": name} if name else {}
+	return json.dumps({"type": "user", **named, "message": {"role": "user", "content": content}}) + "\n"
 
 
 def helper(system_prompt: str, model: str = "haiku") -> list[str]:
@@ -218,7 +218,7 @@ def read(line: str) -> list[Event]:
 			ended = Finished(failed := bool(row["is_error"]), str(row.get("result") or (failed and row.get("subtype")) or ""))
 			return [spent(row), ended] if "usage" in row else [ended]
 		case _:
-			return []
+			return [*partial.read(row), *queued.read(row)]
 
 
 def blocks(row: JsonDict) -> list[Event]:

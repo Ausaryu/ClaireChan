@@ -18,7 +18,7 @@ from stouputils.typing import JsonDict
 from clairechan import matrix, modules, parts
 from clairechan.app import loop, spoken_conversations
 from clairechan.app.face_process import Face, restart
-from clairechan.app.hub_link import bridge, link
+from clairechan.app.hub_link import bridge, link, sisters
 from clairechan.app.permissions import Permissions
 from clairechan.app.quitting import quit_from_menu
 from clairechan.app.reload import Reload
@@ -39,6 +39,7 @@ from clairechan.engines.engine import Engine, Told
 from clairechan.hub_protocol import to_hub
 from clairechan.hub_protocol.events import STOPPED
 from clairechan.hub_protocol.handoff import handoff
+from clairechan.hub_protocol.receipts import Taken, Untaken
 from clairechan.link import PEER, Reply, to_core, to_face
 from clairechan.modules import skins
 from clairechan.voice import mixer
@@ -133,15 +134,9 @@ class Core(QObject):
 				self.permissions.answer(request, allowed=allowed, answers=answers)
 			case to_core.Meeting(ask=ask, on=on):
 				PEER.send(Reply(to=ask, text=MEETING.start_as_configured() if on else MEETING.stop()))
-			case to_core.Child():
+			case to_core.Child() | to_core.ChildRefused() | to_core.AgentsLogged() | Taken() | Untaken():
 				if self.hub:
-					self.hub.on_child(message)
-			case to_core.ChildRefused():
-				if self.hub:
-					self.hub.link.tell(message.conversation, to_hub.Failed(text=message.text))
-			case to_core.AgentsLogged():
-				if self.hub:
-					self.hub.tell_agent_usage()
+					sisters.on_face(self.hub, message)
 			case to_core.Free():
 				self.reload.apply_when_free()
 			case to_core.Quit():
@@ -218,12 +213,13 @@ class Core(QObject):
 
 		previous = self.pool.find(conversation.account).engine
 		session = self.focused()
+		if previous != session.account.engine:
+			text = handoff(self.turns.get(conversation.id, [])) + text
 		self.cut.asked(conversation, text)
 		if session.busy and self.hub:
 			self.hub.hold(conversation, text)
 		else:
-			history = handoff(self.turns.get(conversation.id, [])) if previous != session.account.engine else ""
-			session.send(history + text)
+			session.send(text)
 
 	def refocus(self) -> None:
 		""" Tells her face whether the conversation her voice now talks to runs a turn, starting its Claude Code if need be,
@@ -238,9 +234,8 @@ class Core(QObject):
 		if not (session := self.sessions.get(conversation_id)) or (type(event) is claude_hooks.MessageDisplay and not session.busy):
 			return
 		session.on_hook(event)
-		conversation = session.conversation
-		self.cut.on_hook(conversation, event)
-		desktop.follow_peers(self, conversation, event)
+		self.cut.on_hook(session, event)
+		desktop.follow_peers(self, conversation := session.conversation, event)
 		remote = self.hub.on_hook(conversation, event) if self.hub else False
 
 		if isinstance(event, claude_hooks.UserPromptSubmit):
@@ -255,8 +250,7 @@ class Core(QObject):
 			if self.hub:
 				self.hub.on_session(conversation)
 
-		focused = conversation_id == self.registry.focused
-		if focused:
+		if focused := conversation_id == self.registry.focused:
 			PEER.send(to_face.Hook(event=event))
 		if isinstance(event, claude_hooks.TurnEnd):
 			self.on_turn_end(session, event, focused=focused, remote=remote)
@@ -279,8 +273,8 @@ class Core(QObject):
 		if self.reload.waiting and not focused:
 			self.reload.apply_when_free()
 
-	def on_told(self, engine: Engine[stream.Event] | CodexProcess, told: Told) -> None:
-		desktop.on_told(self, engine, told)
+	def on_told(self, engine: Engine[stream.Event] | CodexProcess, told: Told, left: list[str]) -> None:
+		desktop.on_told(self, engine, told, left)
 
 	def on_happened(self, session: Session, told: Told) -> None:
 		if session.conversation.parent:
@@ -294,6 +288,9 @@ class Core(QObject):
 				self.permissions.add(session, request, tool, tool_input)
 			case to_hub.Died():
 				self.cut.on_session_died(session)
+			# That of a terminal is told once its pictures are read, when another turn may run
+			case to_hub.Reply() if not (session.terminal and session.occupied):
+				self.cut.turn_over(session)
 			case to_hub.Expired(request=request):
 				self.permissions.expire(session, request)
 			case to_hub.Limits(used=used, allowed=allowed, resets=resets):
@@ -301,7 +298,7 @@ class Core(QObject):
 			case (
 				stream.Started() | to_hub.Prompt() | to_hub.Session() | to_hub.Usage() | to_hub.Context() | to_hub.Waiting()
 				| to_hub.Said() | to_hub.Tool() | to_hub.Result() | to_hub.Asked() | to_hub.Answered() | to_hub.Place()
-				| to_hub.Thought() | to_hub.Reply() | to_hub.Failed() | to_hub.Live()
+				| to_hub.Thought() | to_hub.Reply() | to_hub.Failed() | to_hub.Live() | to_hub.Writing()
 			):
 				pass
 			case _:
@@ -309,16 +306,16 @@ class Core(QObject):
 		# A death reaches the hub only when it loses a turn, which `lost` tells
 		if self.hub and not isinstance(told, stream.Started | stream.Asked | to_hub.Died):
 			self.hub.link.tell(session.conversation.id, told)
-		if isinstance(told, to_hub.Failed):
-			if told.text != STOPPED and (told.retry_at or self.pool.room(session.account.name) <= 0):
+		if isinstance(told, to_hub.Failed) and told.text != STOPPED:
+			if told.retry_at or self.pool.room(session.account.name) <= 0:
 				QTimer.singleShot(0, partial(desktop.on_rate_limit, self, session, told.retry_at))
 			else:
-				self.cut.answered(session.conversation)
+				self.cut.turn_over(session)
 
 	def on_stopped(self, session: Session) -> None:
 		""" Ends the stopped turn on the hub and, for the conversation her voice talks to, on her face. """
 		self.permissions.forget(session)
-		self.cut.answered(session.conversation)
+		self.cut.turn_over(session, stopped=True)
 		if self.hub:
 			self.hub.on_stopped(session.conversation, told=isinstance(session, StreamSession))
 		if session.conversation.id == self.registry.focused:
@@ -353,7 +350,7 @@ class Core(QObject):
 		self.turns.pop(conversation_id, None)
 		if conversation := self.registry.get(conversation_id):
 			conversation.session = session_id
-			self.cut.keep(conversation, [])
+			self.cut.answered(conversation)
 		if session := self.sessions.get(conversation_id):
 			self.drop(session)
 

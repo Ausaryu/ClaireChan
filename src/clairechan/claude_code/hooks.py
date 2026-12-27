@@ -78,10 +78,11 @@ class PostToolUseFailure(HookEvent, tag="PostToolUseFailure"):
 
 
 class MessageDisplay(HookEvent, tag="MessageDisplay"):
-	""" A piece of the text Claude is writing, the `final` one ending its message. """
+	""" A piece of the text Claude is writing, the `index`-th from 0 of its message, the `final` one ending it. """
 	message_id: str
 	delta: str
 	final: bool
+	index: int = 0
 
 
 class SubagentStart(HookEvent, tag="SubagentStart"):

@@ -24,12 +24,13 @@ from clairechan.claude_code import PROJECTS, transcripts
 from clairechan.conversations.accounts import Account, Pool
 from clairechan.conversations.copies import Copies, Rules
 from clairechan.conversations.disk import lower_priority
-from clairechan.engines import codex_process
+from clairechan.engines import codex_limits
 from clairechan.hub_protocol import to_hub, to_runner
 from clairechan.hub_protocol.connection import Socket, serve
 from clairechan.hub_protocol.copier import Copier, Sent
 from clairechan.hub_protocol.mcp_relay import Relay
 from clairechan.hub_protocol.shell_tasks import Pulse
+from clairechan.hub_protocol.writing import Writer
 from clairechan.link import PEER, to_face
 from clairechan.paths import APP_DATA
 
@@ -57,6 +58,8 @@ class HubLink(QObject):
 	""" A message of the hub the Qt thread carries out: a `to_runner.Message` that is not wholly kept or answered here. """
 	opened = Signal()
 	""" The connection opened, again after it was lost: the time to tell the hub which conversations the PC holds. """
+	followed = Signal(list)
+	""" The conversations the hub's clients show now. """
 
 	def __init__(self, token: str, url: str, rules: Rules | None = None, local: Path = LOCAL) -> None:
 		super().__init__()
@@ -81,7 +84,9 @@ class HubLink(QObject):
 		""" Her actions for the conversations of the other machines, set once her tools are served. """
 		self.listener: Listener | None = None
 		""" Her ears, whose Whisper writes the hub's dictations, set once made. """
-		self.opened.connect(self.resend)
+		self.writer = Writer()
+		""" The texts her conversations and the sister sessions are writing, which the Qt thread owns. """
+		self.followed.connect(self.on_followed)
 
 	def start(self) -> None:
 		loop.submit(serve(self, self.url, self.token, lambda: PEER.send(to_face.HubOutdated())))
@@ -109,6 +114,8 @@ class HubLink(QObject):
 			case to_runner.Reveal(path=path) if self.socket:
 				paths = [path] if await asyncio.to_thread(reveal, path) else []
 				await self.socket.send(to_hub.ENCODER.encode(to_hub.Located(request=path, paths=paths)).decode())
+			case to_runner.Followed(conversations=conversations):
+				self.followed.emit(conversations)
 			case to_runner.McpAnswer():
 				self.relay.answered(message)
 			case to_runner.McpCall() if self.remote_tools:
@@ -194,7 +201,8 @@ class HubLink(QObject):
 			self.missed.append(ending)
 
 	def resend(self) -> None:
-		""" Tells the hub what ended while it was out of reach. """
+		""" Tells the hub what ended while it was out of reach. What it follows, it tells again. """
+		self.writer.follow(())
 		while self.missed:
 			self.send(self.missed.popleft())
 
@@ -204,7 +212,7 @@ class HubLink(QObject):
 				self.tell("", turns.plan_limits(plan, account.name))
 
 		async def tell_codex_limits(account: Account) -> None:
-			if limits := await codex_process.plan_limits(account):
+			if limits := await codex_limits.plan_limits(account):
 				self.tell("", limits)
 
 		for account in pool.accounts:
@@ -214,7 +222,18 @@ class HubLink(QObject):
 				self.limits[account.name] = threading.Thread(target=tell_limits, args=(account,), daemon=True, name="limits")
 				self.limits[account.name].start()
 
-	def tell(self, conversation: str, event: to_hub.Events | to_hub.Live) -> None:
-		""" Tells the hub what happened in a conversation. """
-		self.send(to_hub.Event(conversation=conversation, event=event))
+	def tell(self, conversation: str, event: to_hub.Events | to_hub.Live | to_hub.Writing) -> None:
+		""" Tells the hub what happened in a conversation, and what it lacks of the text being written, which comes from its start.
+		A text its turn cut is told as it was left. """
+		told = self.writer.write(conversation, event.text) if isinstance(event, to_hub.Writing) else event
+		if isinstance(event, to_hub.Said | to_hub.Reply | to_hub.Failed | to_hub.Died):
+			cut = self.writer.end(conversation)
+			if cut and isinstance(event, to_hub.Failed | to_hub.Died):
+				self.send(to_hub.Event(conversation=conversation, event=to_hub.Said(text=cut)))
+		if told:
+			self.send(to_hub.Event(conversation=conversation, event=told))
+
+	def on_followed(self, conversations: list[str]) -> None:
+		for conversation, piece in self.writer.follow(conversations):
+			self.send(to_hub.Event(conversation=conversation, event=piece))
 

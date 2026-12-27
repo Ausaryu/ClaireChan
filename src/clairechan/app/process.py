@@ -24,6 +24,7 @@ from clairechan.app.core import Core
 from clairechan.app.face_process import Face
 from clairechan.app.hub_link import link
 from clairechan.app.hub_link.remote_tools import RemoteTools
+from clairechan.app.hub_link.writing import SisterTexts
 from clairechan.app.quitting import COMPACT_TIMEOUT_MS, shut_down
 from clairechan.app.sessions.hook_server import HookServer
 from clairechan.app.sessions.mcp_server import ActionServer
@@ -252,8 +253,10 @@ def run() -> None:
 
 	if settings.listen:
 		hub_service.HubService(app, settings.tls)
-	if hub:
-		hub.start()
+	if core.hub:
+		sister_texts = SisterTexts(core.hub.link, core.hub.child_sessions)
+		sister_texts.start()
+		core.hub.link.start()
 	if hub and settings.wsl:
 		runner = wsl.start()
 		app.aboutToQuit.connect(partial(wsl.stop, runner))

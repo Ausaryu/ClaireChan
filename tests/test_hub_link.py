@@ -237,6 +237,7 @@ def test_what_ended_while_the_hub_was_out_of_reach_reaches_it_in_order_once_it_i
 			raise ConnectionClosedError(None, None)
 
 	link, socket = HubLink("token", "wss://hub.test/ws/runner", local=tmp_path), Socket()
+	link.opened.connect(link.resend)
 	# Told as the hub closes the connection, before the PC sees it closed
 	link.socket = ClosedHub()
 	link.tell("c1", to_hub.Reply(text="Done."))
@@ -299,10 +300,14 @@ def test_what_is_sent_to_a_sister_session_reaches_her_face_with_its_pictures_sav
 	monkeypatch.setattr(PEER, "send", send)
 	monkeypatch.setattr(agent_events, "CAPTURES", tmp_path)
 	picture = {"type": "image/png", "data": "iVBO"}
-	hub.on_message(decoded({"kind": "child_prompt", "conversation": "child-ab12", "text": "Regarde.", "images": [picture]}))
+	prompt: JsonDict = {"kind": "child_prompt", "text": "Regarde.", "images": [picture], "id": "p1", "ago": 3.0}
+	hub.on_message(decoded(prompt | {"conversation": "child-ab12"}))
 	saved = next(tmp_path.glob("pasted-*.png"))
 	assert saved.read_bytes() == base64.b64decode("iVBO")
-	assert told == [to_face.TellChild(id="ab12", text=f"Regarde. (pictures: {saved})")]
+	assert told == [to_face.TellChild(id="ab12", text=f"Regarde. (pictures: {saved})", prompt="p1", ago=3.0)]
+	# One for no sister session of the PC goes back to the hub
+	hub.on_message(decoded(prompt | {"conversation": "phone-1"}))
+	assert len(told) == 1 and (sent[-1]["kind"], sent[-1]["prompt"]) == ("untaken", "p1")
 	# One the hub lists whose job is gone, as a restart of the PC may leave it, starts again on its session for the message
 	gone = {"id": "child-ef56", "title": "Vieille", "runner": "pc", "session": "s2", "child": "done"}
 	hub.on_message(decoded({"kind": "conversation", **gone}))

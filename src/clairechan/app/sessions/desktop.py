@@ -4,6 +4,7 @@ import time
 import uuid
 from typing import TYPE_CHECKING
 
+from clairechan.app.sessions import codex
 from clairechan.app.sessions.session import Session
 from clairechan.app.sessions.stream import StreamSession
 from clairechan.claude_code import Choice, hooks as claude_hooks, is_claude, peers, stream
@@ -93,8 +94,8 @@ def on_rate_limit(core: Core, session: Session, reset: int) -> None:
 	conversation = session.conversation
 	if core.sessions.get(conversation.id) is not session:
 		return
-	unanswered = core.cut.answered(conversation)
 	if conversation.parent or session.account.engine != "claude":
+		core.cut.turn_over(session)
 		return
 
 	core.pool.exhaust(session.account.name, conversation.id, reset)
@@ -102,12 +103,13 @@ def on_rate_limit(core: Core, session: Session, reset: int) -> None:
 		conversation.picked = ""
 	account = core.pool.for_model(session.account.name, "", conversation.picked)
 	if account == session.account:
+		core.cut.turn_over(session)
 		return
 
 	core.drop(session)
 	fresh = core.session_of(conversation)
 	history = handoff(core.turns.get(conversation.id, [])) if not conversation.session else ""
-	core.cut.tell(conversation, unanswered, history)
+	core.cut.tell(conversation, conversation.unanswered, history)
 	PEER.send(to_face.AccountSwitched(account=fresh.account.name))
 
 
@@ -120,13 +122,12 @@ def on_thought(core: Core, conversation_id: str, thought: Thought) -> None:
 
 def on_stuck(core: Core, session: Session, screen: str) -> None:
 	""" Shows what holds the hidden screen of a session: on her face for the conversation her voice talks to,
-	else in its thread on the hub, where its turn ends. """
+	else in its thread on the hub. The session goes on trying. """
 	if session.conversation.id == core.registry.focused:
 		PEER.send(to_face.SessionStuck(screen=screen))
 	elif core.hub:
-		said = f"Claude Code did not take this message. Its screen shows:\n\n```\n{screen}\n```"
+		said = f"Claude Code did not take this message yet. Its screen shows:\n\n```\n{screen}\n```"
 		core.hub.link.tell(session.conversation.id, to_hub.Said(text=said))
-		session.stop()
 
 
 def account_for(core: Core, conversation: Conversation) -> Account:
@@ -240,51 +241,13 @@ def settle(core: Core, conversation: Conversation, account: Account) -> None:
 		core.hub.on_session(conversation)
 
 
-def on_told(core: Core, engine: Engine[stream.Event] | CodexProcess, told: Told) -> None:
+def on_told(core: Core, engine: Engine[stream.Event] | CodexProcess, told: Told, left: list[str]) -> None:
 	""" Hands what an engine told on the loop to its session, unless a restart or another account replaced it since. """
 	session = core.sessions.get(engine.conversation)
 	if not isinstance(session, StreamSession) or session.process is not engine:
 		return
 	if isinstance(engine, CodexProcess):
-		if isinstance(told, to_hub.Session):
-			session.model = engine.model
-			session.conversation.session = told.session
-			session.started.set()
-			core.registry.save()
-			if core.hub:
-				core.hub.tell_accounts()
-		if event := desktop_event(engine, told, compacting=session.compacting):
-			core.on_hook(engine.conversation, event)
-			if isinstance(event, claude_hooks.Stop):
-				assert isinstance(told, to_hub.Reply)
-				told = to_hub.Reply(text=event.text, images=told.images)
-		if isinstance(told, to_hub.Prompt):
-			return
-	session.on_told(told)
-
-
-def desktop_event(engine: CodexProcess, told: Told, *, compacting: bool) -> claude_hooks.Event | None:
-	""" Drive the same turn, avatar and voice events for a Codex session, without a Claude transcript. """
-	fields = {"session_id": engine.session, "transcript_path": "", "cwd": str(engine.cwd)}
-	match told:
-		case to_hub.Prompt(text="/compact"):
-			return claude_hooks.PreCompact(trigger="manual", **fields)
-		case to_hub.Reply() if compacting:
-			return claude_hooks.PostCompact(trigger="manual", **fields)
-		case to_hub.Prompt(text=text):
-			return claude_hooks.UserPromptSubmit(prompt=text, **fields)
-		case to_hub.Tool(tool=tool, input=data):
-			return claude_hooks.PreToolUse(tool_name=tool, tool_input=dict(data), **fields)
-		case to_hub.Said(text=text):
-			return claude_hooks.MessageDisplay(message_id=str(uuid.uuid4()), delta=text, final=True, **fields)
-		case to_hub.Reply(text=text):
-			reply, marker, speech = text.rstrip().rpartition("<spoken-ja>")
-			if marker and reply.strip() and speech.endswith("</spoken-ja>"):
-				spoken = speech.removesuffix("</spoken-ja>").strip()
-				return claude_hooks.Stop(last_assistant_message=reply.rstrip(), spoken=spoken, **fields)
-			return claude_hooks.Stop(last_assistant_message=text, **fields)
-		case to_hub.Failed(text=text):
-			return claude_hooks.StopFailure(error=text, **fields)
-		case _:
-			return None
+		codex.on_told(core, engine, session, told, left)
+	else:
+		session.on_told(told, left)
 

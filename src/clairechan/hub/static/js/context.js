@@ -6,6 +6,7 @@ import { isChild, prompt } from "./conversations.js";
 import { confirmAction } from "./dialog.js";
 import { LANG, LOCALE, TEXT, t } from "./i18n.js";
 import { send } from "./hub.js";
+import { post } from "./outbox.js";
 import { compact } from "./usage.js";
 import { notice } from "./thread.js";
 
@@ -108,9 +109,7 @@ export function renderContext() {
 	const actions = element("div", "context-actions");
 	actions.append(
 		commandButton("compactConversation", t("compactConfirm"), () => prompt("/compact", [])),
-		commandButton("clearConversation", t("clearConfirm"), (conversation) => {
-			if (!send({ kind: "prompt", conversation, text: "/clear" })) notice(t("noConnection"));
-		}),
+		commandButton("clearConversation", t("clearConfirm"), (conversation) => post({ kind: "prompt", conversation, text: "/clear" })),
 	);
 	if (!known) {
 		body.replaceChildren(element("div", "empty-note", t("contextWaiting")), actions);

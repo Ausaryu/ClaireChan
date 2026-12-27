@@ -9,7 +9,7 @@ import signal
 import subprocess
 import sys
 import time
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Iterable, Sequence
 from pathlib import Path
 
 import stouputils as stp
@@ -18,6 +18,7 @@ from clairechan.claude_code import AGENT_FLAGS, HOME, PROBE_FLAGS, Choice, strea
 from clairechan.conversations.accounts import Account
 from clairechan.conversations.permission import answered, refusal
 from clairechan.conversations.registry import folder_of
+from clairechan.engines.unread import Given, Unread
 from clairechan.hub_protocol import to_hub
 from clairechan.hub_protocol.pictures import IMAGES, in_reply
 
@@ -39,13 +40,15 @@ STOP_WAIT_S: float = 5.0
 REFUSED: str = "The user refused it."
 UNANSWERED: str = "The user gave no answer in time."
 STOPPED_REASON: str = "The user stopped the turn."
+WRITING_S: float = 0.1
+""" How often a text is told while it is written, at most: the model adds a few words to it some 30 times a second. """
 
 type Listener[Message] = Callable[[Engine[Message], Told], Awaitable[None]]
 """ Called with the agent that tells, and what happened in its conversation. """
-type Told = to_hub.Events | to_hub.Live | stream.Started | stream.Asked
+type Told = to_hub.Events | to_hub.Live | to_hub.Writing | stream.Started | stream.Asked
 """ What happened in a conversation, as its agent tells it: an event of the hub, shaped once, how far its turn is when the agent
-knows it itself, or for the PC's core its start, with what it loaded, and a permission request with the tool's whole input,
-which her face shows. """
+knows it itself, the text it is writing from its start, or for the PC's core its start, with what it loaded,
+and a permission request with the tool's whole input, which her face shows. """
 
 
 # Classes
@@ -81,10 +84,17 @@ class Engine[Message]:
 		""" Whether the running turn was told to stop, which ends it as failed. """
 		self.permission_wait_s = 0.0
 		""" How long a permission request waits for the user's verdict before it is refused, 0 for ever: set by the runner. """
+		self.unread = Unread()
 		self.asked: dict[str, dict[str, object]] = {}
 		""" The input of each tool call that waits for the user's verdict, by its request. """
 		self.expiries: dict[str, asyncio.Task[None]] = {}
 		""" What refuses each of them once `permission_wait_s` passed. """
+		self.text = ""
+		""" The text the model is writing, from its start. """
+		self.text_told_at = -math.inf
+		""" When it was last told, in `time.monotonic` seconds. """
+		self.telling: asyncio.Task[None] | None = None
+		""" What tells it next. """
 
 	async def start(self) -> None:
 		raise NotImplementedError
@@ -95,8 +105,34 @@ class Engine[Message]:
 			if self.process is None or self.process.returncode is not None:
 				await self.start()
 
-	async def send(self, text: str, images: Sequence[stream.Image] = ()) -> None:
+	async def send(self, text: str, images: Sequence[stream.Image] = (), prompt: str = "") -> None:
+		""" Sends a prompt, which starts a turn or joins the one that runs.
+
+		Args:
+			prompt: What the host calls it, as `Unread.prompts` gives it back, empty for one it does not follow.
+		"""
+		await self.ensure_started()
+		name = self.unread.add(Given(text, images, prompt))
+		try:
+			await self.give(name, text, images)
+		except BaseException:
+			self.unread.waiting.pop(name, None)
+			raise
+
+	async def give(self, name: str, text: str, images: Sequence[stream.Image]) -> None:
+		""" Hands the agent a prompt, under the `name` it tells once it takes it up. """
 		raise NotImplementedError
+
+	async def give_again(self, left: Iterable[Given]) -> None:
+		""" Sends the prompts another turn or another agent left unread. An agent that fails to take them ends,
+		so that they are sent again as those of any agent that dies. """
+		try:
+			for given in left:
+				await self.send(given.text, given.images, given.prompt)
+		except (OSError, ValueError, TimeoutError):
+			LOG.exception("%s (%s): the prompts left unread were not sent", self.name, self.conversation[:8])
+			if self.process:
+				self.process.kill()
 
 	async def stop(self) -> None:
 		""" Stops the running turn, which then ends as failed. """
@@ -194,11 +230,27 @@ class Engine[Message]:
 				await self.on_message(message)
 		if process is self.process:
 			self.process = None
+			self.unread.waiting.clear()
 			self.forget_requests()
 			await self.report(to_hub.Died())
 
+	def on_piece(self, words: str) -> None:
+		""" Adds words to the text being written, or begins another text when there are none. """
+		self.text = self.text + words if words else ""
+		if words and (self.telling is None or self.telling.done()):
+			self.telling = asyncio.create_task(self.tell_text())
+
+	async def tell_text(self) -> None:
+		""" Tells the text being written, with what came of it until `WRITING_S` passed since the last time. """
+		await asyncio.sleep(self.text_told_at + WRITING_S - time.monotonic())
+		self.text_told_at = time.monotonic()
+		if text := self.text.strip():
+			await self.report(to_hub.Writing(text=text))
+
 	async def report(self, told: Told) -> None:
 		""" Tells the listener what happened in the conversation. """
+		if isinstance(told, to_hub.Said | to_hub.Reply | to_hub.Failed | to_hub.Died):
+			self.text = ""
 		if isinstance(told, to_hub.Reply) and "![" in told.text:
 			images = await asyncio.to_thread(in_reply, told.text, self.cwd)
 			told = to_hub.Reply(text=told.text, images=images)

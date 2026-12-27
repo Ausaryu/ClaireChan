@@ -4,10 +4,12 @@ import { state } from "./state.js";
 import { element } from "./dom.js";
 import { t } from "./i18n.js";
 import { send } from "./hub.js";
+import { isBusy } from "./conversations.js";
 import { describe } from "./steps.js";
 import { showTasks } from "./tasks.js";
 import { notice } from "./thread.js";
 import { compact } from "./usage.js";
+import { written } from "./writing.js";
 
 // The line under a working conversation: the time since the request, the tokens written, its steps, the background commands
 // and sister sessions running, what it does now
@@ -35,15 +37,27 @@ function waited(id) {
 
 /** @param {Record<string, any>} last */
 function activity(last) {
+	if (written()) return t("progressWriting");
 	if (last.kind === "tool" && last.id !== state.backgrounded) return describe(last.tool, last.input);
 	return t(last.kind === "prompt" && last.text?.startsWith("/compact") ? "progressCompacting" : "progressThinking");
+}
+
+// What ends a turn
+const ENDED = new Set(["reply", "failed", "died"]);
+
+// The message that opens the turn of a sister session at rest, until its steps tell it
+/** @param {string} id */
+export function opening(id) {
+	const last = state.events.get(id)?.at(-1);
+	const rests = !last || ENDED.has(last.kind) || !isBusy(id);
+	return rests ? (state.queues[id] || []).find((item) => item.state === "sent" || item.state === "taken") : undefined;
 }
 
 /** @param {string} id */
 function line(id) {
 	const events = state.events.get(id) || [];
-	const opening = (state.childDrafts.get(id) || []).find((draft) => draft.opens);
-	const turn = opening ? [{ ...opening, kind: "prompt" }] : events.slice(events.map((event) => event.kind).lastIndexOf("prompt"));
+	const message = opening(id);
+	const turn = message ? [{ ...message, kind: "prompt" }] : events.slice(events.map((event) => event.kind).lastIndexOf("prompt"));
 	if (!turn.length) return "";
 	const steps = turn.filter((event) => event.kind === "tool").length;
 	const { tokens, tasks } = state.live[id] || { tokens: 0, tasks: 0 };

@@ -11,6 +11,8 @@ import sys
 import threading
 from ctypes import wintypes
 
+import psutil
+
 # Constants
 DESKTOP_NAME: str = "clairechan_hidden"
 """ Created on the first call and shared by the next ones. """
@@ -52,18 +54,18 @@ class JobLimits(ctypes.Structure):
 def main() -> None:
 	app = os.getpid()
 	print(f"hidden app {app}", flush=True)
-	run(subprocess.list2cmdline(sys.argv[1:]), os.getcwd(), desktop_name=app_desktop(app)).join()
+	run(subprocess.list2cmdline(sys.argv[1:]), os.getcwd(), desktop_name=app_desktop(app)).wait()
 
 
 def app_desktop(app: int) -> str:
 	return f"clairechan_app_{app}"
 
 
-def run(command_line: str, cwd: str, desktop_name: str = DESKTOP_NAME) -> threading.Thread:
-	""" Starts the command on a hidden desktop and returns at once, with the thread that ends when the program does.
+def run(command_line: str, cwd: str, desktop_name: str = DESKTOP_NAME) -> psutil.Process:
+	""" Starts the command on a hidden desktop and returns at once.
 
 	The process and everything it spawns sit in a job that pins them to idle priority: a JVM raises its own priority otherwise.
-	The desktop only lives while a handle is open, so that thread holds it.
+	The desktop only lives while a handle is open, so a thread holds it until the program ends.
 	"""
 	user32 = ctypes.WinDLL("user32", use_last_error=True)
 	kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
@@ -87,6 +89,8 @@ def run(command_line: str, cwd: str, desktop_name: str = DESKTOP_NAME) -> thread
 	if not created:
 		raise ctypes.WinError(ctypes.get_last_error())
 	kernel32.AssignProcessToJobObject(job, process.hProcess)
+	# Found before it runs, as a short program may end first
+	program = psutil.Process(process.dwProcessId)
 	kernel32.ResumeThread(process.hThread)
 
 	def hold_desktop() -> None:
@@ -94,9 +98,8 @@ def run(command_line: str, cwd: str, desktop_name: str = DESKTOP_NAME) -> thread
 		user32.CloseDesktop(desktop)
 		kernel32.CloseHandle(job)
 
-	holder = threading.Thread(target=hold_desktop, daemon=True)
-	holder.start()
-	return holder
+	threading.Thread(target=hold_desktop, daemon=True).start()
+	return program
 
 
 if __name__ == "__main__":

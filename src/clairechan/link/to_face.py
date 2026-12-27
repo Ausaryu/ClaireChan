@@ -32,9 +32,12 @@ class Welcome(ToFace, tag="welcome"):
 
 
 class TellChild(ToFace, tag="tell_child"):
-	""" The hub has a message for a sister session. """
+	""" The hub has a message for a sister session, called `prompt` there, which answers it with a receipt.
+	One first sent `ago` seconds ago may be typed already. """
 	id: str
 	text: str
+	prompt: str = ""
+	ago: float = 0.0
 
 
 class PressChild(ToFace, tag="press_child"):
@@ -72,6 +75,7 @@ class MakeChild(ToFace, tag="make_child"):
 	With a `text`, a sister session whose job is gone starts again on its session and is typed it. """
 	conversation: Listed
 	text: str = ""
+	prompt: str = ""
 
 
 class Hook(ToFace, tag="hook"):

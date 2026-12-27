@@ -643,8 +643,8 @@ time.at {
 .msg th + th, .msg td + td { border-left: 1px solid var(--line); }
 .msg th { background: var(--panel); font-weight: 600; }
 .msg.mine { align-self: flex-end; max-width: min(85%, 560px); background: var(--mine); color: var(--mine-text); }
-/* Her replies are the reading: text on the page, without a bubble */
-.msg.hers { align-self: stretch; padding: 2px 0; border-radius: 0; }
+/* Her replies are the reading: text on the page, without a bubble. What she writes stands where the reply will */
+.msg.hers, .msg.interim { align-self: stretch; padding: 2px 0; border-radius: 0; }
 .msg.hers img { display: block; max-height: 65vh; width: auto; height: auto; cursor: zoom-in; border-radius: 8px; }
 .msg.agent { align-self: center; width: min(100%, 560px); color: var(--muted); background: var(--panel); border: 1px solid var(--line); border-radius: 14px; font-size: 0.85rem; }
 .msg.agent summary { display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600; color: var(--text); list-style: none; }
@@ -657,7 +657,6 @@ time.at {
 .msg.written { align-self: center; width: min(100%, 560px); font-size: 0.88rem; background: var(--accent-soft); border-left: 3px solid var(--accent); border-radius: 6px 14px 14px 6px; }
 .msg.written .from { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; color: var(--accent-strong); font-size: 0.7rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; }
 .msg.written .from img { width: 16px; height: 16px; border-radius: 50%; }
-.msg.interim { align-self: flex-start; background: transparent; padding: 0; }
 .msg pre { margin: 10px 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--code); overflow-x: auto; white-space: pre; font-family: var(--mono); font-size: 0.84rem; line-height: 1.5; tab-size: 4; }
 .steps { align-self: flex-start; max-width: 100%; min-width: 0; font-size: 0.85rem; color: var(--muted); }
 .steps summary, .steps .step-line { display: flex; gap: 8px; align-items: center; min-width: 0; }

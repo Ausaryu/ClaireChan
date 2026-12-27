@@ -16,6 +16,7 @@ import { wireBackdrop } from "./dialog.js";
 import { showMessages } from "./session-messages.js";
 import { showTasks } from "./tasks.js";
 import { listen, unlockVoice } from "./voice.js";
+import { follow } from "./writing.js";
 import { cancelDictation, deliberate, finishDictation, startDictation } from "./dictation.js";
 import { wireCall } from "./call.js";
 import { visited } from "./address.js";
@@ -63,14 +64,18 @@ function swipedPanel(direction) {
 function wire() {
 	translatePage();
 	const thread = $("thread");
+	let top = 0;
 	thread.onscroll = () => {
-		state.stick = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 80;
+		// A reader who goes up leaves the end at once: a text being written would pull them back to it before they are far
+		state.stick = thread.scrollHeight - thread.scrollTop - thread.clientHeight < (thread.scrollTop < top ? 2 : 80);
+		top = thread.scrollTop;
 		showJump();
 	};
+	document.addEventListener("visibilitychange", follow);
 	$("jump").onclick = toBottom;
 	thread.addEventListener("load", () => state.stick && toBottom(), true);
 	new ResizeObserver(() => state.stick && toBottom()).observe(thread);
-	$("stop").onclick = () => send({ kind: "stop", conversation: state.current });
+	$("stop").onclick = () => send({ kind: "stop", conversation: state.current }) || notice(t("noConnection"));
 	wireViewer();
 	wireBackdrop();
 	$("menu").onclick = () => {
@@ -174,11 +179,10 @@ function wire() {
 	sendOnEnter(text);
 	composer.onsubmit = (event) => {
 		event.preventDefault();
-		if (prompt(text.value)) {
-			text.value = "";
-			grow();
-			reloadIfIdle();
-		}
+		if (!prompt(text.value)) return;
+		text.value = "";
+		grow();
+		reloadIfIdle();
 	};
 	/** @type {HTMLInputElement} */
 	const file = $("file");

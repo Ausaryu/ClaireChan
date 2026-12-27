@@ -21,8 +21,7 @@ def quit_from_menu(core: Core) -> None:
 	""" The user's quit, which also ends the transcription and the running turns.
 	A restart or another instance goes on with them. """
 	MEETING.stop()
-	for conversation in core.registry.conversations:
-		core.cut.answered(conversation)
+	core.cut.quitting()
 	shut_down(core)
 
 

@@ -25,6 +25,8 @@ class About(FromClient):
 
 class Prompt(FromClient, tag="prompt"):
 	""" A prompt for a conversation, a new one when `conversation` is empty, started on the `runner`, model and effort picked. """
+	id: str = ""
+	""" Its name for the `received` that answers it, the same when the page sends it again. """
 	conversation: str = ""
 	text: str = ""
 	images: list[Picture] = []
@@ -37,6 +39,11 @@ class Prompt(FromClient, tag="prompt"):
 
 class Speak(FromClient, tag="speak"):
 	""" The conversation whose replies the client says aloud, none when it is empty. """
+	conversation: str = ""
+
+
+class Follow(FromClient, tag="follow"):
+	""" The conversation the client shows, whose texts it is told as they are written, none when it is empty. """
 	conversation: str = ""
 
 
@@ -62,6 +69,8 @@ class Verdict(About, tag="verdict"):
 	request: str
 	allowed: bool
 	answers: dict[str, str] | None = None
+	id: str = ""
+	""" Its name for the `received` that answers it, as that of a prompt. """
 
 
 class Move(About, tag="move"):
@@ -163,7 +172,9 @@ class Dismiss(About, tag="dismiss"):
 # Constants
 Known = Stop | SendNow | Background | Delete | Rename | Move | Context | Unclear | Model | Resume | Promote | Work | Dismiss
 """ The messages about a conversation the hub must have, and ignores otherwise. """
-Message = SignIn | Prompt | Speak | Unqueue | Verdict | Voice | Limits | Locate | Reveal | MatrixSet | Prefer | NameMachine | Known
+Message = (
+	SignIn | Prompt | Speak | Follow | Unqueue | Verdict | Voice | Limits | Locate | Reveal | MatrixSet | Prefer | NameMachine | Known
+)
 """ Every message of a client. """
 DECODER: msgspec.json.Decoder[Message] = msgspec.json.Decoder(Message)
 

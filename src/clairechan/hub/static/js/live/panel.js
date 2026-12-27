@@ -3,7 +3,7 @@
 import { state } from "../state.js";
 import { $, element, sendOnEnter } from "../dom.js";
 import { t, when } from "../i18n.js";
-import { send } from "../hub.js";
+import { post } from "../outbox.js";
 import { rich } from "../markdown.js";
 import { open } from "../conversations.js";
 import { describe } from "../steps.js";
@@ -105,9 +105,9 @@ function build(panel, id, name, close) {
 	form.onsubmit = (event) => {
 		event.preventDefault();
 		if (!text.value.trim()) return;
-		const sent = send({ kind: "prompt", conversation: id, text: text.value.trim() });
-		told.textContent = t(sent ? "liveSent" : "noConnection");
-		if (sent) text.value = "";
+		post({ kind: "prompt", conversation: id, text: text.value.trim() });
+		told.textContent = t(state.connected ? "liveSent" : "unsent");
+		text.value = "";
 	};
 	form.append(text, sending, told);
 	panel.replaceChildren(head, element("div", "live-panel-body"), form);

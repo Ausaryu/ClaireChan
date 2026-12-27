@@ -3,7 +3,6 @@
 import json
 import os
 import subprocess
-import threading
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from functools import partial
@@ -11,6 +10,7 @@ from pathlib import Path
 
 import psutil
 import pytest
+from fake_terminal import FakeTerminal
 from pc_app import sent_by
 
 from clairechan.claude_code import attached, background, terminal, transcripts
@@ -235,25 +235,11 @@ def test_a_sister_given_new_settings_is_respawned_with_them_and_told_to_go_on_if
 def test_the_command_a_sister_waits_for_is_left_to_run_by_a_key_unless_it_asks_a_permission_or_rests(
 	monkeypatch: pytest.MonkeyPatch, *, waiting: bool, awake: bool, typed: list[str],
 ) -> None:
-	keys: list[str] = []
+	claude = FakeTerminal()
+	claude.show_box()
 
-	class Terminal:
-		""" Stands in for the pseudo-terminal of `claude attach`: draws the prompt box, then keeps what is typed until it closes. """
-		closed = threading.Event()
-
-		def read(self, _size: int) -> str:
-			if keys or self.closed.wait(0.05):
-				raise EOFError
-			return f"\x1b[H{terminal.RULE * 3}\r\n{terminal.PROMPT} "
-
-		def write(self, text: str) -> None:
-			keys.append(text)
-
-		def close(self, *, force: bool) -> None:
-			self.closed.set()
-
-	def spawn(*_: object, **__: object) -> Terminal:
-		return Terminal()
+	def spawn(*_: object, **__: object) -> FakeTerminal:
+		return claude
 
 	def listed(_pool: Pool, **_: object) -> dict[str, sister_jobs.Listed]:
 		return {"ab12": sister_jobs.Listed(None, "Reticle", waiting=waiting, awake=awake)}
@@ -262,43 +248,29 @@ def test_the_command_a_sister_waits_for_is_left_to_run_by_a_key_unless_it_asks_a
 	monkeypatch.setattr(sister_jobs, "listed", listed)
 	monkeypatch.setattr(attached, "SUBMIT_S", 0)
 	asked.do(children.Children(), to_face.PressChild(id="ab12", key=terminal.BACKGROUND))
-	assert keys == typed
+	assert claude.keys == typed
 
 
-@pytest.mark.parametrize(("missed", "taken"), [(0, True), (2, True), (attached.ENTERS, False)])
+@pytest.mark.parametrize(("missed", "sent"), [(0, ["continue"]), (2, ["continue"]), (1000, [])])
 def test_a_message_reaches_a_sister_that_first_asks_how_to_resume_and_misses_enters(
-	monkeypatch: pytest.MonkeyPatch, *, missed: int, taken: bool,
+	monkeypatch: pytest.MonkeyPatch, missed: int, sent: list[str],
 ) -> None:
-	keys: list[str] = []
-	pasted = terminal.PASTE.format("continue")
-
-	class Terminal:
-		""" Stands in for the pseudo-terminal of `claude attach`: draws the dialog until Enter, then the prompt box,
-		which holds the message until it took an Enter after the `missed` ones. """
-		closed = threading.Event()
-
-		def read(self, _size: int) -> str:
-			if self.closed.wait(0.01):
-				raise EOFError
-			dialog = f"{terminal.PROMPT} 1. Resume from summary\r\n  2. {terminal.RESUME_DIALOG}\r\n esc to cancel"
-			typed = "continue" if pasted in keys and len(keys) - 2 <= missed else ""
-			box = f"{terminal.RULE * 3}\r\n{terminal.PROMPT} {typed}\r\n{terminal.RULE * 3}"
-			return "\x1b[2J\x1b[H" + (box if keys else dialog)
-
+	class Asking(FakeTerminal):
 		def write(self, text: str) -> None:
-			keys.append(text)
+			super().write(text)
+			if self.box is None and text == terminal.ENTER:
+				self.show_box()
 
-		def close(self, *, force: bool) -> None:
-			self.closed.set()
+	claude = Asking(missed)
+	claude.output.put(f"{terminal.PROMPT} 1. Resume from summary\r\n  2. {terminal.RESUME_DIALOG}\r\n esc to cancel")
 
-	def spawn(*_: object, **__: object) -> Terminal:
-		return Terminal()
+	def spawn(*_: object, **__: object) -> FakeTerminal:
+		return claude
 
 	monkeypatch.setattr(attached, "spawn", spawn)
-	monkeypatch.setattr(attached, "SUBMIT_S", 0.1)
-	monkeypatch.setattr(attached, "ATTACH_S", 2)
-	assert attached.type_into("ab12", "continue", None) is taken
-	assert keys == [terminal.ENTER, pasted, *[terminal.ENTER] * min(missed + 1, attached.ENTERS)]
+	monkeypatch.setattr(attached, "TYPE_S", 2)
+	assert attached.type_into("ab12", "continue", None) is bool(sent)
+	assert claude.sent == sent
 
 
 @pytest.mark.parametrize(("status", "returncode", "stopped", "told"), [

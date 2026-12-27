@@ -58,6 +58,7 @@ class Sisters:
 		self.waiting_sisters.add(child.id)
 		if self.core.hub:
 			self.core.hub.expect(child, brief, "child")
+		self.core.cut.asked(child, brief)
 		self.core.session_of(child).send(brief)
 		return (
 			f"Started Codex sister {child.title} ({child.id}) on {model or 'account default'}. "
@@ -117,5 +118,6 @@ class Sisters:
 		report = "\n".join(self.reports.pop(parent))
 		if self.core.hub:
 			self.core.hub.expect(conversation, report, "child")
+		self.core.cut.asked(conversation, report)
 		self.core.session_of(conversation).send(report)
 

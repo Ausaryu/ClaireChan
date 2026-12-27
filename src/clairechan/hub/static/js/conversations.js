@@ -13,8 +13,10 @@ import { accountPicker } from "./accounts.js";
 import { contextOpen, placeContext, refreshContext, renderGauge } from "./context.js";
 import { chosen, machineBadge, machineMover, machineName, machinePicker, modelPickers, renderRunners } from "./machines.js";
 import { listen } from "./voice.js";
+import { follow } from "./writing.js";
 import { renderCall } from "./call.js";
 import { nameTab, visited } from "./address.js";
+import { post, settle } from "./outbox.js";
 
 // A child session Claire started in the background: read only, told by the PC as it runs, then ends or fails
 const CHILD_STATES = { running: "childRunning", done: "childDone", failed: "childFailed" };
@@ -85,17 +87,18 @@ export function known(id) {
 export async function open(id, through = 0, how) {
 	state.current = known(id);
 	showPage("", state.missing ? "replace" : how);
-	await resume(state.current, through);
+	await show(state.current, through);
 }
 
-// Shows a conversation again, under the page that may cover it
-export async function resume(id, through = 0) {
-	state.pending = null;
+// The same behind the page or the drawer that is open
+export async function show(id, through = 0) {
+	state.current = id;
+	state.opening = "";
 	save(CURRENT_KEY, id);
 	listen();
+	follow();
 	state.unread.delete(id);
 	state.stick = true;
-	closeDrawer();
 	renderAll();
 	if (contextOpen() || isChild(id)) refreshContext();
 	// The gauge of the header shows what the panel would, asked once: measuring costs the conversation's machine a process
@@ -129,12 +132,9 @@ export async function loadHistory(id, through = 0) {
 		else state.earlier.delete(id);
 		const known = new Set(events.map((event) => event.id));
 		const history = [...events, ...arrived.filter((event) => !event.id || !known.has(event.id))];
-		if (state.childDrafts.has(id)) {
-			const previous = new Set(state.events.get(id)?.map((event) => event.id));
-			for (const event of history) if (!previous.has(event.id)) confirmChildPrompt(id, event);
-		}
 		state.events.set(id, history);
 		state.loaded.add(id);
+		settle(id);
 	} catch (error) {
 		if (state.loading.get(id) !== arrived) return;
 		state.unreachable.set(id, reason(error));
@@ -204,40 +204,15 @@ export function search() {
 	}, 180);
 }
 
-export function confirmChildPrompt(id, event) {
-	const drafts = state.childDrafts.get(id);
-	if (!drafts || event.kind !== "prompt") return;
-	const index = drafts.findIndex(({ text, images }) => images.length
-		? event.text?.startsWith((text + " (pictures: ").trimStart())
-		: text === event.text);
-	if (index >= 0) drafts.splice(index, 1);
-	if (!drafts.length) state.childDrafts.delete(id);
-}
-
-// The turn a message opened is told by its own steps from the first one on, and is over once the sister session ends
-export function settleDrafts(id) {
-	for (const draft of state.childDrafts.get(id) || []) draft.opens = false;
-}
-
 /** Sends `text` to the open conversation, with `pictures`, or else the ones waiting in the composer. */
 export function prompt(text, pictures) {
 	text = text.trim();
 	const images = pictures || state.attachments.map(({ type, data }) => ({ type, data }));
 	if (!text && !images.length) return false;
 	const first = state.current ? {} : { runner: state.picked || "", ...state.draft };
-	if (!send({ kind: "prompt", conversation: state.current, text, images, ...first })) {
-		notice(t("noConnection"));
-		return false;
-	}
-	if (!state.current) state.pending = text;
-	if (isChild(state.current)) {
-		const drafts = state.childDrafts.get(state.current) || [];
-		const previews = images.map(({ type, data }) => `data:${type};base64,${data}`);
-		drafts.push({ text, images: previews, at: Date.now() / 1000, opens: !isBusy(state.current) });
-		state.childDrafts.set(state.current, drafts);
-		renderThread(true);
-	}
+	post({ kind: "prompt", conversation: state.current, text, images, ...first });
 	if (images.length && !pictures) clearAttachments();
+	renderThread(true);
 	toBottom();
 	return true;
 }

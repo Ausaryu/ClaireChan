@@ -1,20 +1,23 @@
-""" The prompts a turn had not answered when a restart, a crash or an account at its limits cut it, told again to its session.
+""" The prompts of each conversation until its model answered them: those of a turn a restart, a crash or an account at its limits cut
+are told again to its session, and the hub is told what became of its own.
 
 Claude Code writes "No response requested." after such a prompt as it resumes the session, and runs nothing.
 """
 # Imports
 import logging
 import time
+from collections.abc import Iterable
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QTimer
 
 from clairechan.app.hub_link.link import MACHINE
-from clairechan.app.hub_link.prompts import echoes
 from clairechan.app.sessions.session import Session
 from clairechan.claude_code import hooks
 from clairechan.conversations.registry import Conversation
+from clairechan.hub_protocol.events import PICTURES, echoes
 from clairechan.hub_protocol.handoff import told_again
+from clairechan.hub_protocol.receipts import Taken, Untaken
 from clairechan.link import PEER, to_face
 
 if TYPE_CHECKING:
@@ -26,6 +29,8 @@ SESSION_RETRY_S: float = 60.0
 """ A Claude Code that stops sooner than this after it started is not started again, as it would stop again. """
 HUB_WAIT_MS: int = 5000
 """ How long the hub may take to tell its conversations as the app starts, one of which the server may have taken over. """
+KEPT: int = 50
+""" How many prompts of the hub each conversation remembers, more than the hub may send again. """
 
 
 # Classes
@@ -36,6 +41,8 @@ class CutTurns:
 		""" The prompts each conversation is to be told again, those of the last run of the app first. """
 		self.sent: dict[str, list[str]] = {}
 		""" The prompts the app gave each session, until the hook of theirs comes. """
+		self.given: dict[str, dict[str, list[str]]] = {}
+		""" The `unanswered` prompts each text given to a session holds, by `plain`: all those of a turn told again. """
 		self.retried: set[str] = set()
 		""" The conversations told again since a Claude Code died, until a turn of theirs ends. """
 
@@ -64,26 +71,78 @@ class CutTurns:
 			self.core.sisters.waiting_sisters.add(conversation.id)
 		if self.core.hub:
 			self.core.hub.expect(conversation, text, "app")
-		self.sent.setdefault(conversation.id, []).append(text)
+		# Those the session before was given come in this one
+		given, sent = self.given.get(conversation.id, {}), self.sent.get(conversation.id, [])
+		self.sent[conversation.id] = [each for each in sent if not set(given.get(plain(each), [each])) <= set(prompts)]
+		self.give(conversation, text, prompts)
 		self.core.session_of(conversation).send(text)
 
-	def asked(self, conversation: Conversation, prompt: str) -> None:
-		""" Keeps a prompt the app gives a session, which may wait for Claude Code to start or for the running turn. """
-		if not prompt.startswith("/"):
-			self.sent.setdefault(conversation.id, []).append(prompt)
-			self.keep(conversation, [*conversation.unanswered, prompt])
+	def asked(self, conversation: Conversation, prompt: str, *, kept: str = "", prompt_id: str = "") -> None:
+		""" Keeps a prompt the app gives a session, which may wait for Claude Code to start or for the running turn.
+
+		Args:
+			kept:      What is told again of it, with the files of its pictures, when it is not the prompt itself.
+			prompt_id: Its id on the hub, for one the hub sent.
+		"""
+		kept = kept or prompt
+		if prompt_id:
+			conversation.taken = dict([*conversation.taken.items(), (prompt_id, kept)][-KEPT:])
+		if prompt.startswith("/"):
+			self.core.registry.save()
+		else:
+			self.give(conversation, prompt, [kept])
+			self.keep(conversation, [*conversation.unanswered, kept])
+
+	def give(self, conversation: Conversation, text: str, prompts: list[str]) -> None:
+		self.sent.setdefault(conversation.id, []).append(text)
+		self.given.setdefault(conversation.id, {})[plain(text)] = prompts
 
 	def withdrawn(self, conversation: Conversation, prompt: str) -> None:
+		self.sent[conversation.id] = [text for text in self.sent.get(conversation.id, []) if plain(text) != plain(prompt)]
 		self.keep(conversation, [text for text in conversation.unanswered if text != prompt])
 
-	def answered(self, conversation: Conversation) -> list[str]:
-		""" Forgets the prompts of a turn that is over, and gives them. """
-		prompts = conversation.unanswered
-		self.retried.discard(conversation.id)
-		self.sent.pop(conversation.id, None)
-		if prompts:
-			self.keep(conversation, [])
-		return prompts
+	def on_hook(self, session: Session, event: hooks.Event) -> None:
+		if isinstance(event, hooks.UserPromptSubmit):
+			self.on_prompt(session.conversation, event.prompt)
+		# A headless engine tells the end of its turn itself, with what it left
+		elif isinstance(event, hooks.Stop) and session.terminal:
+			self.turn_over(session)
+
+	def on_prompt(self, conversation: Conversation, prompt: str) -> None:
+		""" Keeps a prompt that the app did not give, such as one written in Claude's own apps. """
+		sent = self.sent.get(conversation.id, [])
+		if (found := max((text for text in sent if echoes(prompt, text)), key=len, default=None)) is not None:
+			sent.remove(found)
+		elif plain(prompt) not in self.given.get(conversation.id, {}):
+			self.keep(conversation, [*conversation.unanswered, prompt])
+
+	def turn_over(self, session: Session, *, stopped: bool = False) -> None:
+		""" Settles the prompts of a turn that ended: those its model did not read stay, and those said during it unless it was
+		`stopped`. """
+		conversation, hub = session.conversation, self.core.hub
+		said = [text for _number, text in hub.held.get(conversation.id, [])] if hub else []
+		known = [*session.left, *said]
+		# A headless engine tells what it left from its own thread: one given since is not among them, unless a second turn ends too
+		late = [] if session.terminal else [text for text in self.sent.get(conversation.id, []) if text not in known]
+		self.answered(conversation, [*session.left, *late, *([] if stopped else said)])
+		self.sent[conversation.id] = [text for text in self.sent[conversation.id] if text not in late]
+
+	def answered(self, conversation: Conversation, left: Iterable[str] = ()) -> None:
+		""" Forgets the prompts of a turn that is over but for those `left` for the next one, and tells the hub its own are done. """
+		given = self.given.get(conversation.id, {})
+		held = self.given[conversation.id] = {plain(text): given.get(plain(text), [text]) for text in left}
+		self.sent[conversation.id] = [text for text in self.sent.get(conversation.id, []) if plain(text) in held]
+		if not held:
+			self.retried.discard(conversation.id)
+
+		kept = [text for texts in held.values() for text in texts]
+		unanswered = [text for text in kept if not text.startswith("/")]
+		done = [prompt for prompt, text in conversation.taken.items() if text and text not in kept]
+		conversation.taken |= dict.fromkeys(done, "")
+		if done or unanswered != conversation.unanswered:
+			self.keep(conversation, unanswered)
+		if done and self.core.hub:
+			self.core.hub.link.send(Taken(done=done))
 
 	def drop_running(self) -> None:
 		""" Forgets the turn her voice's conversation runs, as she was told to stop everything.
@@ -91,28 +150,31 @@ class CutTurns:
 		if (session := self.core.sessions.get(self.core.registry.focused)) and session.busy:
 			self.answered(session.conversation)
 
+	def quitting(self) -> None:
+		""" Forgets the turns that run as the user quits, but not what the hub sent that no model read yet. """
+		for conversation in self.core.registry.conversations:
+			sent = {plain(text) for text in self.sent.get(conversation.id, [])}
+			self.answered(conversation, [text for text in conversation.taken.values() if text and plain(text) in sent])
+
+	def give_back(self, conversation: Conversation) -> None:
+		""" Has the hub send again its prompts to a conversation whose Claude Code stopped and is not started again:
+		later those it never read, once more those of the turn it left. """
+		held = {prompt: text for prompt, text in conversation.taken.items() if text}
+		if not held or not self.core.hub:
+			return
+		unread = {plain(text) for text in self.sent.pop(conversation.id, [])}
+		conversation.taken = {prompt: text for prompt, text in conversation.taken.items() if not text}
+		self.keep(conversation, [text for text in conversation.unanswered if text not in held.values()])
+
+		send = self.core.hub.link.send
+		if cut := [prompt for prompt, text in held.items() if plain(text) not in unread]:
+			send(Taken(cut=cut))
+		for prompt in held.keys() - set(cut):
+			send(Untaken(prompt=prompt, text="Its session stopped before it read the message."))
+
 	def keep(self, conversation: Conversation, prompts: list[str]) -> None:
 		conversation.unanswered = prompts
 		self.core.registry.save()
-
-	def on_hook(self, conversation: Conversation, event: hooks.Event) -> None:
-		match event:
-			case hooks.UserPromptSubmit(prompt=prompt):
-				self.on_prompt(conversation, prompt)
-			case hooks.Stop():
-				self.answered(conversation)
-			case _:
-				# A failed turn may go on with another account, which `Core.on_happened` settles
-				pass
-
-	def on_prompt(self, conversation: Conversation, prompt: str) -> None:
-		""" Keeps the prompt as its session took it, with the paths of its pictures, once when the app gave it. """
-		sent = self.sent.get(conversation.id, [])
-		if (found := max((text for text in sent if echoes(prompt, text)), key=len, default=None)) is None:
-			self.keep(conversation, [*conversation.unanswered, prompt])
-			return
-		sent.remove(found)
-		self.keep(conversation, [prompt if text == found else text for text in conversation.unanswered])
 
 	def mark(self, conversation: Conversation) -> None:
 		""" Has the prompts of a turn about to be cut told again by the next `tell_again`. """
@@ -132,11 +194,16 @@ class CutTurns:
 		del core.sessions[conversation.id]
 		core.permissions.forget(session)
 
+		at_once = time.monotonic() - session.started_at < SESSION_RETRY_S
+		if at_once or not cut:
+			self.give_back(conversation)
+
 		focused = conversation.id == core.registry.focused
 		if not (focused or cut):
 			LOG.warning("Claude Code of the conversation %s stopped by itself", conversation.id[:8])
 			return
-		if time.monotonic() - session.started_at < SESSION_RETRY_S:
+
+		if at_once:
 			LOG.error("Claude Code stopped right after it started: it is not started again before the next prompt")
 			return
 
@@ -148,4 +215,14 @@ class CutTurns:
 			self.retried.add(conversation.id)
 			self.mark(conversation)
 			self.tell_again()
+
+
+# Functions
+def plain(prompt: str) -> str:
+	""" What tells a prompt from another wherever it is read: without the files of its pictures, its white space made even.
+
+	>>> plain("Ajoute :\\r\\n\\tun prestige (pictures: a.png)") == plain("Ajoute :\\n    un prestige")
+	True
+	"""
+	return " ".join(prompt.partition(PICTURES)[0].split())
 

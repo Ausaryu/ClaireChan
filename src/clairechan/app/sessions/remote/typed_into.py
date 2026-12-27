@@ -1,0 +1,126 @@
+""" A session whose prompts are typed into the hidden terminal of an interactive Claude Code, each entered once,
+and what kept one from starting a turn told. """
+# Imports
+import threading
+import time
+from collections.abc import Sequence
+from functools import partial
+from pathlib import Path
+from typing import override
+
+from PySide6.QtCore import QTimer
+from winpty import PtyProcess
+
+from clairechan.app.sessions.remote.joined import Joined
+from clairechan.app.sessions.session import Session
+from clairechan.claude_code import hooks, stream, terminal
+from clairechan.claude_code.typist import STEP_S, Typist
+from clairechan.hub_protocol import to_hub
+from clairechan.hub_protocol.events import with_pictures
+
+# Constants
+SUBMIT_WAIT_MS: int = 15_000
+""" How long a typed prompt may take to start a turn before the session counts as stuck on something on its screen. """
+COMMAND_WAIT_MS: int = 2000
+""" How long a command has to start a turn or a compaction before what the screen shows is what it did. """
+
+
+# Classes
+class TypedSession(Session):
+	pty: PtyProcess
+	screen: terminal.Screen
+
+	def prepare(self) -> None:
+		""" Nothing is typed yet into the terminal about to start. """
+		self.submitted = 0
+		""" How many prompts started a turn. """
+		self.typist, self.joined = Typist(), Joined()
+		self.typing = QTimer(self, interval=round(STEP_S * 1000))
+		self.typing.timeout.connect(self.type_next)
+		self.screen_lock = threading.Lock()
+
+	def text(self) -> str:
+		with self.screen_lock:
+			return self.screen.text()
+
+	@property
+	@override
+	def occupied(self) -> bool:
+		return super().occupied or bool(self.typist.waiting)
+
+	@override
+	def send(self, prompt: str, images: Sequence[stream.Image] = ()) -> None:
+		""" Types the prompt after those that wait, the pictures pasted along saved as files that it names, since a terminal takes
+		text only. `CutTurns` tells one that was not typed again to the Claude Code that replaces this one. """
+		self.typist.waiting.append(with_pictures(self.before_prompt(prompt), images))
+		self.taking = True
+		self.typing.start()
+		if self.started.is_set():
+			self.expect_turn()
+
+	def type_next(self) -> None:
+		if not self.typist.waiting:
+			self.typing.stop()
+		elif self.started.is_set():
+			text, waiting = self.typist.waiting[0], len(self.typist.waiting)
+			if keys := self.typist.step(self.text()):
+				self.pty.write(keys)
+			if text.startswith("/") and len(self.typist.waiting) < waiting:
+				QTimer.singleShot(COMMAND_WAIT_MS, partial(self.check_command, self.pty))
+
+	def check_command(self, pty: PtyProcess) -> None:
+		""" Ends a command that started no turn, which no hook tells, with what the screen shows of it, and closes its dialog. """
+		if pty is not self.pty or pty is self.closed or self.busy or not self.taking or self.typist.waiting:
+			return
+		self.taking = False
+		self.happened.emit(self, to_hub.Reply(text=f"```\n{terminal.outcome(screen := self.text())}\n```"))
+		if not terminal.takes_input(screen):
+			self.pty.write(terminal.ESCAPE)
+
+	def expect_turn(self) -> None:
+		""" Checks later that the last prompt started a turn. No hook tells that the model read one typed during a turn. """
+		if self.typist.waiting and not self.busy:
+			QTimer.singleShot(SUBMIT_WAIT_MS, partial(self.check_submitted, self.pty, self.submitted))
+
+	def check_submitted(self, pty: PtyProcess, submitted_before: int) -> None:
+		""" Tells what the screen shows when no turn started since, and leaves the dialog it shows for the prompt to be typed. """
+		if pty is self.closed or pty is not self.pty or self.submitted != submitted_before or self.busy or not self.taking:
+			return
+		self.stuck.emit(self, terminal.bottom(screen := self.text()))
+		if not terminal.takes_input(screen):
+			self.pty.write(terminal.ESCAPE)
+
+	@override
+	def on_hook(self, event: hooks.Event) -> None:
+		during = self.busy
+		super().on_hook(event)
+		if isinstance(event, hooks.UserPromptSubmit):
+			self.submitted += 1
+			if during:
+				self.joined.add(event.prompt)
+		elif isinstance(event, hooks.TurnEnd | hooks.PostCompact) and not self.busy:
+			self.end_turn()
+
+	def end_turn(self) -> None:
+		""" Finds the prompts the turn that ended left for the next one, which starts by itself, as no hook tells. """
+		unread = self.joined.unread(Path(self.transcript))
+		self.left, self.busy = [*unread, *self.typist.waiting], bool(unread)
+
+	@override
+	def stop(self) -> None:
+		""" Presses Escape, which interrupts the running turn without its Stop hook. The prompts sent during it go on,
+		while one that did not start its turn yet is dropped. """
+		if not self.occupied:
+			return
+		if not self.busy:
+			self.typist.drop()
+		self.taking = False
+		self.end_turn()
+		self.pty.write(terminal.ESCAPE)
+		self.active_at = time.monotonic()
+		self.stopped.emit(self)
+
+	@override
+	def background(self) -> None:
+		self.pty.write(terminal.BACKGROUND)
+

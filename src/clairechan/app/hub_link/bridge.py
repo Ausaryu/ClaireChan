@@ -11,7 +11,7 @@ from stouputils.typing import JsonDict
 from clairechan.app import loop
 from clairechan.app.hub_link import shell_tasks, sisters
 from clairechan.app.hub_link.link import MACHINE, HubLink
-from clairechan.app.hub_link.prompts import echoes, follow, on_choice, resumes, stop, took_sent, unqueue
+from clairechan.app.hub_link.prompts import follow, on_choice, receipts, stop, take_prompt, took_sent, unqueue
 from clairechan.app.permissions import Permissions
 from clairechan.app.sessions.session import Session
 from clairechan.claude_code import NOTES_OPEN, PROJECTS, hooks, transcripts
@@ -21,8 +21,7 @@ from clairechan.conversations.registry import Conversation, Registry, folder_of
 from clairechan.engines.codex_process import account_list
 from clairechan.engines.sign_in import SignIns
 from clairechan.hub_protocol import to_hub, to_runner
-from clairechan.hub_protocol.connection import images_of
-from clairechan.hub_protocol.events import STOPPED
+from clairechan.hub_protocol.events import STOPPED, echoes
 from clairechan.hub_protocol.sisters import conversation_of
 from clairechan.link import to_core
 
@@ -98,21 +97,8 @@ class HubBridge(QObject):
 			case to_runner.Prompt(conversation=conversation_id, text=to_runner.CLEAR):
 				self.told.discard(conversation_id)
 				self.core.clear(conversation_id, message.session)
-			case to_runner.Prompt(conversation=conversation_id):
-				account = message.account if message.session else ""
-				conversation = self.core.registry.adopt(conversation_id, message.title, message.session, message.cwd, account)
-				text, before = message.text, self.core.pool.find(conversation.account)
-				follow(self.core, conversation, message)
-				session = self.core.session_of(conversation)
-				switched = before.engine != session.account.engine
-				if message.history and (message.moved or switched or (not resumes(session) and conversation_id not in self.told)):
-					text = message.history + text
-				elif resumes(session) and (notice := message.notice):
-					text = notice + text
-				self.told.add(conversation_id)
-				self.from_hub.setdefault(conversation_id, []).append(text)
-				self.core.cut.asked(conversation, text)
-				session.send(text, images_of(message.images))
+			case to_runner.Prompt():
+				take_prompt(self, message)
 			case to_runner.Model(conversation=conversation_id) if conversation := self.core.registry.get(conversation_id):
 				on_choice(self, conversation, message)
 			case to_runner.Verdict():
@@ -158,7 +144,7 @@ class HubBridge(QObject):
 			case (
 				to_runner.Rename() | to_runner.Focus() | to_runner.Unqueue() | to_runner.Locate() | to_runner.Reveal()
 				| to_runner.Copied() | to_runner.Copy() | to_runner.Uncopy() | to_runner.Carry() | to_runner.McpAnswer()
-				| to_runner.McpCall() | to_runner.Video() | to_runner.Transcribe()
+				| to_runner.McpCall() | to_runner.Video() | to_runner.Transcribe() | to_runner.Followed()
 			):
 				pass  # Of a conversation the PC does not hold, or kept and answered by the link before it reaches the Qt thread
 			case _:
@@ -232,7 +218,9 @@ class HubBridge(QObject):
 			self.core.drop(live)
 
 	def adopt_all(self) -> None:
-		""" Tells the hub the conversations the PC holds, each time the connection opens. """
+		""" Tells the hub the prompts and the conversations the PC holds, each time the connection opens. """
+		self.link.send(receipts(self.core.registry.conversations))
+		self.link.resend()
 		for conversation in self.core.registry.conversations:
 			if not conversation.blank:
 				self.adopt(conversation)
@@ -278,12 +266,12 @@ class HubBridge(QObject):
 			return
 		conversation_id = conversation_of(child.id)
 		known = before.events if (before := self.child_sessions.get(conversation_id)) else []
-		told = to_hub.Child(
+		self.child_sessions[conversation_id] = told = to_hub.Child(
 			conversation=conversation_id, title=child.name, state=child.state, session=child.session, cwd=child.cwd,
 			events=known[:child.start] + child.events, asked=child.asked,
 		)
-		self.child_sessions[conversation_id] = told
 		self.teller.tell(told)
+		self.link.writer.end(conversation_id)
 		if child.state != "running":
 			self.copy(conversation_id)
 		elif found := shell_tasks.transcript_of(self, conversation_id):

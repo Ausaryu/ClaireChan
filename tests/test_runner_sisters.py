@@ -5,7 +5,6 @@ import json
 import os
 import shutil
 import subprocess
-import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -13,6 +12,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+from fake_terminal import FakeTerminal
 from fastapi.testclient import TestClient
 from hub_clients import decoded, receive_until, runner, send
 from stouputils.typing import JsonDict
@@ -245,27 +245,13 @@ def test_a_sister_session_whose_turn_was_stopped_is_at_rest_though_its_job_still
 def test_a_runner_does_what_the_hub_asks_of_a_sister_session_and_makes_one_of_its_conversations(
 	machine: Machine, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-	typed: list[str] = []
+	opened: list[FakeTerminal] = []
 	commands: list[tuple[str, ...]] = []
 
-	class Terminal:
-		""" Stands in for the pseudo-terminal of `claude attach`: draws the prompt box, then keeps what is typed until it closes. """
-		def __init__(self) -> None:
-			self.closed, self.written = threading.Event(), len(typed)
-
-		def read(self, _size: int) -> str:
-			if len(typed) > self.written or self.closed.wait(0.05):
-				raise EOFError
-			return f"\x1b[H{terminal.RULE * 3}\r\n{terminal.PROMPT} "
-
-		def write(self, text: str) -> None:
-			typed.append(text)
-
-		def close(self, *, force: bool) -> None:
-			self.closed.set()
-
-	def spawn(*_: object, **__: object) -> Terminal:
-		return Terminal()
+	def spawn(*_: object, **__: object) -> FakeTerminal:
+		opened.append(claude := FakeTerminal())
+		claude.show_box()
+		return claude
 
 	def run(*arguments: str, **_: object) -> subprocess.CompletedProcess[str]:
 		commands.append(arguments)
@@ -295,14 +281,14 @@ def test_a_runner_does_what_the_hub_asks_of_a_sister_session_and_makes_one_of_it
 		await here.handle(decoded({"kind": "conversations", "conversations": [sister, mine]}))
 
 		await here.handle(decoded({"kind": "stop", "conversation": "child-ab12"}))
-		await eventually_async(lambda: typed == [terminal.ESCAPE], "Escape pressed in its terminal")
+		await eventually_async(lambda: [claude.keys for claude in opened] == [[terminal.ESCAPE]], "Escape pressed in its terminal")
 		# Asked of a conversation that is no sister session, neither reaches a terminal
 		await here.handle(decoded({"kind": "stop", "conversation": "c1"}))
 		await here.handle(decoded({"kind": "child_prompt", "conversation": "c1", "text": "Encore.", "images": []}))
 
 		await here.handle(decoded({"kind": "promote", "conversation": "c1"}))
 		[told] = await eventually_async(lambda: [each for each in hub.sent if each.get("state") == "made"], "the hub told it is one")
-		assert (told["conversation"], told["session"], typed) == ("c1", "session-cd34", [terminal.ESCAPE])
+		assert (told["conversation"], told["session"], len(opened)) == ("c1", "session-cd34", 1)
 		resumed = next(each for each in commands if each[:3] == ("--bg", "--resume", "session-cd34"))
 		assert "--permission-mode" in resumed and resumed[3:5] == ("-n", "Tests")
 		# What the transcript held then stays the hub's history
@@ -322,7 +308,7 @@ def test_a_runner_does_what_the_hub_asks_of_a_sister_session_and_makes_one_of_it
 		gone = {"id": "child-ef56", "title": "Vieille", "runner": "server", "child": "done", "session": "session-ef56"}
 		await here.handle(decoded({"kind": "conversation", **gone, "account": "max"}))
 		await here.handle(decoded({"kind": "child_prompt", "conversation": "child-ef56", "text": "Reprends.", "images": []}))
-		await eventually_async(lambda: any("Reprends." in text for text in typed), "the message typed into it")
+		await eventually_async(lambda: opened[-1].sent == ["Reprends."], "the message typed into it")
 		assert commands[-1][:5] == ("--bg", "--resume", "session-ef56", "-n", "Vieille")
 		assert made()["ef56"] == Made("child-ef56", "session-ef56", lines=0)
 		here.socket = None

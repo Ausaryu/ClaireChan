@@ -14,9 +14,25 @@ from clairechan.conversations.permission import refusal
 # Constants
 WAITING: dict[str, Future[bytes]] = {}
 """ The permission requests whose hook waits for the user's answer, by the id `settle` takes. """
+ENDLESS_S: float = 24 * 3600.0
+""" How long a permission request waits when the config sets no limit. The hook needs a timeout: a day outlasts any request,
+and stays far below what a timer holds (24 days). Then Claude Code's own dialog asks it. """
+LONGEST_MS: int = 2**31 - 1
+""" The longest a QTimer waits, some 24 days: a longer limit is cut to it. """
+MARGIN_S: float = 10.0
+""" How much longer than its request waits the hook's timeout is, so that the app always answers it first. """
 
 
 # Functions
+def wait_ms(limit_s: float) -> int:
+	""" How long a timer waits for the user's answer, `limit_s` being the limit of the config, 0 for none.
+
+	>>> wait_ms(0.2), wait_ms(0), wait_ms(1e9)
+	(200, 86400000, 2147483647)
+	"""
+	return min(round((limit_s or ENDLESS_S) * 1000), LONGEST_MS)
+
+
 def wait_for_answer(relay: SignalInstance, conversation_id: str, event: hooks.PermissionRequest) -> bytes:
 	""" Relays a permission request with the id `settle` takes, and waits for what the session gives it to Claude Code:
 	the user's answer, or the leave to Claude Code's own dialog. """

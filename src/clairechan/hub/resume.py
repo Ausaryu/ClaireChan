@@ -5,9 +5,9 @@ import logging
 import time
 from typing import TYPE_CHECKING
 
-from clairechan.hub import placement, to_client
+from clairechan.hub import deliveries, to_client
 from clairechan.hub.store import Conversation
-from clairechan.hub_protocol import to_runner
+from clairechan.hub_protocol.handoff import CONTINUE
 
 if TYPE_CHECKING:
 	from clairechan.hub.server import Hub
@@ -28,15 +28,19 @@ async def ask(hub: Hub, conversation: Conversation, at: int) -> None:
 
 
 async def follow(hub: Hub) -> None:
-	""" Sends each conversation that is due the prompt to go on, as long as the hub runs: any prompt ends its wait. """
+	""" Sends each conversation that is due the prompt to go on, and again what did not reach its session, as long as the hub runs. """
 	while True:
 		for conversation in hub.store.conversations():
 			if not 0 < conversation.resume_at <= time.time():
 				continue
 			# One that fails leaves the others their turn, now and at the next limits
 			try:
-				await placement.prompt(hub, conversation.id, to_runner.CONTINUE, [])
+				await deliveries.keep(hub, conversation, CONTINUE)
 			except Exception:
 				LOG.exception("The conversation %s did not go on after its limits", conversation.id[:8])
+		try:
+			await deliveries.retry(hub)
+		except Exception:
+			LOG.exception("What waits was not sent again")
 		await asyncio.sleep(POLL_S)
 

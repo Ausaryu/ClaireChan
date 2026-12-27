@@ -1,15 +1,17 @@
 """ The sister sessions a runner started in the background, which the clients see among the conversations. """
 # Imports
 import time
+from collections.abc import Iterable
 from typing import TYPE_CHECKING
 
 import msgspec
 from stouputils.typing import JsonDict
 
-from clairechan.hub import accounts, from_client, live_view, placement, queues, runners, to_client
+from clairechan.hub import accounts, deliveries, from_client, live_view, placement, runners, to_client
 from clairechan.hub.store import CHILD_STATES, UNTOLD, Conversation, Store
+from clairechan.hub.store.prompts import DONE, SENT, TAKEN, Prompt
 from clairechan.hub_protocol import steps, to_hub, to_runner
-from clairechan.hub_protocol.events import PICTURES
+from clairechan.hub_protocol.events import PICTURES, echoes
 
 if TYPE_CHECKING:
 	from clairechan.hub.server import Hub
@@ -19,21 +21,23 @@ LIVE_STEPS: int = 20
 """ The most steps of a child session sent to the clients one by one: past that, they read its history again. """
 RECENT_S: float = 86400.0
 """ The age of the sister sessions a runner is told the kept steps of as it connects: it tells an older one from the start. """
+CLOCKS_S: float = 60.0
+""" How much later than its machine the hub may believe a prompt was typed: its receipt takes seconds, and their clocks differ. """
 
 
 # Functions
-async def prompt_child(hub: Hub, conversation: Conversation, text: str, images: list[to_runner.Picture]) -> None:
-	""" Has the runner type the message into a sister session.
-	Nothing is kept here: it comes back with the child's steps, once typed, and takes its pictures then. """
-	if conversation.runner not in hub.runners:
-		await queues.wait_for_runner(hub, conversation, text, images)
-		return
-	pictures = placement.fit(images)
-	typed = to_runner.ChildPrompt(conversation=conversation.id, text=text, images=pictures)
-	if not await hub.send_runner(conversation.runner, typed):
-		await hub.broadcast(to_client.Error(conversation=conversation.id, text="No runner is connected."))
-	elif pictures:
-		hub.sent_pictures.setdefault(conversation.id, []).append((f"{text} {PICTURES}".lstrip(), pictures))
+async def send(hub: Hub, conversation: Conversation, prompt: Prompt) -> bool:
+	""" Has the runner type a prompt into a sister session, and says whether it left.
+	Its history gains it with the session's steps, once typed: it takes its pictures then. """
+	ago = time.time() - prompt.typed if prompt.typed else 0.0
+	prompt.typed = prompt.typed or time.time()
+	hub.store.set_prompt(prompt, SENT if conversation.runner in hub.receipts else TAKEN)
+	left = await hub.send_runner(conversation.runner, to_runner.ChildPrompt(
+		id=prompt.id, conversation=conversation.id, text=prompt.text, images=hub.store.pictures(prompt.images), ago=ago,
+	))
+	if not left:
+		await deliveries.take_back(hub, prompt)
+	return left
 
 
 async def promote(hub: Hub, conversation: Conversation) -> None:
@@ -100,20 +104,30 @@ async def on_child(hub: Hub, runner: str, message: to_hub.Child) -> None:
 	if before[0] == "running" != message.state:
 		await hub.tell_runner(conversation, to_runner.Context(conversation=conversation_id))
 
-	sent = hub.sent_pictures.get(conversation_id, [])
-	added, rewritten = follow_child(hub.store, conversation_id, message.start, message.events, sent)
+	typed = hub.store.prompts(conversation_id, SENT, TAKEN)
+	added, rewritten = follow_child(hub.store, conversation_id, message.start, message.events, typed)
 	if existing and not added and not chosen and before == (conversation.child, conversation.session):
 		return
 	conversation.updated = max((step["at"] for step in added), default=time.time())
 	hub.store.save(conversation)
 
 	await live_view.on_steps(hub, conversation_id, added)
-	for event in [] if rewritten else added:
-		fields = {key: value for key, value in event.items() if key != "kind"}
-		await hub.broadcast(to_client.frame(conversation_id, event["kind"], fields))
-		if event["kind"] == "reply" and hub.notifications:
-			hub.notifications.on_reply(conversation_id, str(event.get("text", "")))
+	await tell_steps(hub, conversation, [] if rewritten else added)
 	await hub.broadcast(to_client.Changed(**msgspec.structs.asdict(conversation.public()), rewritten=rewritten))
+	if rewritten or message.state != "running":
+		hub.writing.texts.pop(conversation_id, None)
+	await hub.writing.tell(conversation)
+	if any(prompt.state == DONE for prompt in typed):
+		await deliveries.advance(hub, conversation_id)
+
+
+async def tell_steps(hub: Hub, conversation: Conversation, added: Iterable[to_client.Fields]) -> None:
+	for event in added:
+		kind, fields = str(event["kind"]), {key: value for key, value in event.items() if key != "kind"}
+		fields |= hub.writing.settle(conversation, kind, fields)
+		await hub.broadcast(to_client.frame(conversation.id, kind, fields))
+		if kind == "reply" and hub.notifications:
+			hub.notifications.on_reply(conversation.id, str(event.get("text", "")))
 
 
 async def follow_asks(hub: Hub, runner: str, message: to_hub.Child) -> None:
@@ -124,12 +138,21 @@ async def follow_asks(hub: Hub, runner: str, message: to_hub.Child) -> None:
 	if asked is None or not conversation or not conversation.child or message.state not in CHILD_STATES:
 		return
 
-	waiting = {step.request for step in hub.store.open_asks(conversation.id, hub.store.made_sister(conversation.id))}
-	for request in waiting - {each.request for each in asked}:
+	waiting = waits_on(hub, conversation)
+	answered = waiting - {each.request for each in asked}
+	for request in answered:
 		await runners.on_event(hub, runner, conversation.id, to_hub.Answered(request=request))
+	# Its terminal takes no prompt while it shows a request
+	if answered:
+		await deliveries.hurry(hub, conversation.id)
 	for each in asked:
 		if each.request not in waiting:
 			await runners.on_event(hub, runner, conversation.id, each)
+
+
+def waits_on(hub: Hub, conversation: Conversation) -> set[str]:
+	""" The requests a sister session waits on. """
+	return {step.request for step in hub.store.open_asks(conversation.id, hub.store.made_sister(conversation.id))}
 
 
 async def on_made(hub: Hub, runner: str, message: to_hub.Child) -> None:
@@ -161,12 +184,12 @@ def take_choice(conversation: Conversation, message: to_hub.Child) -> bool:
 
 
 def follow_child(
-	store: Store, conversation_id: str, start: int, events: list[JsonDict], sent: list[tuple[str, list[to_runner.Picture]]],
+	store: Store, conversation_id: str, start: int, events: list[JsonDict], typed: Iterable[Prompt],
 ) -> tuple[list[JsonDict], bool]:
 	""" Keeps the steps of a child session that follow its `start` first ones, and gives those it added and whether it rewrote any.
 	The steps the hub has are left, and from the first that differs, its own are replaced.
 	A runner that tells steps after some the hub never had is ignored until it tells them all.
-	A new prompt takes the pictures `sent` with it, which leave that list, or those of the same prompt it replaces,
+	A new prompt is the one `typed` from the hub, then done, whose pictures it takes, or has those of the same prompt it replaces,
 	and a tool's result keeps its own apart. """
 	kept = store.events(conversation_id, after=store.made_sister(conversation_id), skip=max(start - 1, 0), without=UNTOLD)
 	if start and not kept:
@@ -180,13 +203,10 @@ def follow_child(
 		store.delete_event(int(event["id"]))
 	fresh = [{"at": time.time()} | event for event in events[same:] if event.get("kind") in runners.KEPT]
 	for event in [event for event in fresh if event["kind"] == "prompt"]:
-		event.update(pictured.get(event.get("text"), {}))
-		if match := next((each for each in sent if str(event.get("text", "")).startswith(each[0])), None):
-			sent.remove(match)
-			event["images"] = [store.keep_image(image.type, image.data) for image in match[1]]
+		event.update(pictured.get(event["text"], {}) | arrived(store, str(event["text"]), event["at"], typed))
 
 	for event in [event for event in fresh if event["kind"] == "result"]:
-		event["images"] = runners.keep_pictures(store, msgspec.convert(event["images"], list[to_runner.Picture]))
+		event["images"] = store.keep_pictures(msgspec.convert(event["images"], list[to_runner.Picture]))
 
 	if replaced or len(fresh) > LIVE_STEPS:
 		store.add_events(conversation_id, [(str(event["kind"]), fields_of(event)) for event in fresh])
@@ -195,6 +215,17 @@ def follow_child(
 	# Few steps go to the clients one by one, with the number the hub gave each
 	numbers = [store.add_event(conversation_id, str(event["kind"]), fields_of(event)) for event in fresh]
 	return [{**event, "id": number} for event, number in zip(fresh, numbers, strict=True)], False
+
+
+def arrived(store: Store, text: str, at: float, typed: Iterable[Prompt]) -> dict[str, list[str]]:
+	""" What a prompt among the steps of a sister session has from the one `typed` from the hub, then done: its pictures.
+	An older one that said the same is not it. """
+	for prompt in typed:
+		recent = prompt.state != DONE and at > prompt.since - CLOCKS_S
+		if recent and echoes(text, f"{prompt.text} {PICTURES if prompt.images else ''}"):
+			store.set_prompt(prompt, DONE)
+			return {"images": prompt.images} if prompt.images else {}
+	return {}
 
 
 def recent_steps(store: Store, runner: str) -> dict[str, list[str]]:

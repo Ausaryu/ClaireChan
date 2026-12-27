@@ -1,4 +1,5 @@
-""" The JSON-RPC lines of `codex app-server` (checked on codex-cli 0.169): the requests a runner sends, and what it reads back.
+""" The JSON-RPC lines of `codex app-server` (checked on codex-cli 0.169, the pieces of a text on 0.180):
+the requests a runner sends, and what it reads back.
 
 One JSON object per line, without a "jsonrpc" field: a request has an `id` and a `method`, its answer the same `id` and a
 `result` or an `error`, a notification a `method` alone. The server also sends requests, its approvals, which wait for an answer.
@@ -10,6 +11,8 @@ from dataclasses import dataclass
 
 from stouputils.typing import JsonDict
 
+from clairechan.claude_code.partial import Piece
+from clairechan.claude_code.queued import Read
 from clairechan.claude_code.stream import Asked, Event, Finished, Image, Limits, Said
 from clairechan.claude_code.usage import Measured
 from clairechan.codex.shell import unwrapped
@@ -96,14 +99,16 @@ def answers(number: int, tool_input: JsonDict, *, allowed: bool) -> str:
 	return json.dumps({"id": number, "result": {"answers": replies}}) + "\n"
 
 
-def turn(thread: str, text: str, images: Sequence[Image] = ()) -> JsonDict:
+def turn(thread: str, name: str, text: str, images: Sequence[Image] = ()) -> JsonDict:
 	""" The parameters of a turn that sends a prompt, with the pictures pasted along as data URLs.
+	It joins the turn that runs, and `Read` tells it was taken up by its `name`.
 
-	>>> turn("t1", "Et ça ?", [("image/png", "iVBO")])["input"][0]
+	>>> turn("t1", "u1", "Et ça ?", [("image/png", "iVBO")])["input"][0]
 	{'type': 'image', 'url': 'data:image/png;base64,iVBO'}
 	"""
 	pictures: list[dict[str, str]] = [{"type": "image", "url": f"data:{media_type};base64,{data}"} for media_type, data in images]
-	return {"threadId": thread, "input": [*pictures, {"type": "text", "text": text, "text_elements": []}]}
+	written: dict[str, object] = {"type": "text", "text": text, "text_elements": []}
+	return {"threadId": thread, "clientUserMessageId": name, "input": [*pictures, written]}
 
 
 def thread(cwd: str, instructions: str, resumed: str = "", *, reviewer: str = "") -> JsonDict:
@@ -120,6 +125,10 @@ def identity(thread_id: str, text: str) -> dict[str, object]:
 	""" The model resolved by the server, appended as a developer message even on a resumed thread. """
 	item = {"type": "message", "role": "developer", "content": [{"type": "input_text", "text": text}]}
 	return {"threadId": thread_id, "items": [item]}
+
+
+def missing_thread(error: str) -> bool:
+	return "no rollout" in error.lower() or "not found" in error.lower()
 
 
 def interrupt(thread: str, turn: str) -> JsonDict:
@@ -140,6 +149,8 @@ def read(line: str) -> list[Message]:
 	[Asked(request='5', tool='shell', input={'command': 'rm -r build', 'reason': '?'})]
 	>>> read('{"method": "turn/started", "params": {"threadId": "t1", "turn": {"id": "tu1", "items": [], "status": "inProgress"}}}')
 	[Begun(turn='tu1')]
+	>>> read('{"method": "item/started", "params": {"item": {"type": "userMessage", "clientId": "u1", "content": []}}}')
+	[Read(name='u1')]
 	"""
 	row: JsonDict = json.loads(line)
 	method: str = row.get("method", "")
@@ -157,8 +168,8 @@ def read(line: str) -> list[Message]:
 
 
 def notified(method: str, params: JsonDict) -> list[Message]:
-	""" What a notification of the server tells: the start of a turn, an item of it, its plan, the limits,
-	what fills the context, or the end of a turn.
+	""" What a notification of the server tells: the start of a turn, an item of it, the words of a text as they are written,
+	its plan, the limits, what fills the context, or the end of a turn.
 
 	>>> notified("turn/plan/updated", {"plan": [{"step": "Write the tests", "status": "inProgress"}]})
 	[Live(tokens=0, tasks=0, plan=[Planned(subject='Write the tests', status='in_progress', doing='')], waiting=[])]
@@ -175,6 +186,12 @@ def notified(method: str, params: JsonDict) -> list[Message]:
 	match method:
 		case "turn/started":
 			return [Begun(str(params["turn"]["id"]))]
+		case "item/started" if params["item"].get("type") == "agentMessage":
+			return [Piece()]
+		case "item/started" if name := params["item"].get("clientId"):
+			return [Read(name)]
+		case "item/agentMessage/delta":
+			return [Piece(params["delta"])]
 		case "item/completed":
 			return item(params["item"])
 		case "turn/plan/updated":

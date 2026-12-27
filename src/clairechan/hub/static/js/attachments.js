@@ -7,6 +7,7 @@ import { api, reason, send } from "./hub.js";
 import { notice, toBottom } from "./thread.js";
 import { preferred } from "./machines.js";
 import { read } from "./reader.js";
+import { unsettled } from "./outbox.js";
 
 // Pictures: shrunk in the page before they leave it, kept by the hub, shown in the thread through its API
 
@@ -153,6 +154,9 @@ export function source(name) {
 	return pictures.get(name);
 }
 
+/** The name of a picture the hub did not name yet. @param {Protocol.FromClient.Picture} picture */
+export const dataUrl = ({ type, data }) => `data:${type};base64,${data}`;
+
 export function picture(name, alt = t("sentImage")) {
 	const image = element("img");
 	image.alt = alt;
@@ -288,7 +292,8 @@ function picturePath(name) {
 function threadPictures() {
 	const events = state.events.get(state.current) || [];
 	const names = events.flatMap((event) => (["prompt", "result", "reply"].includes(event.kind) ? event.images || [] : []));
-	for (const draft of state.childDrafts.get(state.current) || []) names.push(...draft.images);
+	for (const item of state.queues[state.current] || []) names.push(...item.images);
+	for (const letter of unsettled(state.current)) names.push(...letter.pictures.map(dataUrl));
 	return names;
 }
 

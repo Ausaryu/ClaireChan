@@ -15,10 +15,11 @@ import stouputils as stp
 
 from clairechan.claude_code import Choice, background, terminal
 from clairechan.conversations.accounts import Pool
-from clairechan.hub_protocol import sister_asks, sister_jobs, to_hub, to_runner
+from clairechan.hub_protocol import receipts, sister_asks, sister_jobs, to_hub, to_runner
 from clairechan.hub_protocol.connection import images_of
 from clairechan.hub_protocol.events import with_pictures
 from clairechan.hub_protocol.sisters import CHILD_PREFIX, MADE_STATE, News, Teller, account_of, job_of, made
+from clairechan.i18n import tr
 from clairechan.paths import APP_DATA
 from clairechan.runner import shell_tasks
 
@@ -156,40 +157,56 @@ def ask(runner: Runner, message: Asked) -> None:
 
 
 async def on_message(runner: Runner, message: Asked) -> None:
+	""" Does what the hub asks, and tells it why when that fails, or that the sister session has the message it was sent. """
+	prompt, why = message.id if isinstance(message, to_runner.ChildPrompt) else "", ""
+	try:
+		await carry_out(runner, message)
+	except sister_jobs.RefusedError as error:
+		why = str(error)
+	except Exception as error:
+		LOG.exception("The sister session of the conversation %s was not told", message.conversation[:8])
+		why = str(error) or type(error).__name__
+
+	if prompt:
+		await runner.send(receipts.Untaken(prompt=prompt, text=why) if why else receipts.Taken(prompts=[prompt]))
+	elif why:
+		await runner.send(to_hub.Event(conversation=message.conversation, event=to_hub.Failed(text=why)))
+
+
+async def carry_out(runner: Runner, message: Asked) -> None:
 	conversation, entry = message.conversation, runner.known.get(message.conversation)
 	if not entry or (not entry.child and not isinstance(message, to_runner.Promote)) or (entry.child and not job_of(conversation)):
+		if isinstance(message, to_runner.ChildPrompt):
+			raise sister_jobs.RefusedError(tr("This machine has no such sister session.", "Cette machine n'a pas cette session sœur."))
 		return
 
 	# In its settings, where a change of its window is written later
 	window = {"autoCompactWindow": entry.autocompact} if entry.autocompact else {}
 	options = background.with_settings([*runner.relay.options(), "--permission-mode", "auto"], sister_asks.settings() | window)
-	try:
-		if not entry.child:
-			# The same message makes a conversation a sister session, and a sister session a conversation
-			await runner.forget(conversation)
-			await asyncio.to_thread(sister_jobs.start, entry, runner.pool, options)
-			await runner.send(to_hub.Child(
-				conversation=conversation, title=entry.title, state=MADE_STATE, session=entry.session, cwd=entry.cwd,
-			))
-			return
+	if not entry.child:
+		# The same message makes a conversation a sister session, and a sister session a conversation
+		await runner.forget(conversation)
+		await asyncio.to_thread(sister_jobs.start, entry, runner.pool, options)
+		await runner.send(to_hub.Child(
+			conversation=conversation, title=entry.title, state=MADE_STATE, session=entry.session, cwd=entry.cwd,
+		))
+		return
 
-		if isinstance(message, to_runner.ChildPrompt) and not account_of(conversation, runner.pool):
-			# Its job is gone, as a restart of the machine may leave it: it starts again on its session, then takes the message
-			await asyncio.to_thread(sister_jobs.start, entry, runner.pool, options)
-		account = account_of(conversation, runner.pool)
-		await asyncio.to_thread(do, runner.pool, job_of(conversation), message)
-		if isinstance(message, to_runner.Promote):
-			await runner.send(to_hub.Adopt(conversation=conversation, title=entry.title))
-			await runner.send(to_hub.Event(conversation=conversation, event=to_hub.Session(session=entry.session, account=account)))
-	except sister_jobs.RefusedError as why:
-		await runner.send(to_hub.Event(conversation=conversation, event=to_hub.Failed(text=str(why))))
+	if isinstance(message, to_runner.ChildPrompt) and not account_of(conversation, runner.pool):
+		# Its job is gone, as a restart of the machine may leave it: it starts again on its session, then takes the message
+		await asyncio.to_thread(sister_jobs.start, entry, runner.pool, options)
+	account = account_of(conversation, runner.pool)
+	await asyncio.to_thread(do, runner.pool, job_of(conversation), message)
+	if isinstance(message, to_runner.Promote):
+		await runner.send(to_hub.Adopt(conversation=conversation, title=entry.title))
+		await runner.send(to_hub.Event(conversation=conversation, event=to_hub.Session(session=entry.session, account=account)))
 
 
 def do(pool: Pool, child_id: str, message: Asked) -> None:
 	""" Does to a sister session what the hub asks, as the PC's face does to its own. """
 	match message:
-		case to_runner.ChildPrompt(text=text, images=images):
-			sister_jobs.tell(child_id, with_pictures(text, images_of(images)), pool)
+		case to_runner.ChildPrompt(text=text, images=images, ago=ago):
+			sister_jobs.tell(child_id, with_pictures(text, images_of(images)), pool, ago)
 		case to_runner.Stop():
 			sister_jobs.press(child_id, terminal.ESCAPE, pool)
 		case to_runner.Background():
@@ -213,6 +230,9 @@ async def follow(runner: Runner, kept: Mapping[str, list[str]]) -> None:
 	while runner.socket is socket:
 		try:
 			advanced = await asyncio.to_thread(sisters.scan, dict(runner.known))
+			at_rest = [entry.id for entry in runner.known.values() if entry.child not in ("", "running")]
+			for conversation in advanced + at_rest:
+				runner.texts.writer.end(conversation)
 			await asyncio.gather(*(shell_tasks.tell_live(runner, conversation) for conversation in advanced))
 		except ConnectionError as error:
 			LOG.warning("The sister sessions are told again later (%s)", error)

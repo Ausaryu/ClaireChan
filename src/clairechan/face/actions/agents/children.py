@@ -51,7 +51,8 @@ class Children(QObject):
 	finished = Signal(object)
 	""" A child's turn ended: its `Ending`. """
 	changed = Signal(object)
-	""" What a child did since it was last told, as a `to_core.Child`: the hub shows it among the conversations. """
+	""" What a child did since it was last told, as a `to_core.Child`: the hub shows it among the conversations.
+	Or the `Taken` or `Untaken` of a message the hub had for one. """
 	asks = Signal(str, object)
 	""" A child, by its name, waits on a new request: its `to_hub.Asked`. """
 	refused = Signal(str, str)

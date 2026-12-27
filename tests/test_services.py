@@ -10,13 +10,14 @@ from datetime import datetime
 from pathlib import Path
 
 import pytest
+from fake_terminal import FakeTerminal
 from PySide6.QtGui import QImage
 from PySide6.QtWidgets import QApplication
 from stouputils.typing import JsonDict
 from waiting import eventually
 
 from clairechan import hidden_desktop, i18n
-from clairechan.claude_code import attached, background, panels, terminal, transcripts
+from clairechan.claude_code import attached, background, panels, transcripts
 from clairechan.conversations import registry
 from clairechan.face.actions import find, route
 from clairechan.face.actions.agents import asked, children, service as agents
@@ -27,6 +28,7 @@ from clairechan.face.actions.everyday.alarms import ALARMS
 from clairechan.face.actions.hidden import apps as hidden_apps
 from clairechan.face.actions.report import Picture
 from clairechan.face.actions.session import claude
+from clairechan.hub_protocol.receipts import Taken, Untaken
 from clairechan.link import to_core, to_face
 
 
@@ -214,7 +216,7 @@ def claude_agents(active: list[JsonDict], ended: list[JsonDict]) -> Callable[...
 def test_a_message_is_typed_into_a_sister_session_s_prompt_box_and_never_into_a_permission_dialog(
 	monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-	typed: list[str] = []
+	opened: list[FakeTerminal] = []
 	followed: list[str] = []
 	refused: list[str] = []
 	lowered: list[str] = []
@@ -226,19 +228,9 @@ def test_a_message_is_typed_into_a_sister_session_s_prompt_box_and_never_into_a_
 		def nice(self, _priority: int) -> None:
 			lowered.append(self.info["cmdline"][-1])
 
-	class Terminal:
-		def __init__(self) -> None:
-			self.output = [f"{terminal.RULE * 20}\r\n{terminal.PROMPT} "]
-
-		def read(self, size: int) -> str:
-			if self.output:
-				return self.output.pop()
-			raise EOFError
-
-		def write(self, text: str) -> None:
-			typed.append(text)
-
-		def close(self, *, force: bool) -> None:
+	class Terminal(FakeTerminal):
+		def close(self, *, force: bool = False) -> None:
+			super().close(force=force)
 			# As winpty does when the attach ends on its own while it is being killed
 			raise PermissionError(5, "Access is denied")
 
@@ -252,7 +244,9 @@ def test_a_message_is_typed_into_a_sister_session_s_prompt_box_and_never_into_a_
 	def process_iter(_attributes: list[str]) -> list[Process]:
 		return processes
 	def spawn(*_arguments: object, **_options: object) -> Terminal:
-		return Terminal()
+		opened.append(claude := Terminal())
+		claude.show_box()
+		return claude
 	def follow(_self: object, _child_id: str, name: str, **_options: object) -> None:
 		followed.append(name)
 	def note(child_id: str, _why: str) -> None:
@@ -261,18 +255,22 @@ def test_a_message_is_typed_into_a_sister_session_s_prompt_box_and_never_into_a_
 	monkeypatch.setattr(background, "run", claude_agents(active, [{"id": "ef56", "name": "MGS", "state": "failed"}]))
 	monkeypatch.setattr(asked.psutil, "process_iter", process_iter)
 	monkeypatch.setattr(attached, "spawn", spawn)
-	monkeypatch.setattr(attached, "SUBMIT_S", 0)
 	watched = children.Children()
 	monkeypatch.setattr(children.Children, "follow", follow)
 	watched.refused.connect(note)
 
 	asked.do(watched, to_face.TellChild(id="ab12", text="Continue.\nMerci"))
 	asked.do(watched, to_face.TellChild(id="cd34", text="Oui"))
-	assert typed == ["\x1b[200~Continue.\nMerci\x1b[201~", "\r"]
+	assert [claude.sent for claude in opened] == [["Continue.\nMerci"]]
 	assert (followed, refused) == (["Rêve"], ["child-cd34"])
 
-	asked.do(watched, to_face.TellChild(id="ef56", text="Continue."))
+	# One that names the message on the hub is answered for it
+	answers: list[object] = []
+	watched.changed.connect(answers.append)
+	asked.do(watched, to_face.TellChild(id="ef56", text="Continue.", prompt="p1"))
+	asked.do(watched, to_face.TellChild(id="cd34", text="Oui", prompt="p2"))
 	assert (followed, lowered) == (["Rêve", "MGS"], ["D:/projects/x/ef56-0000.jsonl"])
+	assert [type(answer) for answer in answers] == [Taken, Untaken] and refused == ["child-cd34"]
 
 
 def test_the_agent_progress_tells_what_a_running_agent_and_a_finished_one_did(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

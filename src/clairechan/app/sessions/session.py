@@ -107,6 +107,8 @@ class Session(QObject):
 		""" Whether a turn or a compaction runs, between the hooks that open and close them. """
 		self.taking = False
 		""" Whether a prompt was sent that no turn took or ended yet, as while a long conversation is resumed. """
+		self.left: list[str] = []
+		""" The prompts its model had not read as the last turn ended, which start the next one. """
 		self.active_at = time.monotonic()
 		""" When the session last started, or started or ended a turn, in `time.monotonic` seconds. """
 		self.stopped_at = -math.inf
@@ -122,7 +124,6 @@ class Session(QObject):
 	@stp.overridable
 	def write_settings(self, config: Config) -> None:
 		""" Writes the session's `--settings`: its hooks posting to the address of its conversation, and RTK's when it is on. """
-		self.settings.parent.mkdir(parents=True, exist_ok=True)
 		url = f"{self.hooks_url}/{self.conversation.id}"
 		timeouts = self.hook_timeouts()
 		events: dict[str, list[JsonDict]] = {
@@ -145,14 +146,13 @@ class Session(QObject):
 		self.permission_wait_s = config.permission_wait_s
 		self.settings.parent.mkdir(parents=True, exist_ok=True)
 
-		prompt = self.prompt
 		additions = "\n\n".join(part for part in (instructions(), config.tone.strip(), config.prompt.strip()) if part)
 		intro = self.intro.replace(CLAIRE, opening(config.name, config.intro), 1)
 		if self.hand_off:
 			intro += HAND_OFF
 		if not is_claude(config.agent_model):
 			intro += f"\nDefault sister session: child_session with engine=codex and model={config.agent_model}.\n"
-		prompt.write_text(system_prompt(additions, commit=config.commit_changes, intro=intro), encoding="utf-8")
+		self.prompt.write_text(system_prompt(additions, commit=config.commit_changes, intro=intro), encoding="utf-8")
 
 		for folder in (HOME, CAPTURES, SCREENSHOTS):
 			folder.mkdir(parents=True, exist_ok=True)
@@ -175,7 +175,7 @@ class Session(QObject):
 		self.options = [
 			"--permission-mode", "auto", *picked,
 			"--mcp-config", json.dumps({"mcpServers": servers}), "--allowedTools", ",".join(f"mcp__{name}" for name in servers),
-			"--settings", str(self.settings), "--append-system-prompt-file", str(prompt),
+			"--settings", str(self.settings), "--append-system-prompt-file", str(self.prompt),
 			"--add-dir", str(ROOT), str(CAPTURES), str(SCREENSHOTS),
 			*self.extra_arguments(config),
 		]

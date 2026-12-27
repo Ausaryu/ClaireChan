@@ -50,13 +50,27 @@ LACKING: str = """(
 	document.readyState === "complete" && performance.getEntriesByType("resource").some((entry) => !entry.responseStatus)
 )"""
 """ Whether the page ended its load without one of its files, which Chrome does not always tell by an event. """
-QUESTIONS_MOCK: str = """
+HUB: str = """
+window.__sent = [];
+window.__ids = [];
+const take = (socket, line) => {
+	const message = JSON.parse(line);
+	window.__sent.push(message);
+	if (!["prompt", "verdict"].includes(message.kind)) return;
+	const answer = { kind: "received", prompt: message.id, conversation: message.conversation || "c2" };
+	window.__ids.push(message.id);
+	delete message.id;
+	setTimeout(() => socket.onmessage({ data: JSON.stringify(answer) }));
+};
+"""
+""" What a page's fake socket does of a line: it keeps it in `__sent` and, as the hub, says it has each prompt and verdict,
+whose ids are in `__ids`. A new conversation is `c2`. """
+QUESTIONS_MOCK: str = HUB + """
 window.__errors = [];
 window.addEventListener("error", (event) => window.__errors.push(String(event.message)));
 // Each step counts from when the test starts the page's virtual clock, once its modules are loaded and its socket open
 const ready = new Promise((resolve) => (window.__go = resolve));
 const after = (ms, act) => ready.then(() => setTimeout(act, ms));
-const sent = [];
 // The page counts its loads, the first one being told by a hub of another version when asked
 const loads = Number(localStorage.getItem("loads") || 0) + 1;
 localStorage.setItem("loads", loads);
@@ -80,10 +94,7 @@ window.WebSocket = class {
 		if (location.search === "?outdated-typing" && loads === 1) window.__greet = greet;
 		else setTimeout(greet, 100);
 	}
-	send(data) {
-		sent.push(JSON.parse(data));
-		window.__sent = sent;
-	}
+	send(line) { take(this, line); }
 	close() {}
 };
 for (const [key, value] of Object.entries({ token: "token", lang: "en", current: "c1" })) localStorage.setItem(`claire.${key}`, value);
@@ -110,7 +121,8 @@ after(2500, () => {
 	}
 	const report = document.createElement("pre");
 	report.id = "report";
-	report.textContent = JSON.stringify({ errors: window.__errors, shown, verdicts: sent.filter((each) => each.kind === "verdict") });
+	const verdicts = window.__sent.filter((each) => each.kind === "verdict");
+	report.textContent = JSON.stringify({ errors: window.__errors, shown, verdicts });
 	document.body.append(report);
 });
 """

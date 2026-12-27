@@ -16,6 +16,11 @@ PROGRESS: str = "document.querySelector('.typing .progress').textContent"
 TELL: str = "window.__socket.onmessage({ data: JSON.stringify({ kind: 'event', conversation: '%s', event: %s }) })"
 SENT: str = "(window.__sent || []).filter(({ kind }) => ['background', 'prompt'].includes(kind))"
 BUTTON: str = "document.querySelector('.typing .to-background:not([hidden])')"
+ON_ITS_WAY: str = """window.__socket.onmessage({ data: JSON.stringify({ kind: "queue", conversation: "child-1", late: false,
+	busy: false, items: [{ id: 1, prompt: window.__ids[0], text: "%s", images: [], state: "sent", at: Date.now() / 1000 }] }) })"""
+""" The hub tells that the message the page sent the sister session is on its way to it. """
+LEFT: str = """window.__socket.onmessage({ data: JSON.stringify({ kind: "queue", conversation: "child-1", late: false,
+	busy: false, items: [] }) })"""
 HISTORY: list[JsonDict] = [
 	{"id": 0, "kind": "prompt", "text": "Write it", "at": 1}, {"id": 0.5, "kind": "reply", "text": "Done.", "at": 2},
 ]
@@ -145,6 +150,7 @@ def test_compacting_a_sister_session_shows_at_once_until_it_is_done(chrome: Devt
 		page.run("localStorage.setItem('claire.skip-confirm.compactConversation', '1')")
 		page.run("import('/static/js/context.js').then(({ renderContext }) => renderContext())")
 		page.run("[...document.querySelectorAll('.context-action')].find((node) => node.textContent === 'Compact').click()")
+		page.run(ON_ITS_WAY % "/compact")
 
 		eventually(lambda: page.run("Boolean(document.querySelector('.typing'))"), "the sister session to show at work")
 		assert re.fullmatch(r"\ds · Compacting the conversation", str(page.run(PROGRESS)))
@@ -152,6 +158,7 @@ def test_compacting_a_sister_session_shows_at_once_until_it_is_done(chrome: Devt
 		thread = "document.getElementById('thread').textContent.split('/compact').length - 1"
 		assert page.run(thread) == 1
 
+		page.run(LEFT)
 		page.run(TELL % ("child-1", "{ id: 3, kind: 'prompt', text: '/compact', at: Date.now() / 1000 }"))
 		page.run(TELL % ("child-1", "{ id: 4, kind: 'reply', text: 'Conversation compacted.', at: Date.now() / 1000 }"))
 		assert page.run(thread) == 1
@@ -200,7 +207,9 @@ def test_a_message_a_sister_session_refused_leaves_it_at_rest(chrome: Devtools) 
 	with opened(chrome, server) as page:
 		start(page, server.server_port, "child-1")
 		page.run("import('/static/js/conversations.js').then(({ prompt }) => prompt('Again', []))")
+		page.run(ON_ITS_WAY % "Again")
 		assert re.fullmatch(r"\ds · Thinking", str(page.run(PROGRESS)))
+		page.run(LEFT)
 		page.run(TELL % ("child-1", "{ id: 2, kind: 'failed', text: 'The session is closed.', at: Date.now() / 1000 }"))
 		assert not page.run("Boolean(document.querySelector('.typing'))")
 

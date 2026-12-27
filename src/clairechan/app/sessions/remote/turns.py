@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from clairechan.claude_code import COMPACTED, PROBE_FLAGS, environment, hooks, panels, transcripts
+from clairechan.claude_code import COMPACTED, PROBE_FLAGS, displayed, environment, hooks, panels, transcripts
 from clairechan.claude_code.usage import Spent, spent_in_transcript
 from clairechan.conversations.accounts import Account
 from clairechan.engines.engine import Told
@@ -44,19 +44,19 @@ class Read:
 
 
 # Functions
-def told_by(event: hooks.Event, saying: dict[str, str]) -> Told | None:
-	""" What a hook tells the hub of a turn: a tool call and its outcome, a text she wrote between two tool calls, a reply,
-	a failure or a `/compact` asked for. A text is told once its last piece came, `saying` keeping the pieces before. """
+def told_by(event: hooks.Event, texts: displayed.Texts) -> Told | None:
+	""" What a hook tells the hub of a turn: a tool call and its outcome, a text she is writing, whole once its last piece came,
+	a reply, a failure or a `/compact` asked for. """
 	match event:
 		case hooks.PreToolUse(tool_name=tool, tool_input=tool_input, tool_use_id=use):
 			return tool_of(tool, tool_input, use)
 		case hooks.PostToolUse() | hooks.PostToolUseFailure() if result := hooks.result_of(event):
 			return outcome_of(result)
 		case hooks.MessageDisplay():
-			text = saying.pop(event.message_id, "") + event.delta
-			if not event.final:
-				saying[event.message_id] = text
-			return to_hub.Said(text=text.strip()) if event.final and text.strip() else None
+			text, whole = texts.take(event)
+			if not (text := text.strip()):
+				return None
+			return to_hub.Said(text=text) if whole else to_hub.Writing(text=text)
 		case hooks.Stop():
 			return to_hub.Reply(text=event.last_assistant_message or "")
 		case hooks.StopFailure(error=error, last_assistant_message=message):

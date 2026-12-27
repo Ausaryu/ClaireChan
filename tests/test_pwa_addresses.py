@@ -122,9 +122,8 @@ def test_a_new_conversation_takes_its_address_once_the_hub_gives_its_id(chrome: 
 		shows(page, HOME)
 		before = page.run("history.length")
 		page.run("document.getElementById('text').value = 'Hello'; document.getElementById('composer').requestSubmit()")
-		tell(page, REPORT | {"kind": "conversation", "id": "c3", "title": "Greeting"})
-		tell(page, {"kind": "event", "conversation": "c3", "event": {"id": 9, "kind": "prompt", "text": "Hello", "at": 3}})
-		shows(page, ["/c/c3", "Greeting · Claire", ""])
+		tell(page, REPORT | {"kind": "conversation", "title": "Greeting"})
+		shows(page, ["/c/c2", "Greeting · Claire", ""])
 		assert page.run("history.length") == before
 
 

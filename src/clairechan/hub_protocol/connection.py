@@ -12,7 +12,7 @@ from websockets.exceptions import WebSocketException
 from websockets.typing import Subprotocol
 
 from clairechan.claude_code.stream import Image
-from clairechan.hub_protocol import SUBPROTOCOL, to_hub, to_runner, videos
+from clairechan.hub_protocol import SUBPROTOCOL, receipts, to_hub, to_runner, videos
 
 if TYPE_CHECKING:
 	from websockets.asyncio.client import ClientConnection
@@ -65,11 +65,10 @@ async def serve(runner: Handler, url: str, token: str, on_outdated: Callable[[],
 	from websockets.asyncio.client import connect
 
 	failures, outdated = 0, False
+	headers = {"Authorization": f"Bearer {token}", receipts.HEADER: "yes"}
 	while True:
 		try:
-			async with connect(
-				url, additional_headers={"Authorization": f"Bearer {token}"}, subprotocols=[Subprotocol(SUBPROTOCOL)], max_size=None,
-			) as socket:
+			async with connect(url, additional_headers=headers, subprotocols=[Subprotocol(SUBPROTOCOL)], max_size=None) as socket:
 				if socket.subprotocol == SUBPROTOCOL:
 					LOG.warning("Connected to the hub as %s", runner.machine)
 					failures, outdated = 0, False

@@ -18,6 +18,8 @@ export const PROTOCOL = 1;
 export const state = {
 	token: "",
 	socket: null,
+	// Whether the hub said hello on it
+	connected: false,
 	retry: 0,
 	failures: 0,
 	/** @type {Map<string, Protocol.ToClient.Listed>} */
@@ -46,15 +48,15 @@ export const state = {
 	/** How far each conversation's turn is, as the hub last told it
 	 * @type {Record<string, Omit<Protocol.ToClient.Live, "kind">>} */
 	live: {},
+	// The text the open conversation is writing, as far as the hub told it
+	writing: { conversation: "", text: "" },
 	stick: true,
 	unread: new Set(),
 	answered: new Set(),
 	// What is picked and typed on each card of questions not answered yet, by conversation and request
 	drafts: new Map(),
-	// The text of the prompt this page sent from the new conversation's page, whose echo opens the conversation it created
-	pending: null,
-	// The messages to each sister session until its steps tell them. One sent while it was idle `opens` its turn, at work from then on
-	childDrafts: new Map(),
+	// The message this page sent from the new conversation's page, whose conversation opens once the hub tells it
+	opening: "",
 	// The event of the last call left to run in the background, which the turn waits for no more
 	backgrounded: undefined,
 	voice: "",
@@ -63,6 +65,8 @@ export const state = {
 	// The conversation this page is on a call with, empty outside of a call
 	calling: "",
 	attachments: [],
+	/** The prompts of each conversation that are not in its history yet, as the hub last told them
+	 * @type {Record<string, Protocol.ToClient.Queued[]>} */
 	queues: {},
 	// The conversations whose machine stayed away past the hub's grace, their prompts still waiting for it
 	late: new Set(),

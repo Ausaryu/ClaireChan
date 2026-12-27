@@ -1,7 +1,6 @@
 """ What a runner tells the hub, `clairechan-runner` or the PC app's core as one: the conversations it holds and what they do.
 
-One frozen `Struct` per message, tagged with its `kind`. The `event` message carries what happened in one conversation
-as a `Struct` of its own, tagged with its `kind` too. The hub decodes a frame once, and its dispatchers match on the class it gets.
+One frozen `Struct` per message, tagged with its `kind`, as is what an `event` carries. The hub decodes a frame once.
 """
 # Imports
 from typing import dataclass_transform
@@ -11,8 +10,10 @@ import msgspec
 from clairechan.conversations.permission import Detail
 from clairechan.conversations.usage_log import Agent
 from clairechan.hub_protocol.matrix_tree import Theme
+from clairechan.hub_protocol.receipts import Taken, Untaken
 from clairechan.hub_protocol.shell_tasks import Live, Tasks
 from clairechan.hub_protocol.to_runner import Copy, McpAnswer, McpServer, Picture
+from clairechan.hub_protocol.writing import Writing
 
 
 # Classes
@@ -139,7 +140,7 @@ class Focus(ToHub, tag="focus"):
 
 class Event(ToHub, tag="event"):
 	conversation: str
-	event: Events | Live
+	event: Events | Live | Writing
 
 
 class Prompt(Happened, tag="prompt"):
@@ -199,12 +200,11 @@ class Context(Happened, tag="context"):
 
 
 class Limits(Happened, tag="limits", omit_defaults=True):
-	""" How much of its windows the account used, and whether its calls still pass. """
+	""" How much of its windows the account used, whether its calls still pass, and when each window resets, in Unix seconds. """
 	used: dict[str, float]
 	allowed: bool
 	account: str
 	resets: dict[str, int] = {}
-	""" Unix seconds by window. """
 
 
 class Waiting(Happened, tag="waiting"):
@@ -293,7 +293,7 @@ Events = (
 	| Thought | Reply | Failed | Died
 )
 """ Every event an agent tells, which its runner passes on. """
-Frame = Message | McpAnswer | Tasks | VideoPiece | Transcribed | Event
+Frame = Message | McpAnswer | Tasks | VideoPiece | Transcribed | Taken | Untaken | Event
 """ Everything a runner sends, the `mcp_answer` being the PC's to a call of another machine. """
 DECODER: msgspec.json.Decoder[Frame] = msgspec.json.Decoder(Frame)
 ENCODER: msgspec.json.Encoder = msgspec.json.Encoder()

@@ -16,6 +16,7 @@ import recording
 from pc_core import Peer, Stub
 from PySide6.QtWidgets import QApplication
 from stouputils.typing import JsonDict
+from test_machine_writing import display
 from test_mcp import post, wait_for
 from test_session import kept_hook_server, kill
 from waiting import eventually
@@ -24,6 +25,7 @@ import clairechan.app.core as app_module
 import clairechan.app.permissions as permissions_module
 import clairechan.engines.codex_process as codex_module
 from clairechan.app.hub_link.link import HubLink
+from clairechan.app.hub_link.writing import SisterTexts
 from clairechan.app.sessions import cut, session as session_module
 from clairechan.app.sessions.mcp_server import ActionServer
 from clairechan.app.sessions.stream import UNANSWERED, StreamSession
@@ -255,7 +257,7 @@ def test_stopping_a_turn_ends_it_on_the_hub_and_on_her_face_and_keeps_the_sessio
 	eventually(lambda: to_face.Stopped in kinds(headless), "the turn to stop")
 	eventually(lambda: "context" in headless.told(), "what fills the context once the turn stopped")
 	told = headless.told()
-	assert told[told.index("place"):] == ["place", "failed Stopped.", "context"]
+	assert told[told.index("place"):] == ["place", "said I am working.", "failed Stopped.", "context"]
 	assert not headless.session.busy
 	subtypes = [row["request"]["subtype"] for row in headless.sent() if row["type"] == "control_request"]
 	assert subtypes == ["interrupt", "get_context_usage"]
@@ -268,6 +270,30 @@ def test_a_command_left_to_run_from_the_phone_lets_the_turn_go_on(headless: Head
 	eventually(lambda: headless.session.busy, "the turn to start")
 	phone(headless, to_runner.Background(conversation=headless.conversation.id))
 	eventually(lambda: "reply Went on." in headless.told(), "the turn to go on")
+
+
+def test_a_text_her_session_writes_reaches_the_hub_once_the_phone_shows_its_conversation(headless: Headless) -> None:
+	conversation = headless.conversation.id
+	headless.core.type("work")
+	eventually(lambda: headless.hub.writer.texts.get(conversation) == "I am working.", "the text to be read")
+	assert not any(line.startswith("writing") for line in headless.told())
+	headless.hub.followed.emit([conversation])
+	assert headless.told()[-1] == "writing I am working."
+	phone(headless, to_runner.Background(conversation=conversation))
+	eventually(lambda: "reply Went on." in headless.told(), "the turn to go on")
+	headless.hub.followed.emit([conversation])
+	assert headless.told().count("writing I am working.") == 1
+
+
+def test_a_text_a_sister_session_of_the_pc_writes_reaches_the_hub_from_its_hook(headless: Headless) -> None:
+	assert headless.core.hub
+	texts = SisterTexts(headless.hub, headless.core.hub.child_sessions)
+	texts.start()
+	headless.core.on_message(to_core.Child(id="ab12", name="Tests", state="running", session="s1"))
+	headless.hub.followed.emit(["child-ab12"])
+	for index, delta in enumerate(("Je lis.\n", "Je range.\n")):
+		display(index, delta)
+	eventually(lambda: headless.told()[-2:] == ["writing Je lis.", "writing \nJe range."], "the text on the hub")
 
 
 def test_a_claude_code_that_dies_in_a_turn_ends_it_on_the_hub_and_starts_again_on_the_same_session(headless: Headless) -> None:

@@ -93,7 +93,7 @@ def test_a_file_of_conversations_written_before_is_loaded_and_written_back_as_it
 
 	registry.save()
 	back = json.loads(file.read_text(encoding="utf-8"))
-	assert [each.pop("unanswered") for each in back["conversations"]] == [[], []]
+	assert [(each.pop("unanswered"), each.pop("taken")) for each in back["conversations"]] == [([], {}), ([], {})]
 	assert back == json.loads(written)
 
 

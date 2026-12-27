@@ -8,13 +8,15 @@ import { faceImage, hubText, moment, stamp, t } from "./i18n.js";
 import { send } from "./hub.js";
 import { FOREIGN, copyButton, foreign, rich } from "./markdown.js";
 import { steps } from "./steps.js";
-import { backgroundButton, progress } from "./progress.js";
+import { backgroundButton, opening, progress } from "./progress.js";
 import { renderAsk } from "./asks.js";
-import { fileButtons, picture } from "./attachments.js";
+import { dataUrl, fileButtons, picture } from "./attachments.js";
+import { unsettled, withdraw } from "./outbox.js";
 import { machineCards, machineName } from "./machines.js";
 import { markWaiting } from "./waiting.js";
 import { earlier, isBusy, isChild, prompt, title } from "./conversations.js";
 import { duration } from "./call.js";
+import { writingNode } from "./writing.js";
 
 // What the turn never tells while a permission request waits. A tool call proves nothing: Claude runs some side by side.
 // A text proves something only after a tool's result: the one written just before a request can be told after it
@@ -34,14 +36,14 @@ export function renderThread(append = false) {
 	const kept = resume ? tail.kept : 0;
 	const events = history.slice(start);
 	tail = null;
-	const drafts = state.childDrafts.get(state.current) || [];
-	if (!events.length && !drafts.length && !isBusy(state.current)) {
+	const after = [...(state.queues[state.current] || []).map(queued), ...unsettled(state.current).map(unsent)];
+	if (!events.length && !after.length && !isBusy(state.current)) {
 		const empty = element("div", "empty");
 		const face = faceImage("face");
 		const waiting = state.loaded.has(state.current) ? t("noMessages") : t("loading");
 		if (state.unreachable.has(state.current)) empty.append(face, element("div", "alert", t("loadFailed", state.unreachable.get(state.current))));
 		else empty.append(face, element("div", "", state.current ? waiting : t("whatAbout")));
-		if (state.missing) empty.append(element("div", "alert", t("conversationGone")));
+		if (state.missing && !state.current) empty.append(element("div", "alert", t("conversationGone")));
 		if (!state.current) empty.append(machineCards());
 		thread.replaceChildren(empty);
 		return;
@@ -94,14 +96,15 @@ export function renderThread(append = false) {
 		};
 		nodes.push(steps(tools, results, isBusy(state.current)));
 	}
+	const writing = writingNode();
+	if (writing) nodes.push(writing);
 	if (state.conversations.get(state.current)?.child === "failed") nodes.push(element("div", "alert", t("childFailedNote")));
-	for (const draft of drafts) nodes.push(childPrompt(draft, true, false));
-	if (isBusy(state.current) || drafts.some((draft) => draft.opens)) {
+	if (isBusy(state.current) || opening(state.current)) {
 		const typing = element("div", "typing");
 		typing.append(element("span"), element("span"), element("span"), progress(state.current), backgroundButton(state.current));
 		nodes.push(typing);
 	}
-	nodes.push(...(state.queues[state.current] || []).map(queued));
+	nodes.push(...after);
 	// Built again at every render, so that it goes as soon as a message follows the clear
 	const boundary = history.findLast((event) => ["cleared", "prompt", "moved"].includes(event.kind));
 	if (boundary?.kind === "cleared" && boundary.session !== undefined) nodes.push(undoClear(state.current));
@@ -321,28 +324,55 @@ function pictureRow(names) {
 	return row;
 }
 
-// A prompt sent while the turn runs: it waits at the bottom until the turn's next step takes it,
-// and may still be cancelled, or sent at once by interrupting the step
-function queued(item) {
-	const node = element("div", "msg mine queued");
-	const runner = state.conversations.get(state.current)?.runner;
-	const away = Boolean(runner) && !state.runners.includes(runner);
-	const waiting = away ? t("queuedAway", machineName(runner)) : t("queuedWaiting");
-	node.append(element("div", "waiting", item.held ? t("queuedHeld") : waiting));
-	if (item.images) node.append(element("div", "waiting", item.images > 1 ? t("images", item.images) : t("oneImage")));
-	if (item.text) rich(node, item.text);
-	const actions = element("div", "actions");
-	const action = (label, message) => {
+/**
+ * A message on its way to the session, below the thread, with where it is and what may be done of it there
+ * @param {string} where
+ * @param {{ text: string, images: string[] }} message
+ * @param {[string, () => void][]} actions
+ */
+function onItsWay(where, { text, images }, actions) {
+	const node = element("div", where ? "msg mine queued" : "msg mine");
+	if (where) node.append(element("div", "waiting", where));
+	if (images.length) node.append(pictureRow(images));
+	if (text) rich(node, text);
+	const row = element("div", "actions");
+	for (const [label, act] of actions) {
 		const button = element("button", "", t(label));
 		button.type = "button";
-		button.onclick = () => send({ conversation: state.current, ...message });
-		actions.append(button);
-	};
-	action("cancel", { kind: "unqueue", id: item.id });
-	// A machine that is away runs no step to interrupt
-	if (!away) action("sendNow", { kind: "send_now" });
-	node.append(actions);
+		button.onclick = act;
+		row.append(button);
+	}
+	if (actions.length) node.append(row);
 	return node;
+}
+
+// One the hub has: it waits for the turn's next step or for its machine, and may still be cancelled, or sent at once by
+// interrupting the step. Those of a sister session stay until its steps tell them
+/** @param {Protocol.ToClient.Queued} item */
+function queued(item) {
+	const id = state.current;
+	const runner = state.conversations.get(id)?.runner || "";
+	const away = !state.runners.includes(runner);
+	const tell = (message) => () => send({ conversation: id, ...message }) || notice(t("noConnection"));
+	/** @type {[string, () => void]} */
+	const cancel = ["cancel", tell({ kind: "unqueue", id: item.id })];
+	switch (item.state) {
+		case "sent":
+			return onItsWay(t("queuedSent", machineName(runner)), item, []);
+		case "taken":
+			return onItsWay(t("queuedTaken"), item, []);
+		case "paused":
+			return onItsWay(t("queuedPaused"), item, [cancel, ["send", tell({ kind: "send_now" })]]);
+	}
+	if (away && item.state !== "held") return onItsWay(runner ? t("queuedAway", machineName(runner)) : t("queuedNoMachine"), item, [cancel]);
+	const where = item.state === "held" ? t("queuedHeld") : item.why ? t("queuedRefused", hubText(item.why)) : t("queuedWaiting");
+	return onItsWay(where, item, [cancel, ["sendNow", tell({ kind: "send_now" })]]);
+}
+
+// One this device sent, as in the thread already unless the hub is long to answer it
+/** @param {ReturnType<typeof unsettled>[number]} letter */
+function unsent({ id, text, pictures, late }) {
+	return onItsWay(late ? t("unsent") : "", { text, images: pictures.map(dataUrl) }, late ? [["cancel", () => withdraw(id)]] : []);
 }
 
 // The machine of the conversation stayed away past the hub's grace: its prompts keep waiting for it, unless the user
@@ -363,7 +393,7 @@ function lateCard(id) {
 		renderThread();
 	});
 	choice(t("cancelWaiting"), "no", () => {
-		for (const item of state.queues[id] || []) if (!item.held) send({ kind: "unqueue", conversation: id, id: item.id });
+		for (const item of state.queues[id] || []) if (item.state !== "held") send({ kind: "unqueue", conversation: id, id: item.id });
 	});
 	for (const machine of state.runners.filter((machine) => machine !== conversation.runner)) {
 		choice(t("moveTo", machineName(machine)), "no", async () => {

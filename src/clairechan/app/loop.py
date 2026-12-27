@@ -13,6 +13,7 @@ from PySide6.QtCore import QObject, Signal
 from clairechan.claude_code import stream
 from clairechan.codex import protocol
 from clairechan.engines.engine import Engine, Told
+from clairechan.hub_protocol import to_hub
 
 # Constants
 LOG: logging.Logger = logging.getLogger("clairechan")
@@ -22,8 +23,9 @@ CLOSE_WAIT_S: float = 10.0
 
 # Classes
 class Relay(QObject):
-	""" Carries what an engine tells on the loop to the Qt thread, as `told(engine, told)`. """
-	told = Signal(object, object)
+	""" Carries what an engine tells on the loop to the Qt thread. """
+	told = Signal(object, object, object)
+	""" The engine, what it told, and as its turn ends the prompts it had not read. """
 
 
 # Functions
@@ -49,7 +51,8 @@ def log_failure[T](future: Future[T]) -> None:
 
 async def tell(engine: Engine[stream.Event] | Engine[protocol.Message], told: Told) -> None:
 	""" The listener of the engines, which posts what they tell to the Qt thread. """
-	RELAY.told.emit(engine, told)
+	left = engine.unread.prompts() if isinstance(told, to_hub.Reply | to_hub.Failed) else []
+	RELAY.told.emit(engine, told, left)
 
 
 # Constants

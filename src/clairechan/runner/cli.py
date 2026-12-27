@@ -9,6 +9,7 @@ from clairechan.claude_code import updates
 from clairechan.conversations.accounts import Pool
 from clairechan.conversations.copies import Rules
 from clairechan.engines.codex_process import account_list
+from clairechan.hub_protocol import sister_texts
 from clairechan.hub_protocol.connection import serve
 from clairechan.hub_protocol.settings import RUNNER_TOKEN, SETTINGS, HubSettings, read_token
 from clairechan.runner.client import Runner
@@ -38,5 +39,6 @@ def main() -> None:
 			asyncio.run_coroutine_threadsafe(runner.send(account_list(pool)), runner.loop)
 
 	threading.Thread(target=updates.follow, args=(tell_models,), daemon=True).start()
+	sister_texts.serve(runner.texts.hear)
 	asyncio.run(serve(runner, settings.runners, token))
 

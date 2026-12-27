@@ -7,8 +7,5 @@
 	],
 	"test_a_permission_request_waits_without_end_when_the_config_sets_no_limit": [
 		"file hook_payloads: {*: [str]}"
-	],
-	"test_a_turn_stops_on_escape_and_a_picture_reaches_the_terminal_as_a_file": [
-		"file hook_payloads: {*: [str]}"
 	]
 }

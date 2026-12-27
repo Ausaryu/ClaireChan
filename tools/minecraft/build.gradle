@@ -17,9 +17,11 @@ loom {
 			vmArg '-XX:StackShadowPages=38'
 			// Without a limit the JVM takes up to a quarter of the PC's memory, for a game that needs 2 GB, and never gives any back
 			vmArgs '-Xmx2G', '-XX:+UseCompactObjectHeaders', '-XX:G1PeriodicGCInterval=15000', '-XX:MinHeapFreeRatio=10', '-XX:MaxHeapFreeRatio=30'
+			// The allocator LWJGL ships keeps hundreds of MB of what the game gave back
+			vmArg '-Dorg.lwjgl.system.allocator=system'
 		}
-		// More clients, for several sessions testing at once or several players in one test, CLIENTS in services/minecraft.py.
-		(2..3).each { n ->
+		// More clients, for several sessions testing at once or several players in one test, CLIENTS in minecraft_slots.py.
+		(2..5).each { n ->
 			register("client$n") {
 				inherit client
 				configName = "Minecraft Client $n"
@@ -39,12 +41,14 @@ dependencies {
 
 // The command of each client, which then starts from it alone: beside the game, Gradle keeps three JVMs and 600 MB.
 tasks.register('writeCommands') {
-	def runs = ['runClient', 'runClient2', 'runClient3'].collect { tasks.named(it).get() }
+	def runs = ['runClient', *(2..5).collect { "runClient$it" }].collect { tasks.named(it).get() }
 	dependsOn runs.collect { it.taskDependencies }
 	doLast {
 		runs.each { run ->
 			def options = [*run.args, *run.argumentProviders.collectMany { it.asArguments() }]
 			def words = [run.javaLauncher.get().executablePath.toString(), *run.allJvmArgs, run.mainClass.get(), *options]
+			// Loom puts the class path in a file it writes only as it runs the client itself
+			words.findAll { it.startsWith('@') }.each { file(it.substring(1)).text = "-classpath\n${run.classpath.asPath}" }
 			file("build/commands/${run.name}.json").tap { parentFile.mkdirs() }.text = groovy.json.JsonOutput.toJson(words)
 		}
 	}

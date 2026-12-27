@@ -1,7 +1,8 @@
 """ Plays Claude Code in stream-json for the tests: "write <file>" asks permission to write it, "ask" asks a question,
-"limit" hits the account's limits, "work" runs until it is interrupted or left in the background,
+"limit" hits the account's limits, "work" begins a text then runs until it is interrupted or left in the background,
 "junk" writes lines that are not events before its answer, "tools" runs a command and an agent that runs a tool of its own,
 "note" runs a command after some reasoning and a note to the user, "/compact" compacts, other prompts are answered.
+A prompt that comes during a turn waits for the next one.
 
 Each line it reads is echoed to the file given as its first argument, so that a test sees what the session sent,
 and the options of each start to the same file with the suffix `.argv`.
@@ -15,7 +16,9 @@ import json
 import os
 import sys
 import urllib.request
+from collections import deque
 from pathlib import Path
+from typing import Any
 
 # Constants
 SEEN: Path = Path(sys.argv[1])
@@ -139,7 +142,13 @@ def note() -> None:
 	hook("PostToolUse", **call, tool_response="ok")
 
 
-def turn(text: str) -> None:
+def lifecycle(row: dict[str, object], state: str) -> None:
+	if "uuid" in row:
+		write({"type": "command_lifecycle", "command_uuid": row["uuid"], "state": state})
+
+
+def turn(text: str) -> bool:
+	""" Takes a prompt, and says whether its turn goes on. """
 	write({"type": "system", "subtype": "init", "session_id": "fake"})
 	if TRANSCRIPT:
 		TRANSCRIPT.parent.mkdir(parents=True, exist_ok=True)
@@ -148,18 +157,22 @@ def turn(text: str) -> None:
 		hook("PreCompact", trigger="manual")
 		hook("PostCompact", trigger="manual")
 		write({"type": "result", "is_error": False, "result": "", "session_id": "fake"})
-		return
+		return False
 	hook("UserPromptSubmit", prompt=text)
 	if text == "limit":
 		write({"type": "rate_limit_event", "rate_limit_info": {"status": "rejected", "unifiedWindows": {}}})
 		hook("StopFailure", error="rate_limit")
 		write({"type": "result", "is_error": True, "result": "rate_limit", "session_id": "fake"})
-		return
+		return False
 	if text == "work":
-		return
+		write({"type": "stream_event", "parent_tool_use_id": None, "event": {"type": "content_block_start", "index": 0}})
+		for words in ("I am wor", "king."):
+			piece = {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": words}}
+			write({"type": "stream_event", "parent_tool_use_id": None, "event": piece})
+		return True
 	if text == "tools":
 		delegate()
-		return
+		return False
 	if text == "note":
 		note()
 	if text == "junk":
@@ -181,34 +194,59 @@ def turn(text: str) -> None:
 	if text == "ask":
 		question = {"question": "Which color?", "header": "Color", "options": [{"label": "Red", "description": "Warm"}]}
 		ask("AskUserQuestion", {"questions": [question]})
-		return
+		return True
 	if text.startswith("write "):
 		ask("Write", {"file_path": text.removeprefix("write ")})
-		return
+		return True
 	limits = {"status": "allowed", "unifiedWindows": {"five_hour": {"utilization": 0.25}}}
 	write({"type": "rate_limit_event", "rate_limit_info": limits})
 	write(text_of(f"Done: {text}"))
 	finish(f"Done: {text}")
+	return False
+
+
+def control(row: dict[str, Any], *, running: bool) -> bool:
+	""" Takes a line that is no prompt, and says whether the turn goes on. """
+	if row["type"] == "control_response":
+		verdict = row["response"]["response"]
+		# The interrupt that comes right after it ends the turn
+		if verdict.get("message") == "The user stopped the turn.":
+			return True
+		answered(allowed=verdict["behavior"] == "allow")
+		return False
+
+	subtype: str = row["request"]["subtype"]
+	response: dict[str, object] = {"subtype": "success", "request_id": row["request_id"]}
+	if subtype == "get_context_usage":
+		write({"type": "control_response", "response": {**response, "response": USAGE}})
+		return running
+	if subtype == "background_tasks":
+		write({"type": "control_response", "response": {**response, "response": {}}})
+		finish("Went on.")
+	elif running:
+		write({"type": "result", "subtype": "error_during_execution", "is_error": True, "session_id": "fake"})
+	return False
 
 
 def main() -> None:
 	with SEEN.with_suffix(".argv").open("a", encoding="utf-8") as starts:
 		starts.write(json.dumps(ARGV) + "\n")
+
+	running, waiting = False, deque[dict[str, Any]]()
 	for line in sys.stdin:
 		with SEEN.open("a", encoding="utf-8") as seen:
 			seen.write(line)
 		row = json.loads(line)
 		if row["type"] == "user":
-			turn(row["message"]["content"])
-		elif row["type"] == "control_request" and row["request"]["subtype"] == "interrupt":
-			write({"type": "result", "subtype": "error_during_execution", "is_error": True, "session_id": "fake"})
-		elif row["type"] == "control_request" and row["request"]["subtype"] == "background_tasks":
-			write({"type": "control_response", "response": {"subtype": "success", "request_id": row["request_id"], "response": {}}})
-			finish("Went on.")
-		elif row["type"] == "control_request" and row["request"]["subtype"] == "get_context_usage":
-			write({"type": "control_response", "response": {"subtype": "success", "request_id": row["request_id"], "response": USAGE}})
-		elif row["type"] == "control_response":
-			answered(allowed=row["response"]["response"]["behavior"] == "allow")
+			lifecycle(row, "queued")
+			waiting.append(row)
+		else:
+			running = control(row, running=running)
+
+		while waiting and not running:
+			prompt = waiting.popleft()
+			lifecycle(prompt, "started")
+			running = turn(prompt["message"]["content"])
 
 
 if __name__ == "__main__":

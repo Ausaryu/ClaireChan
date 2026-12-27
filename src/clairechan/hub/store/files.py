@@ -1,14 +1,18 @@
 """ The pictures pasted with prompts, the files dropped for the conversations of the server and those attached to ideas. """
 # Imports
 import base64
+import logging
 import re
 import uuid
+from collections.abc import Iterable
 from pathlib import Path
 
 from clairechan.hub.store.database import Database
-from clairechan.hub_protocol.pictures import IMAGE_TYPES
+from clairechan.hub_protocol.pictures import IMAGE_CHARS, IMAGE_TYPES
+from clairechan.hub_protocol.to_runner import Picture
 
 # Constants
+LOG: logging.Logger = logging.getLogger("clairechan.hub")
 IMAGE_NAME: re.Pattern[str] = re.compile(r"[0-9a-f]{32}\.(?:png|jpg|webp|gif)")
 """ The name the hub gives a kept picture, the only one an image request may ask for. """
 ATTACHMENT_NAME: re.Pattern[str] = re.compile(r"[0-9a-f]{32}")
@@ -31,6 +35,18 @@ class Files(Database):
 	""" Where the files dropped for a conversation of the server are kept, each in a folder named by the hub, never served. """
 	attachments: Path
 	""" Where the files attached to the ideas of the maps are kept, named by the hub. """
+
+	def keep_pictures(self, pictures: Iterable[Picture]) -> list[str]:
+		""" Keeps the pictures of a type the hub serves and at most `IMAGE_CHARS` long, and gives the names the history holds
+		in their place, without those that cannot be read. """
+		names: list[str] = []
+		for picture in pictures:
+			if picture.type in IMAGE_TYPES and len(picture.data) <= IMAGE_CHARS:
+				try:
+					names.append(self.keep_image(picture.type, picture.data))
+				except (OSError, ValueError):
+					LOG.warning("A picture could not be kept")
+		return names
 
 	def keep_image(self, media_type: str, data: str) -> str:
 		""" Keeps a pasted picture, given in base64, and returns its name. """
@@ -76,6 +92,14 @@ class Files(Database):
 	def image(self, name: str) -> Path | None:
 		""" The file of a kept picture, None for a name the hub never gave, which keeps a request out of other folders. """
 		return self.images / name if IMAGE_NAME.fullmatch(name) and (self.images / name).is_file() else None
+
+	def pictures(self, names: Iterable[str]) -> list[Picture]:
+		""" The kept pictures under these names as a machine is sent them, without those that are gone. """
+		types = {f".{suffix}": media_type for media_type, suffix in IMAGE_TYPES.items()}
+		return [
+			Picture(type=types[path.suffix], data=base64.b64encode(path.read_bytes()).decode())
+			for path in map(self.image, names) if path
+		]
 
 	def attachment(self, name: str) -> Path | None:
 		""" The file attached to an idea under this name, None for a name the hub never gave, as `image`. """

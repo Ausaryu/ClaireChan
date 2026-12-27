@@ -503,8 +503,8 @@ def test_the_header_shows_the_running_model_even_outside_the_catalog(chrome: Dev
 
 def test_a_waiting_prompt_is_sent_at_once_by_its_button(chrome: Devtools) -> None:
 	with driven(chrome, EVENTS["/api/conversations/c1/events"], ".msg", touch=False) as page:
-		waiting = {"id": 1, "text": "Vite", "images": 0, "held": False}
-		tell(page, {"kind": "queue", "conversation": "c1", "items": [waiting], "late": False})
+		waiting: JsonDict = {"id": 1, "prompt": "p1", "text": "Vite", "images": [], "state": "waiting", "at": 1}
+		tell(page, {"kind": "queue", "conversation": "c1", "items": [waiting], "late": False, "busy": True})
 		button = "[...document.querySelectorAll('.msg.queued button')].find((each) => each.textContent === 'Send now')"
 		eventually(lambda: page.run(f"!!{button}"), "the button on the waiting prompt")
 		page.press(button)

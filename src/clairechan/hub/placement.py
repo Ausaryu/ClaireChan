@@ -9,11 +9,11 @@ import msgspec
 
 from clairechan.claude_code import Choice
 from clairechan.conversations.registry import title_of
-from clairechan.hub import accounts, children, from_client, queues, to_client
+from clairechan.hub import accounts, children, deliveries, from_client, queues, to_client
 from clairechan.hub.store import Conversation
+from clairechan.hub.store.prompts import SENT, TAKEN, Prompt
 from clairechan.hub_protocol import to_runner
-from clairechan.hub_protocol.handoff import call_notice, moved_notice
-from clairechan.hub_protocol.pictures import IMAGE_CHARS, IMAGE_TYPES
+from clairechan.hub_protocol.handoff import call_notice, moved_notice, told_again
 
 if TYPE_CHECKING:
 	from clairechan.hub.server import Hub
@@ -22,8 +22,6 @@ if TYPE_CHECKING:
 PREFERENCE: tuple[str, ...] = ("pc", "server")
 """ The runners a new conversation goes to, the first connected one: the PC when it is on, otherwise the server.
 A conversation stays on its runner afterwards, connected or not, until the user moves it. """
-UNPICKED: Choice = Choice()
-""" The model and effort of a prompt that names neither. """
 CALLERS: dict[str, str] = {"user_voice": "User", "her_voice": "Claire"}
 """ Who speaks in each event a voice call leaves in the history. """
 CALL_LINES: int = 60
@@ -35,78 +33,87 @@ def place(hub: Hub, conversation: Conversation) -> str | None:
 	""" The runner the conversation's next prompt goes to: the one that holds it, even away, else the preferred connected one.
 	The PC also takes back from the server what the user did not put there. """
 	taken_back = conversation.runner == "server" and not conversation.pinned and "pc" in hub.runners
-	if conversation.runner and not taken_back:
+	if conversation.child or (conversation.runner and not taken_back):
 		return conversation.runner
 	return next((name for name in (*PREFERENCE, *hub.runners) if name in hub.runners), None)
 
 
-async def prompt(
-	hub: Hub, conversation_id: str, text: str, images: list[to_runner.Picture], picked: str = "", choice: Choice = UNPICKED,
-) -> None:
-	""" Sends a prompt to the runner of its conversation, with the history that a runner which cannot resume it puts before it.
-	A new conversation goes to the `picked` runner when the user picked one, else to the preferred one,
-	with the model and effort of `choice`. """
-	conversation = hub.store.conversation(conversation_id) if conversation_id else None
-	if conversation is None:
-		conversation = hub.store.create(title_of(text))
-		conversation.model, conversation.effort = choice.model, choice.effort
-		conversation.reviewer, conversation.autocompact = choice.reviewer, choice.autocompact
-		conversation.runner = picked
-		# The PWA picks the server by itself while it is the only machine: only a choice between both is the user's
-		conversation.pinned = picked == "server" and "pc" in hub.runners
-		await hub.broadcast(to_client.changed(conversation))
-	# A prompt takes the place of the one the conversation waited for its limits to send
-	if conversation.resume_at:
-		conversation.resume_at = 0
-		hub.store.save(conversation)
-		await hub.broadcast(to_client.changed(conversation))
-	if conversation.child:
-		await children.prompt_child(hub, conversation, text, images)
-		return
-	if text == to_runner.CLEAR:
-		await clear(hub, conversation)
-		return
+def create(hub: Hub, message: from_client.Prompt) -> Conversation:
+	""" A conversation for the prompt of a client that named none, with its model and effort, on the runner they picked, if any. """
+	choice = Choice.offered(message.model, message.effort, message.reviewer, message.autocompact)
+	conversation = hub.store.create(title_of(message.text))
+	conversation.model, conversation.effort = choice.model, choice.effort
+	conversation.reviewer, conversation.autocompact = choice.reviewer, choice.autocompact
+	conversation.runner = message.runner
+	# The PWA picks the server by itself while it is the only machine: only a choice between both is the user's
+	conversation.pinned = message.runner == "server" and "pc" in hub.runners
+	hub.store.save(conversation)
+	return conversation
 
+
+async def send(hub: Hub, prompt: Prompt) -> bool:
+	""" Sends a prompt to the runner of its conversation, with the history that a runner which cannot resume it puts before it,
+	and says whether it left. It waits for a runner that is away. """
+	if not (conversation := hub.store.conversation(prompt.conversation)):
+		return False
 	runner = place(hub, conversation)
-	if runner is None:
-		await hub.broadcast(to_client.Error(conversation=conversation.id, text="No runner is connected."))
-		return
-	if runner not in hub.runners:
-		await queues.wait_for_runner(hub, conversation, text, images)
-		return
+	if runner is None or runner not in hub.runners:
+		queues.wait_for_runner(hub, conversation)
+		return False
+	# It says first what it has, perhaps this prompt
+	if runner in hub.arriving:
+		return False
+	if conversation.child:
+		return await children.send(hub, conversation, prompt)
 
 	history, previous = hub.store.handoff(conversation.id, pictures=accounts.changes_provider(hub, conversation, runner))
 	moved = await hand_over(hub, conversation, runner)
 	notice = hub.notices.pop(conversation.id, None)
 	conversation.runner = runner
-	conversation.title = conversation.title or title_of(text)
+	conversation.title = conversation.title or title_of(prompt.text)
 	conversation.updated = time.time()
 	hub.store.save(conversation)
 
-	pictures = fit(images)
-	try:
-		names = [hub.store.keep_image(picture.type, picture.data) for picture in pictures]
-	except ValueError:
-		await hub.broadcast(to_client.Error(conversation=conversation.id, text="A picture could not be read."))
-		return
-	fields: to_client.Fields = {"text": text, **({"images": names} if names else {}), **heard(hub, text)}
 	called = hub.store.steps(conversation.id, hub.store.turn_start(conversation.id).id, tuple(CALLERS), CALL_LINES)
-	number = hub.store.add_event(conversation.id, "prompt", fields)
-	await hub.broadcast(to_client.frame(conversation.id, "prompt", {"id": number, "at": time.time()} | fields))
-	await hub.broadcast(to_client.changed(conversation))
+	before = call_notice([(CALLERS[line.kind], line.text) for line in called])
+	# The hub may have stopped right after it did this
+	if not prompt.event:
+		await show(hub, conversation, prompt)
 
 	# What the runner is sent: the history for a session that does not resume it, or what a copy that moved left behind
 	servers = [str(server) for server in notice["servers"]] if notice else []
 	sent = to_runner.Prompt(
-		conversation=conversation.id, session=conversation.session, account=conversation.account, cwd=conversation.cwd,
-		title=conversation.title, text=call_notice([(CALLERS[line.kind], line.text) for line in called]) + text,
-		history=history, images=previous + pictures, moved=moved,
+		id=prompt.id, conversation=conversation.id, session=conversation.session, account=conversation.account, cwd=conversation.cwd,
+		title=conversation.title, text=before + (told_again([prompt.text]) if prompt.again else prompt.text),
+		history=history, images=previous + hub.store.pictures(prompt.images), moved=moved,
 		model=conversation.model, effort=conversation.effort, reviewer=conversation.reviewer, autocompact=conversation.autocompact,
 		notice=moved_notice(str(notice["from"]), runner, str(notice["folder"]), servers) if notice else msgspec.UNSET,
 		account_picked=conversation.account_picked,
 	)
-	if await hub.send_runner(runner, sent):
-		hub.busy[conversation.id] = runner
+	# Kept before it leaves, as its receipt or a stop of the hub may come at any time after
+	prompt.opens = conversation.id not in hub.busy
+	hub.busy[conversation.id] = runner
+	hub.store.set_prompt(prompt, SENT if runner in hub.receipts else TAKEN)
+	if left := await hub.send_runner(runner, sent):
+		return left
+	if notice:
+		hub.notices[conversation.id] = notice
+	await deliveries.take_back(hub, prompt)
+	return left
+
+
+async def show(hub: Hub, conversation: Conversation, prompt: Prompt) -> None:
+	""" Adds a prompt to the history of its conversation, as it leaves for its session. """
+	fields: to_client.Fields = {"prompt": prompt.id, "text": prompt.text}
+	if prompt.again:
+		fields |= {"text": told_again([prompt.text]), "origin": "app"}
+	elif prompt.images:
+		fields |= {"images": prompt.images}
+	fields |= heard(hub, prompt.text)
+	prompt.event = hub.store.add_event(conversation.id, "prompt", fields)
+	hub.store.set_prompt(prompt, prompt.state)
+	await hub.broadcast(to_client.frame(conversation.id, "prompt", {"id": prompt.event, "at": time.time()} | fields))
+	await hub.broadcast(to_client.changed(conversation))
 
 
 async def clear(hub: Hub, conversation: Conversation) -> None:
@@ -177,7 +184,10 @@ async def move(hub: Hub, conversation: Conversation, runner: str) -> None:
 	conversation.pinned = runner == "server"
 	hub.store.save(conversation)
 	await hub.broadcast(to_client.changed(conversation))
-	await queues.release(hub, conversation.id)
+	# Those the machine it leaves took before it went away
+	for prompt in hub.store.prompts(conversation.id, TAKEN):
+		await deliveries.cut(hub, prompt)
+	await deliveries.advance(hub, conversation.id)
 
 
 async def carry(hub: Hub, conversation: Conversation, runner: str) -> bool:
@@ -241,14 +251,4 @@ def moved_folder(cwd: str, runner: str) -> str:
 	if runner == "pc" and drive:
 		return folder
 	return ""
-
-
-def fit(pictures: list[to_runner.Picture]) -> list[to_runner.Picture]:
-	""" The pictures the hub keeps of those it is given: all those of a type it serves and at most `IMAGE_CHARS` long.
-
-	>>> png, tiff = to_runner.Picture(type="image/png", data="iVBO"), to_runner.Picture(type="image/tiff", data="SUkq")
-	>>> len(fit([png] * 9 + [tiff]))
-	9
-	"""
-	return [picture for picture in pictures if picture.type in IMAGE_TYPES and len(picture.data) <= IMAGE_CHARS]
 

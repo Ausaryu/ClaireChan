@@ -162,6 +162,7 @@ Add the page to the home screen to install Claire as an app. It:
 - shows the accounts' usage, one line each on a tablet until a tap unfolds it, and reads the replies aloud when that is ticked;
 - offers, under a turn a plan's limit ended, to try again, to pick another model, or to go on by itself once the limit resets. The hub then sends "Continue." a minute after the reset, the page closed or not, unless you write first;
 - writes **Not read yet** on a message Claude Code keeps for later in its turn, until it reads it. Codex conversations do not have it;
+- shows a text as the model writes it, in the conversation open on the screen: a few words at a time for Codex and for the conversations a runner holds, a line or a few for the PC's own, the sister sessions and `claire`. A text cut by **Stop** stays as far as it went. The machines send these pieces only while a page shows the conversation, and nobody keeps them: the history gets each text once whole;
 - shows under a working conversation the time of its turn, the tokens written, its steps and what still runs. **Run in background**, beside it once a command or an agent has kept the turn waiting for 3 s, leaves it running and lets the turn go on, with the messages that waited for it. Codex conversations do not have it. Press that line, or **Background commands** in the header, for the shell commands Claude Code left in the background: each with its status, time and output, the last 200 kB of it, and of the file it redirects to. The page names a command, never a path: the machine serves only the files of that command. Codex conversations list none;
 - keeps Claude's reasoning folded with the tool calls of the turn, a press showing it, when `"showThinkingSummaries": true` is in Claude Code's `settings.json`. Codex gives none;
 - lists what a conversation and the other sessions wrote to each other with **Messages between sessions** in its header: what it received on the left, what it sent on the right, with the reason under a message that did not leave. The name of the other session opens its conversation when the hub has it. Claude's `SendMessage` and what a sister session, Claude or Codex, writes to the assistant are both there. An older one may show its first 300 characters only;
@@ -219,7 +220,7 @@ A session `claire` runs in a terminal shows there with what it does, without its
 
 ## `claire` in a terminal
 
-`claire` starts Claude Code in the current folder and shows its prompts, tools and replies live on the phone, which can go on with the conversation afterwards.
+`claire` starts Claude Code in the current folder and shows its prompts, tools and texts live on the phone, which can go on with the conversation afterwards.
 Claude Code asks its permissions as usual. `claire --dangerously-skip-permissions` runs every command without asking, as any argument goes to Claude Code: keep it for folders you trust.
 
 - **PowerShell**: load `scripts/claire.ps1` from your profile, as `. '<ClaireChan>\scripts\claire.ps1'`. Its token, `clairechan-hub pair pc-terminal --role terminal`, is in `%APPDATA%\ClaireChan\terminal.token`, which the setup writes when the hub runs on the PC.

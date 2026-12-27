@@ -1,5 +1,5 @@
 """ Plays `codex app-server` for the tests: a thread, then turns answered "Codex: <prompt>", "push" asking to run a command,
-"work" running until it is interrupted.
+"work" beginning a text then running until it is interrupted, which drops the prompts that joined it, as Codex does.
 
 Each line it reads is echoed to the file given as its first argument, so that a test sees what the runner sent.
 """
@@ -22,6 +22,7 @@ class Text(msgspec.Struct):
 
 class TurnStart(msgspec.Struct):
 	input: list[Text]
+	name: str = msgspec.field(name="clientUserMessageId")
 
 
 # Functions
@@ -42,12 +43,19 @@ def message(text: str, phase: str) -> dict[str, object]:
 	return {"type": "agentMessage", "id": "m", "text": text, "phase": phase}
 
 
-def turn(number: object, text: str) -> None:
-	write({"id": number, "result": {"turn": {"id": "tu1", "status": "inProgress", "items": []}}})
-	write({"method": "turn/started", "params": {"threadId": THREAD, "turn": {"id": "tu1", "status": "inProgress", "items": []}}})
+def turn(number: object, start: TurnStart) -> None:
+	text, about = start.input[0].text, {"threadId": THREAD, "turnId": "tu1"}
+	begun: dict[str, object] = {"turn": {"id": "tu1", "status": "inProgress", "items": []}}
+	write({"id": number, "result": begun})
+	write({"method": "turn/started", "params": {"threadId": THREAD, **begun}})
+	write({"method": "item/started", "params": {"item": {"type": "userMessage", "clientId": start.name}, **about}})
 	if text == "work":
+		write({"method": "item/started", "params": {"item": message("", "final_answer"), **about}})
+		for words in ("I am wor", "king."):
+			write({"method": "item/agentMessage/delta", "params": {"itemId": "m", "delta": words, **about}})
 		while (row := read()) is not None and row.get("method") != "turn/interrupt":
-			pass
+			if row.get("method") == "turn/start":
+				write({"id": row["id"], "result": begun})
 		write({"id": row["id"] if row else 0, "result": {}})
 		interrupted: dict[str, object] = {"id": "tu1", "status": "interrupted", "error": None, "items": []}
 		write({"method": "turn/completed", "params": {"threadId": THREAD, "turn": interrupted}})
@@ -88,7 +96,7 @@ def main() -> None:
 				done = {"id": "tu2", "status": "completed", "items": [item]}
 				write({"method": "turn/completed", "params": {"threadId": THREAD, "turn": done}})
 			case "turn/start":
-				turn(number, msgspec.convert(row.get("params"), TurnStart).input[0].text)
+				turn(number, msgspec.convert(row.get("params"), TurnStart))
 			case _:
 				pass
 

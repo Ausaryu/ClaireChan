@@ -6,10 +6,11 @@ import pytest
 from fastapi.testclient import TestClient
 from hub_clients import receive_until, runner
 
-from clairechan.hub import placement, resume
+from clairechan.hub import deliveries, placement, resume
 from clairechan.hub.server import Hub
 from clairechan.hub.store import Store
-from clairechan.hub_protocol import to_runner
+from clairechan.hub.store.prompts import Prompt
+from clairechan.hub_protocol.handoff import CONTINUE
 
 
 # Functions
@@ -32,28 +33,30 @@ def test_a_conversation_asked_to_is_told_to_go_on_once_its_limit_resets(store: S
 	conversation = held_on_the_pc(store)
 	with client.websocket_connect(f"/ws/client?token={phone}") as user, runner(client, pc) as on_pc:
 		user.send_json({"kind": "resume", "conversation": conversation, "at": int(time.time()) - resume.MARGIN_S})
-		assert receive_until(on_pc, "prompt")["text"] == to_runner.CONTINUE
+		assert receive_until(on_pc, "prompt")["text"] == CONTINUE
 		assert [row.resume_at for row in store.conversations()] == [0]
 
 
 @pytest.mark.usefixtures("fast_poll")
-def test_a_conversation_that_fails_to_go_on_leaves_the_others_their_turn(
+def test_a_conversation_that_fails_to_go_on_leaves_the_others_their_turn_and_goes_on_later(
 	store: Store, client: TestClient, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
 	phone, pc = store.pair("phone", "client"), store.pair("pc", "runner")
 	failing, other = held_on_the_pc(store), held_on_the_pc(store)
-	prompt = placement.prompt
+	carry_out, tried = placement.send, 0
+	monkeypatch.setattr(deliveries, "RETRY_S", (0.0,))
 
-	async def fail_once(hub: Hub, conversation_id: str, text: str, images: list[to_runner.Picture]) -> None:
-		await prompt(hub, conversation_id, text, images)
-		if conversation_id == failing:
+	async def fail_twice(hub: Hub, prompt: Prompt) -> bool:
+		nonlocal tried
+		if prompt.conversation == failing and (tried := tried + 1) < 3:
 			raise ValueError("its copy cannot be read")
+		return await carry_out(hub, prompt)
 
-	monkeypatch.setattr(placement, "prompt", fail_once)
+	monkeypatch.setattr(placement, "send", fail_twice)
 	with client.websocket_connect(f"/ws/client?token={phone}") as user, runner(client, pc) as on_pc:
 		for conversation in (failing, other):
 			user.send_json({"kind": "resume", "conversation": conversation, "at": int(time.time()) - resume.MARGIN_S})
-			assert receive_until(on_pc, "prompt")["conversation"] == conversation
+		assert {receive_until(on_pc, "prompt")["conversation"] for _ in range(2)} == {failing, other}
 
 
 @pytest.mark.parametrize("ended", [

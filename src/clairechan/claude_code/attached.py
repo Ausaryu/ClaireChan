@@ -6,20 +6,22 @@ import threading
 import time
 from collections.abc import Callable, Generator, Mapping
 from contextlib import contextmanager, suppress
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
 import pyte
 
 from clairechan.claude_code import background, environment, terminal
+from clairechan.claude_code.typist import STEP_S, Typist
 
 # Constants
 ATTACH_S: float = 20.0
 """ How long a session's terminal has to draw its prompt box, or the dialog it waits in. """
+TYPE_S: float = 60.0
+""" How long a busy session has to take a text, before it is told as not sent. """
 SUBMIT_S: float = 3.0
-""" How long the terminal stays open after its last key, so that the session takes it. """
-ENTERS: int = 5
-""" How many times Enter is pressed on a text the prompt box still holds, before it is told as not sent. """
+""" How long the terminal stays open after a key, so that the session takes it. """
 
 
 # Classes
@@ -31,6 +33,14 @@ class Terminal(Protocol):
 	def write(self, text: str, /) -> object: ...
 
 	def close(self, *, force: bool) -> None: ...
+
+
+# The thread that reads the terminal writes `shown`
+@dataclass
+class Opened:
+	""" The terminal of a session, and its screen as last drawn. """
+	write: Callable[[str], object]
+	shown: str = ""
 
 
 if sys.platform == "win32":
@@ -77,30 +87,15 @@ else:
 
 # Functions
 def type_into(child_id: str, text: str, config: Path | None) -> bool:
-	""" Types the text into the session and sends it, and says whether the session took it.
-	A busy session may take seconds to draw a paste, and misses an Enter that comes before: it is pressed until the box is empty. """
-	held = threading.Event()
-
-	def ready(screen: str) -> bool:
-		if terminal.holds(screen, text):
-			held.set()
-		else:
-			held.clear()
-		return terminal.takes_input(screen)
-
-	with attached(child_id, config, ready) as opened:
-		if not opened:
-			return False
-
-		opened.write(terminal.PASTE.format(text))
-		held.wait(ATTACH_S)
-		for _ in range(ENTERS):
-			time.sleep(terminal.PASTE_DELAY_MS / 1000)
-			opened.write(terminal.ENTER)
-			time.sleep(SUBMIT_S)
-			if not held.is_set():
-				return True
-		return False
+	""" Types the text into the session and sends it, and says whether the session took it. """
+	typing = Typist([text])
+	with attached(child_id, config) as opened:
+		deadline = time.monotonic() + TYPE_S
+		while opened and typing.waiting and time.monotonic() < deadline:
+			if keys := typing.step(opened.shown):
+				opened.write(keys)
+			time.sleep(STEP_S)
+	return not typing.waiting
 
 
 def press(child_id: str, key: str, config: Path | None, ready: Callable[[str], bool] = terminal.takes_input) -> bool:
@@ -116,32 +111,34 @@ def press(child_id: str, key: str, config: Path | None, ready: Callable[[str], b
 @contextmanager
 def attached(
 	child_id: str, config: Path | None, ready: Callable[[str], bool] = terminal.takes_input,
-) -> Generator[Terminal | None]:
+) -> Generator[Opened | None]:
 	""" The session's terminal once its screen is `ready`, None when it is not in time.
 	A large session started again after a long pause first asks how to resume: it does from a summary. """
 	screen = terminal.Screen(200, 50)
 	output = pyte.Stream(screen)
-	shown = threading.Event()
-	opened = spawn([*background.ATTACH, child_id], environment(config), screen.lines, screen.columns)
+	is_ready = threading.Event()
+	attach = spawn([*background.ATTACH, child_id], environment(config), screen.lines, screen.columns)
+	opened = Opened(attach.write)
 
 	def read() -> None:
 		resume_answered = False
 		# Read until it closes, so that the terminal never blocks on a full pipe
 		with suppress(EOFError, OSError):
 			while True:
-				output.feed(opened.read(4096))
-				if terminal.asks_to_resume(screen.text()):
+				output.feed(attach.read(4096))
+				opened.shown = screen.text()
+				if terminal.asks_to_resume(opened.shown):
 					if not resume_answered:
 						resume_answered = True
 						opened.write(terminal.ENTER)
-				elif ready(screen.text()):
-					shown.set()
+				elif ready(opened.shown):
+					is_ready.set()
 
 	threading.Thread(target=read, daemon=True).start()
 	try:
-		yield opened if shown.wait(ATTACH_S) else None
+		yield opened if is_ready.wait(ATTACH_S) else None
 	finally:
 		# The attach may end on its own while winpty kills it, which Windows then refuses
 		with suppress(PermissionError):
-			opened.close(force=True)
+			attach.close(force=True)
 

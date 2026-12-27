@@ -6,22 +6,22 @@ On close, the JVM exits on a native crash (0xC0000005) after "Stopping!", which 
 import json
 import shutil
 import subprocess
-import time
+import sys
+import threading
 import urllib.error
 import urllib.request
 from pathlib import Path
 
+import stouputils as stp
 from stouputils.typing import JsonDict
 
-from clairechan import hidden_desktop
+from clairechan import hidden_desktop, minecraft_slots
 from clairechan.config import Config
 from clairechan.face.actions.report import Answer, Picture
 from clairechan.i18n import tr
-from clairechan.paths import APP_DATA, ROOT
+from clairechan.paths import ROOT
 
 # Constants
-CLIENTS: int = 3
-""" How many test clients may run at once, as many as the client runs of build.gradle. """
 BRIDGE_PORT: int = 47620
 """ Client n's bridge listens on BRIDGE_PORT + n, the `clairechan.bridge.port` its run of build.gradle sets. """
 CLIENT: Path = ROOT / "tools" / "minecraft"
@@ -48,17 +48,21 @@ OVERRIDES: dict[str, str] = {
 }
 """ What a test client changes in the user's options: a 1280x720 window, no sound, no prompt about links or Realms, and 30 frames
 a second, enough for a game nobody watches: a recording lifts that limit while it runs. """
-LEASES: Path = APP_DATA / "minecraft"
-""" One file per client being started, so that two sessions starting at once get different clients. """
-LOADING_S: int = 180
-""" How long a lease holds a client that does not answer yet: past it, its start is taken as failed. """
+CHUNK_BUILDERS: int = 2
+""" How many threads of Sodium build the terrain of a test client: each reserves some 60 MB for itself. """
+WAIT: str = f'"{Path(sys.executable).with_name("python.exe")}" -m clairechan.minecraft_slots'
+""" What ends once the turn of the place that follows it has come. """
+STARTING: threading.Lock = threading.Lock()
+""" Held while a client is chosen and started, so that two sessions starting at once get different ones. """
 
 
 # Functions
-def start(folder: str, pack: str, settings: Config) -> str:
-	""" Starts the first free test client at idle priority on a hidden desktop, with the install's options, mods and packs.
+def start(folder: str, pack: str, settings: Config, place: int = 0) -> str:
+	""" Starts the first free test client at idle priority on a hidden desktop, with the install's options, mods and packs,
+	or tells how to wait for one.
 
 	`pack` is the resource pack file to load, and the one `settings` gives the project folder `folder` when empty.
+	`place` is the caller's place in the queue, 0 for a session that has not waited.
 	"""
 	install = Path(settings.minecraft_install)
 	if not settings.minecraft_install or not install.is_dir():
@@ -73,15 +77,28 @@ def start(folder: str, pack: str, settings: Config) -> str:
 			f"Aucun pack {pack} dans {install / 'resourcepacks'}.",
 		)
 
-	client = next((n for n in range(1, CLIENTS + 1) if not taken(n)), None)
-	if client is None:
-		return tr(f"All {CLIENTS} test clients are in use.", f"Les {CLIENTS} clients de test sont pris.")
+	with STARTING:
+		place = place or minecraft_slots.join_queue()
+		before = minecraft_slots.ahead(place)
+		client = minecraft_slots.free_client()
+		if before or client is None:
+			minecraft_slots.keep(place)
+			return tr(
+				"No test client is free, or the PC lacks the memory for one more. "
+				f"Your place in the queue is {place}, with {before} ahead. "
+				f"Run this with your shell, in the background, and go on with other work: {WAIT} {place}. "
+				f"It ends when your turn comes: then call minecraft_start again with place {place}. "
+				"Meanwhile, quit the clients you no longer use.",
+				f"Aucun client de test n'est libre, ou la mémoire manque pour un de plus. Ta place dans la file est {place}, "
+				f"avec {before} devant. Lance ceci dans ton shell, en arrière-plan, et avance sur le reste : {WAIT} {place}. "
+				f"Cela finit quand vient ton tour : rappelle alors minecraft_start avec place {place}. "
+				"D'ici là, ferme les clients dont tu ne te sers plus.",
+			)
 
-	LEASES.mkdir(parents=True, exist_ok=True)
-	(LEASES / f"client{client}").touch()
-	game = CLIENT / ("run" if client == 1 else f"run{client}")
-	prepare(game, install, pack)
-	hidden_desktop.run(command("runClient" if client == 1 else f"runClient{client}"), str(game))
+		minecraft_slots.leave_queue(place)
+		game = CLIENT / ("run" if client == 1 else f"run{client}")
+		prepare(game, install, pack)
+		minecraft_slots.take(client, hidden_desktop.run(command("runClient" if client == 1 else f"runClient{client}"), str(game)))
 	return tr(
 		f"Test client {client} is starting: pass client {client} to the other minecraft tools. "
 		"Ready once its state says loading: false.",
@@ -110,6 +127,12 @@ def prepare(game: Path, install: Path, pack: str) -> None:
 		shutil.copy2(jar, game / "mods" / jar.name)
 
 	shutil.copytree(install / "config", game / "config", dirs_exist_ok=True)
+	sodium = game / "config" / "sodium-options.json"
+	if sodium.exists():
+		settings = json.loads(sodium.read_text(encoding="utf-8"))
+		settings["performance"]["chunk_builder_threads"] = CHUNK_BUILDERS
+		stp.json_dump(settings, sodium)
+
 	shutil.copy2(install / "servers.dat", game / "servers.dat")
 	(game / "resourcepacks").mkdir(exist_ok=True)
 	if pack:
@@ -125,12 +148,6 @@ def write_options(source: Path, target: Path, pack: str) -> None:
 	settings |= OVERRIDES
 	settings["resourcePacks"] = json.dumps([*packs, *file_packs], separators=(",", ":"))
 	target.write_text("".join(f"{key}:{value}\n" for key, value in settings.items()), encoding="utf-8")
-
-
-def taken(client: int) -> bool:
-	lease = LEASES / f"client{client}"
-	starting = lease.exists() and time.time() - lease.stat().st_mtime < LOADING_S
-	return starting or call(client, "/state").startswith("{")
 
 
 def screenshot(client: int) -> Answer:

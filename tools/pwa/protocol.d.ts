@@ -274,13 +274,23 @@ declare namespace Protocol {
 			conversation: string;
 			items: Queued[];
 			late: boolean;
+			busy: boolean;
 		}
-		/** A prompt waiting for its conversation's turn or its runner, as a client shows it. */
+		/** A prompt that is not in its conversation's history yet, as a client shows it below. */
 		interface Queued {
 			id: number;
+			prompt: string;
 			text: string;
-			images: number;
-			held: boolean;
+			images: string[];
+			state: string;
+			at: number;
+			why: string;
+		}
+		/** The hub has this prompt or verdict of the client, which stops sending it again. */
+		interface Received {
+			kind: "received";
+			prompt: string;
+			conversation: string;
 		}
 		/** An idea deleted with its whole branch. */
 		interface Remove {
@@ -343,7 +353,14 @@ declare namespace Protocol {
 			map: string;
 			idea: string;
 		}
-		type Message = Hello | Changed | Deleted | Usage | Context | Voice | Located | Queue | Runners | SignInStatus | Accounts | Machines | Matrix | Appearance | Takeover | Event | Maps | MapChanged | Working | Dismissed | Error;
+		/** The text the conversation is writing, told to the clients that show it: what follows what they have when `more`, else all of it. An `event` that changes it carries what is left of it in its `writing`. */
+		interface Writing {
+			kind: "writing";
+			conversation: string;
+			text: string;
+			more: boolean;
+		}
+		type Message = Hello | Changed | Deleted | Usage | Context | Voice | Located | Queue | Received | Runners | SignInStatus | Accounts | Machines | Matrix | Appearance | Takeover | Event | Writing | Maps | MapChanged | Working | Dismissed | Error;
 	}
 	namespace FromClient {
 		/** The user has the commands the running turn waits for go on in the background, and what waits for the turn go to it. */
@@ -372,6 +389,11 @@ declare namespace Protocol {
 			size?: number;
 			modified?: number;
 			folder?: boolean;
+		}
+		/** The conversation the client shows, whose texts it is told as they are written, none when it is empty. */
+		interface Follow {
+			kind: "follow";
+			conversation?: string;
 		}
 		/** The user asked for the plan limits now. */
 		interface Limits {
@@ -413,7 +435,7 @@ declare namespace Protocol {
 			machine: string;
 			name: string;
 		}
-		/** A picture pasted into a prompt. */
+		/** A picture pasted into a prompt: its media type, and its bytes in base64. */
 		interface Picture {
 			type: string;
 			data: string;
@@ -432,6 +454,7 @@ declare namespace Protocol {
 		/** A prompt for a conversation, a new one when `conversation` is empty, started on the `runner`, model and effort picked. */
 		interface Prompt {
 			kind: "prompt";
+			id?: string;
 			conversation?: string;
 			text?: string;
 			images?: Picture[];
@@ -497,6 +520,7 @@ declare namespace Protocol {
 			request: string;
 			allowed: boolean;
 			answers?: { [key: string]: string } | null;
+			id?: string;
 		}
 		/** The user has the PC's voice talk to this conversation, to none when it is empty. */
 		interface Voice {
@@ -510,6 +534,6 @@ declare namespace Protocol {
 			map?: string;
 			idea?: string;
 		}
-		type Message = SignIn | Prompt | Speak | Unqueue | Verdict | Voice | Limits | Locate | Reveal | MatrixSet | Prefer | NameMachine | Stop | SendNow | Background | Delete | Rename | Move | Context | Unclear | Model | Resume | Promote | Work | Dismiss;
+		type Message = SignIn | Prompt | Speak | Follow | Unqueue | Verdict | Voice | Limits | Locate | Reveal | MatrixSet | Prefer | NameMachine | Stop | SendNow | Background | Delete | Rename | Move | Context | Unclear | Model | Resume | Promote | Work | Dismiss;
 	}
 }

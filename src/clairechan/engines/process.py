@@ -5,7 +5,7 @@ import uuid
 from collections.abc import Sequence
 from datetime import datetime
 
-from clairechan.claude_code import effort, panels, peers, resume, stream, usage
+from clairechan.claude_code import effort, panels, partial, peers, queued, resume, stream, usage
 from clairechan.claude_code.thinking import Thought
 from clairechan.conversations.accounts import Account
 from clairechan.engines.engine import Engine, Listener
@@ -38,11 +38,11 @@ class Process(Engine[stream.Event]):
 	async def start(self) -> None:
 		pick = resume.pick(self.session, self.conversation, self.account.projects)
 		self.resumed = pick[0] == "--resume"
-		await self.launch([*COMMAND, *stream.OPTIONS, peers.REPLAY, *self.options, *pick], self.variables, errors=True)
+		argv = [*COMMAND, *stream.OPTIONS, partial.FLAG, peers.REPLAY, *self.options, *pick]
+		await self.launch(argv, self.variables, errors=True)
 
-	async def send(self, text: str, images: Sequence[stream.Image] = ()) -> None:
-		await self.ensure_started()
-		await self.write(stream.prompt(text, images))
+	async def give(self, name: str, text: str, images: Sequence[stream.Image]) -> None:
+		await self.write(stream.prompt(text, images, name))
 
 	async def stop(self) -> None:
 		if self.process and self.process.returncode is None:
@@ -75,8 +75,14 @@ class Process(Engine[stream.Event]):
 			case stream.Limits(used, allowed, resets):
 				self.limited = not allowed
 				await self.report(to_hub.Limits(used=used, allowed=allowed, account=self.account.name, resets=resets))
+			case queued.Read(name):
+				self.unread.read(name)
+				# A stop that found no turn to end does not end the next one
+				self.stopping = False
 			case peers.Written(text):
 				await self.report(to_hub.Prompt(text=text))
+			case partial.Piece(words):
+				self.on_piece(words)
 			case stream.Said(text):
 				await self.report(to_hub.Said(text=text))
 			case Thought(text):

@@ -11,16 +11,12 @@ import pyte
 # Constants
 UTF8: tuple[str, ...] = ("cmd.exe", "/c", "chcp", "65001", ">nul", "&&")
 """ Put before the command: without it the pseudo console feeds Claude Code accented letters in cp850. """
-PASTE: str = "\x1b[200~{}\x1b[201~"
-""" A text typed as one paste, so that its new lines submit nothing. """
-PASTED: str = "[Pasted text #"
-""" Starts what the prompt box shows in place of a long paste. """
-TYPED_START: int = 40
-""" How many characters of a typed text are looked for in the prompt box, few enough to stay on its first line. """
 RULE: str = chr(0x2500)
 """ Draws the line over the prompt box. """
 PROMPT: str = chr(0x276F)
 """ Starts the line the user types on, and the chosen option of a dialog. In the app's hidden terminal it is a plain `>`. """
+SCROLLED: re.Pattern[str] = re.compile(r" \d+ more ")
+""" In the rule over the prompt box, once it only shows the last rows of what it holds: 20 on a screen of 50. """
 SESSION_URL: re.Pattern[str] = re.compile(r"https://claude\.ai/code/session_\w+")
 RESUME_DIALOG: str = "Resume full session as-is"
 """ Option of the dialog Claude Code shows when it resumes a large session after a long pause. """
@@ -36,8 +32,6 @@ ACCOUNT_KEYS: dict[str, str] = {
 	"Exit Claude Code": DOWN, "Change login": DOWN, "Copy to": ENTER, "Go Back": UP, "Continue": ENTER,
 }
 """ The key that leads from each option of those dialogs to the copy of the session to this account. """
-PASTE_DELAY_MS: int = 400
-""" Pause between the text and Enter, so the TUI takes the text as one paste before submitting it. """
 FLAGS: tuple[str, ...] = (
 	"--remote-control", "--permission-mode", "--model", "--mcp-config", "--allowedTools", "--settings",
 	"--append-system-prompt", "--resume", "--session-id", "--add-dir", "--effort", "--autocompact",
@@ -52,9 +46,11 @@ BLOCKED: re.Pattern[str] = re.compile(
 ALLOW_ONCE: str = "\x18o"
 """ The keys that have Claude retry that call once, adding no permission rule. No key refuses it. """
 ESCAPE: str = "\x1b"
-""" Interrupts the running turn without its Stop hook, and drops a typed prompt that started none. """
+""" Interrupts the running turn without its Stop hook. What the prompt box holds stays there. """
 BACKGROUND: str = "\x02"
 """ Ctrl+B: the commands and agents the turn waits for go on in the background. Without any, it moves the cursor of the prompt box. """
+COMMAND_ROWS: int = 40
+""" The most rows of the screen told of a command. """
 NAME: str = "ClaireChan"
 """ Her sessions' name in the Code list of Claude's apps, followed by the conversation's title when it has one. """
 
@@ -120,6 +116,23 @@ def bottom(screen: str, count: int = 12) -> str:
 	return "\n".join([line.rstrip() for line in screen.splitlines() if line.strip()][-count:])
 
 
+def outcome(screen: str) -> str:
+	""" What the screen shows of the command just run: what came over the prompt box since the last thing typed,
+	or the dialog it opened in place of the box.
+
+	>>> outcome(f"{PROMPT} Bonjour\\nSalut\\n{PROMPT} /rename Essai\\n  Renamed\\n\\n{RULE * 3}\\n{PROMPT} \\n{RULE * 3}\\n auto mode")
+	'  Renamed'
+	>>> outcome("Select model\\n 1. Opus")
+	'Select model\\n 1. Opus'
+	"""
+	if not takes_input(screen):
+		return bottom(screen, COMMAND_ROWS)
+	lines = screen.splitlines()
+	*_, top, _under = (number for number, line in enumerate(lines) if line.startswith(RULE))
+	typed = max((number for number, line in enumerate(lines[:top]) if line.startswith((PROMPT, ">"))), default=-1)
+	return bottom("\n".join(lines[typed + 1:top]), COMMAND_ROWS)
+
+
 def takes_input(screen: str) -> bool:
 	""" Whether the screen shows the prompt box, right under its rule, which the chosen option of a dialog is not.
 
@@ -132,25 +145,16 @@ def takes_input(screen: str) -> bool:
 
 
 def prompt_box(screen: str) -> str | None:
-	""" What the prompt box holds, down to the rule under it, None when the screen shows no box. """
+	""" What the prompt box holds, down to the rule under it, None when the screen shows no box.
+
+	>>> [row.strip() for row in prompt_box(f"{RULE * 3} \\u2191 9 more {RULE * 3}\\n  Range\\n  le projet\\n{RULE * 9}").split("\\n")]
+	['Range', 'le projet']
+	"""
 	lines = screen.splitlines()
 	for number, (above, line) in enumerate(pairwise(lines), start=1):
-		if above.startswith(RULE) and line.startswith((PROMPT, ">")):
+		if above.startswith(RULE) and (line.startswith((PROMPT, ">")) or SCROLLED.search(above)):
 			return "\n".join([line[1:], *takewhile(lambda each: not each.startswith(RULE), lines[number + 1:])])
 	return None
-
-
-def holds(screen: str, text: str) -> bool:
-	""" Whether the prompt box still holds the text typed into it, which Claude Code shows as a placeholder when it is long.
-
-	>>> box = f"{RULE * 3}\\n{PROMPT} {{}}\\n{RULE * 3}"
-	>>> holds(box.format("Commit push"), "Commit push"), holds(box.format("[Pasted text #1 +40 lines]"), "Commit push")
-	(True, True)
-	>>> holds(f"{PROMPT} Commit push\\n" + box.format(""), "Commit push")
-	False
-	"""
-	box, start = prompt_box(screen) or "", text.strip()[:TYPED_START].partition("\n")[0].rstrip()
-	return PASTED in box or (bool(start) and start in box)
 
 
 def asks(screen: str) -> bool:

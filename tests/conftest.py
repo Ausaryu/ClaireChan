@@ -23,7 +23,7 @@ import clairechan.config
 from clairechan import i18n, loopback, matrix, modules
 from clairechan.app.sessions import session
 from clairechan.app.sessions.stream import StreamSession
-from clairechan.claude_code import catalog, hooks, mcp_servers, stream, trust, updates
+from clairechan.claude_code import catalog, hooks, mcp_servers, stream, trust, typist, updates
 from clairechan.config import DEFAULTS, Config
 from clairechan.conversations import accounts, registry, usage_log
 from clairechan.conversations.accounts import Account
@@ -31,7 +31,7 @@ from clairechan.conversations.registry import Conversation
 from clairechan.engines import engine
 from clairechan.hub.server import create_app
 from clairechan.hub.store import Store, database
-from clairechan.hub_protocol import events, sister_asks, sisters
+from clairechan.hub_protocol import events, receipts, sister_asks, sisters
 from clairechan.link import Link
 
 # Constants
@@ -233,6 +233,12 @@ def own_sisters(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
 
 
 @pytest.fixture(autouse=True)
+def own_receipts(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+	""" The prompts a runner took in a file of the test, so that no test meets those of a runner of this machine. """
+	monkeypatch.setattr(receipts, "FILE", tmp_path / "user" / "receipts.json")
+
+
+@pytest.fixture(autouse=True)
 def own_usage_log(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
 	""" The log of what background agents used in a file of the test, so that no test sends the hub the user's own agents. """
 	monkeypatch.setattr(usage_log, "USAGE_LOG", tmp_path / "user" / "usage.jsonl")
@@ -242,4 +248,11 @@ def own_usage_log(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
 def own_modules(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
 	""" The user's data folders in the test's, empty, so that no skin, chime or character of the user's reaches a test. """
 	monkeypatch.setattr(modules, "USER_MODULES", tmp_path / "modules")
+
+
+@pytest.fixture(autouse=True)
+def quick_typist(monkeypatch: pytest.MonkeyPatch) -> None:
+	""" Texts are typed into the fake terminals without the waits a real one needs. """
+	for name, seconds in (("CLEARED_S", 0.0), ("DRAWN_S", 0.5), ("SETTLE_S", 0.0), ("AGAIN_S", 0.05), ("GONE_S", 0.05)):
+		monkeypatch.setattr(typist, name, seconds)
 

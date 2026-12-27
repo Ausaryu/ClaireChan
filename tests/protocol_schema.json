@@ -102,6 +102,25 @@
 				"title": "Dropped",
 				"type": "object"
 			},
+			"Follow": {
+				"description": "The conversation the client shows, whose texts it is told as they are written, none when it is empty. ",
+				"properties": {
+					"conversation": {
+						"default": "",
+						"type": "string"
+					},
+					"kind": {
+						"enum": [
+							"follow"
+						]
+					}
+				},
+				"required": [
+					"kind"
+				],
+				"title": "Follow",
+				"type": "object"
+			},
 			"Limits": {
 				"description": "The user asked for the plan limits now. ",
 				"properties": {
@@ -260,7 +279,7 @@
 				"type": "object"
 			},
 			"Picture": {
-				"description": "A picture pasted into a prompt. ",
+				"description": "A picture pasted into a prompt: its media type, and its bytes in base64. ",
 				"properties": {
 					"data": {
 						"type": "string"
@@ -330,6 +349,10 @@
 						"type": "string"
 					},
 					"effort": {
+						"default": "",
+						"type": "string"
+					},
+					"id": {
 						"default": "",
 						"type": "string"
 					},
@@ -584,6 +607,10 @@
 					"conversation": {
 						"type": "string"
 					},
+					"id": {
+						"default": "",
+						"type": "string"
+					},
 					"kind": {
 						"enum": [
 							"verdict"
@@ -661,6 +688,9 @@
 					"$ref": "#/$defs/Speak"
 				},
 				{
+					"$ref": "#/$defs/Follow"
+				},
+				{
 					"$ref": "#/$defs/Unqueue"
 				},
 				{
@@ -733,6 +763,7 @@
 					"context": "#/$defs/Context",
 					"delete": "#/$defs/Delete",
 					"dismiss": "#/$defs/Dismiss",
+					"follow": "#/$defs/Follow",
 					"limits": "#/$defs/Limits",
 					"locate": "#/$defs/Locate",
 					"matrix_set": "#/$defs/MatrixSet",
@@ -1932,6 +1963,9 @@
 			"Queue": {
 				"description": "The prompts waiting in a conversation, and whether the runner they wait for is late. ",
 				"properties": {
+					"busy": {
+						"type": "boolean"
+					},
 					"conversation": {
 						"type": "string"
 					},
@@ -1954,34 +1988,73 @@
 					"kind",
 					"conversation",
 					"items",
-					"late"
+					"late",
+					"busy"
 				],
 				"title": "Queue",
 				"type": "object"
 			},
 			"Queued": {
-				"description": "A prompt waiting for its conversation's turn or its runner, as a client shows it. ",
+				"description": "A prompt that is not in its conversation's history yet, as a client shows it below. ",
 				"properties": {
-					"held": {
-						"type": "boolean"
+					"at": {
+						"type": "number"
 					},
 					"id": {
 						"type": "integer"
 					},
 					"images": {
-						"type": "integer"
+						"items": {
+							"type": "string"
+						},
+						"type": "array"
+					},
+					"prompt": {
+						"type": "string"
+					},
+					"state": {
+						"type": "string"
 					},
 					"text": {
+						"type": "string"
+					},
+					"why": {
 						"type": "string"
 					}
 				},
 				"required": [
 					"id",
+					"prompt",
 					"text",
 					"images",
-					"held"
+					"state",
+					"at",
+					"why"
 				],
 				"title": "Queued",
+				"type": "object"
+			},
+			"Received": {
+				"description": "The hub has this prompt or verdict of the client, which stops sending it again. ",
+				"properties": {
+					"conversation": {
+						"type": "string"
+					},
+					"kind": {
+						"enum": [
+							"received"
+						]
+					},
+					"prompt": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"kind",
+					"prompt",
+					"conversation"
+				],
+				"title": "Received",
 				"type": "object"
 			},
 			"Remove": {
@@ -2226,6 +2299,33 @@
 				],
 				"title": "Working",
 				"type": "object"
+			},
+			"Writing": {
+				"description": "The text the conversation is writing, told to the clients that show it: what follows what they have when `more`,\nelse all of it. An `event` that changes it carries what is left of it in its `writing`. ",
+				"properties": {
+					"conversation": {
+						"type": "string"
+					},
+					"kind": {
+						"enum": [
+							"writing"
+						]
+					},
+					"more": {
+						"type": "boolean"
+					},
+					"text": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"kind",
+					"conversation",
+					"text",
+					"more"
+				],
+				"title": "Writing",
+				"type": "object"
 			}
 		},
 		"schema": {
@@ -2255,6 +2355,9 @@
 					"$ref": "#/$defs/Queue"
 				},
 				{
+					"$ref": "#/$defs/Received"
+				},
+				{
 					"$ref": "#/$defs/Runners"
 				},
 				{
@@ -2277,6 +2380,9 @@
 				},
 				{
 					"$ref": "#/$defs/Event"
+				},
+				{
+					"$ref": "#/$defs/Writing"
 				},
 				{
 					"$ref": "#/$defs/Maps"
@@ -2311,12 +2417,14 @@
 					"maps": "#/$defs/Maps",
 					"matrix": "#/$defs/Matrix",
 					"queue": "#/$defs/Queue",
+					"received": "#/$defs/Received",
 					"runners": "#/$defs/Runners",
 					"sign_in_status": "#/$defs/SignInStatus",
 					"takeover": "#/$defs/Takeover",
 					"usage": "#/$defs/Usage",
 					"voice": "#/$defs/Voice",
-					"work": "#/$defs/Working"
+					"work": "#/$defs/Working",
+					"writing": "#/$defs/Writing"
 				},
 				"propertyName": "kind"
 			}
@@ -2879,6 +2987,9 @@
 							},
 							{
 								"$ref": "#/$defs/Live"
+							},
+							{
+								"$ref": "#/$defs/Writing"
 							}
 						],
 						"discriminator": {
@@ -2900,7 +3011,8 @@
 								"thought": "#/$defs/Thought",
 								"tool": "#/$defs/Tool",
 								"usage": "#/$defs/Usage",
-								"waiting": "#/$defs/Waiting"
+								"waiting": "#/$defs/Waiting",
+								"writing": "#/$defs/Writing"
 							},
 							"propertyName": "kind"
 						}
@@ -3055,7 +3167,7 @@
 				"type": "object"
 			},
 			"Limits": {
-				"description": "How much of its windows the account used, and whether its calls still pass. ",
+				"description": "How much of its windows the account used, whether its calls still pass, and when each window resets, in Unix seconds. ",
 				"properties": {
 					"account": {
 						"type": "string"
@@ -3292,7 +3404,7 @@
 				"type": "object"
 			},
 			"Picture": {
-				"description": "A picture pasted into a prompt. ",
+				"description": "A picture pasted into a prompt: its media type, and its bytes in base64. ",
 				"properties": {
 					"data": {
 						"type": "string"
@@ -3549,6 +3661,42 @@
 				"title": "SignInStatus",
 				"type": "object"
 			},
+			"Taken": {
+				"description": "The `prompts` the machine has, which it gives their session whatever becomes of the connection. ",
+				"properties": {
+					"cut": {
+						"default": [],
+						"items": {
+							"type": "string"
+						},
+						"type": "array"
+					},
+					"done": {
+						"default": [],
+						"items": {
+							"type": "string"
+						},
+						"type": "array"
+					},
+					"kind": {
+						"enum": [
+							"taken"
+						]
+					},
+					"prompts": {
+						"default": [],
+						"items": {
+							"type": "string"
+						},
+						"type": "array"
+					}
+				},
+				"required": [
+					"kind"
+				],
+				"title": "Taken",
+				"type": "object"
+			},
 			"Task": {
 				"description": "A background command, its times in seconds since 1970, `ended` being 0 while it runs. ",
 				"properties": {
@@ -3747,6 +3895,29 @@
 				"title": "Uncopy",
 				"type": "object"
 			},
+			"Untaken": {
+				"description": "The machine could not give a prompt to its session, for the reason in `text`: the hub sends it again later. ",
+				"properties": {
+					"kind": {
+						"enum": [
+							"untaken"
+						]
+					},
+					"prompt": {
+						"type": "string"
+					},
+					"text": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"kind",
+					"prompt",
+					"text"
+				],
+				"title": "Untaken",
+				"type": "object"
+			},
 			"Usage": {
 				"description": "What a turn used, the size of the conversation after it, and the model and account that ran it. ",
 				"properties": {
@@ -3859,6 +4030,29 @@
 				],
 				"title": "Waiting",
 				"type": "object"
+			},
+			"Writing": {
+				"description": "The text a conversation's agent is writing: what follows its `start` first characters, as far as it went. ",
+				"properties": {
+					"kind": {
+						"enum": [
+							"writing"
+						]
+					},
+					"start": {
+						"default": 0,
+						"type": "integer"
+					},
+					"text": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"kind",
+					"text"
+				],
+				"title": "Writing",
+				"type": "object"
 			}
 		},
 		"schema": {
@@ -3915,6 +4109,12 @@
 					"$ref": "#/$defs/Transcribed"
 				},
 				{
+					"$ref": "#/$defs/Taken"
+				},
+				{
+					"$ref": "#/$defs/Untaken"
+				},
+				{
 					"$ref": "#/$defs/Event"
 				}
 			],
@@ -3934,9 +4134,11 @@
 					"mcp_answer": "#/$defs/McpAnswer",
 					"mirror": "#/$defs/Mirror",
 					"sign_in_status": "#/$defs/SignInStatus",
+					"taken": "#/$defs/Taken",
 					"tasks": "#/$defs/Tasks",
 					"transcribed": "#/$defs/Transcribed",
 					"uncopy": "#/$defs/Uncopy",
+					"untaken": "#/$defs/Untaken",
 					"video_piece": "#/$defs/VideoPiece"
 				},
 				"propertyName": "kind"
@@ -4042,9 +4244,17 @@
 				"type": "object"
 			},
 			"ChildPrompt": {
-				"description": "A message to type into a sister session, which only the PC runs. ",
+				"description": "A message to type into a sister session, its `id` for the receipt. One first sent `ago` seconds ago may be typed already. ",
 				"properties": {
+					"ago": {
+						"default": 0.0,
+						"type": "number"
+					},
 					"conversation": {
+						"type": "string"
+					},
+					"id": {
+						"default": "",
 						"type": "string"
 					},
 					"images": {
@@ -4338,6 +4548,28 @@
 				"title": "Focus",
 				"type": "object"
 			},
+			"Followed": {
+				"description": "The conversations the clients show now, the only ones whose texts a machine tells as they are written.\nTold at each change, and to a machine that connects. ",
+				"properties": {
+					"conversations": {
+						"items": {
+							"type": "string"
+						},
+						"type": "array"
+					},
+					"kind": {
+						"enum": [
+							"followed"
+						]
+					}
+				},
+				"required": [
+					"kind",
+					"conversations"
+				],
+				"title": "Followed",
+				"type": "object"
+			},
 			"Forget": {
 				"description": "The conversation was deleted or moved to another machine: its session here stops. ",
 				"properties": {
@@ -4626,7 +4858,7 @@
 				"type": "object"
 			},
 			"Picture": {
-				"description": "A picture pasted into a prompt. ",
+				"description": "A picture pasted into a prompt: its media type, and its bytes in base64. ",
 				"properties": {
 					"data": {
 						"type": "string"
@@ -4685,7 +4917,7 @@
 				"type": "object"
 			},
 			"Prompt": {
-				"description": "A prompt for a conversation, with the history a session that cannot resume it is told first. ",
+				"description": "A prompt for a conversation, its `id` for the receipt, with the history a session that cannot resume it is told first. ",
 				"properties": {
 					"account": {
 						"default": "",
@@ -4711,6 +4943,10 @@
 						"type": "string"
 					},
 					"history": {
+						"default": "",
+						"type": "string"
+					},
+					"id": {
 						"default": "",
 						"type": "string"
 					},
@@ -5128,6 +5364,9 @@
 				},
 				{
 					"$ref": "#/$defs/Promote"
+				},
+				{
+					"$ref": "#/$defs/Followed"
 				}
 			],
 			"discriminator": {
@@ -5145,6 +5384,7 @@
 					"copy_wanted": "#/$defs/CopyWanted",
 					"deleted": "#/$defs/Deleted",
 					"focus": "#/$defs/Focus",
+					"followed": "#/$defs/Followed",
 					"forget": "#/$defs/Forget",
 					"limits": "#/$defs/Limits",
 					"locate": "#/$defs/Locate",

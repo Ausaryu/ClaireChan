@@ -1,6 +1,5 @@
 """ The conversations the hub keeps, and what was said in each. """
 # Imports
-import base64
 import re
 import time
 import uuid
@@ -13,7 +12,6 @@ from stouputils.typing import JsonDict
 from clairechan.hub.store.files import Files
 from clairechan.hub_protocol import to_runner
 from clairechan.hub_protocol.handoff import handoff
-from clairechan.hub_protocol.pictures import IMAGE_TYPES
 
 # Constants
 PAGE_TURNS: int = 15
@@ -223,9 +221,8 @@ class Conversations(Files):
 				continue
 
 			for name in event.get("images", []):
-				if path := self.image(name):
-					media = next(key for key, ext in IMAGE_TYPES.items() if name.endswith("." + ext))
-					images.append(to_runner.Picture(type=media, data=base64.b64encode(path.read_bytes()).decode()))
+				if found := self.pictures([name]):
+					images += found
 					turns.append(("Image", f"{len(images)} ({name})"))
 
 		return handoff(turns), images
