@@ -147,6 +147,21 @@ def test_a_sister_session_at_rest_becomes_a_conversation_from_its_header(chrome:
 		assert "Skills pack" not in str(page.run("document.querySelector('#children').textContent"))
 
 
+def test_what_a_sister_session_was_told_stays_open_until_the_user_folds_it(chrome: Devtools) -> None:
+	history: list[JsonDict] = [*HISTORY, {"id": 0.7, "kind": "prompt", "text": "Now the tests.\n" * 30, "at": 3}]
+	server = serve({"/api/conversations/child-1/events": history}, MOCK)
+	cards = "[...document.querySelectorAll('#thread .child-prompt')].map((card) => card.open)"
+	with opened(chrome, server) as page:
+		start(page, server.server_port, "child-1")
+		page.run(TELL % ("child-1", "{ id: 1, kind: 'reply', text: 'All pass.', at: 4 }"))
+		assert page.run(cards) == [True, True]
+
+		page.run("document.querySelector('#thread .child-prompt summary').click()")
+		eventually(lambda: page.run(cards) == [False, True], "the card to fold")
+		page.run(TELL % ("child-1", "{ id: 2, kind: 'prompt', text: 'Thanks.', at: 5 }"))
+		assert page.run(cards) == [False, True, True]
+
+
 def test_the_end_of_a_background_command_shows_whole_and_an_agent_s_report_folded(chrome: Devtools) -> None:
 	note = "<task-notification>\n<summary>%s</summary>\n%s</task-notification>"
 	ends = (note % ("Background command \"Film\" completed (exit code 0)", ""), note % ("Agent done", "<result>Long.</result>\n"))

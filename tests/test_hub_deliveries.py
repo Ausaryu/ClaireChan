@@ -182,6 +182,8 @@ def test_a_machine_that_comes_back_before_its_dead_connection_closed_holds_nothi
 		# Its app started again meanwhile, and lost the turn
 		with machine(client, pc) as on_pc:
 			assert receive_until(on_pc, "prompt")["id"] == "p1"
+		# Its machine left before it took the prompt, which waits again
+		receive_queue(user, "Range.")
 
 
 @pytest.mark.parametrize("receipt_first", [True, False])

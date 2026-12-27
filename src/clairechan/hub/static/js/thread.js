@@ -146,7 +146,7 @@ function renderEvent(event, next, brief) {
 		case "prompt": {
 			if (event.origin) return written(event);
 			if (FOREIGN.test(event.text || "")) return foreign(event.text);
-			if (isChild(state.current)) return childPrompt(event, !next, event === brief);
+			if (isChild(state.current)) return childPrompt(event, event === brief);
 			const node = element("div", "msg mine");
 			if (event.images?.length) node.append(pictureRow(event.images));
 			const text = event.text || "";
@@ -304,11 +304,11 @@ function written(event) {
 	return rich(node, event.text || "");
 }
 
-// What Claire, or the user from the PC, told a child session: a card as another session's message is, open when it is the last event
-function childPrompt(event, last, first) {
+// What Claire, or the user, told a child session: a card open until the user folds it
+function childPrompt(event, first) {
 	const node = element("details", "msg agent child-prompt");
 	const key = `${state.current}:told:${event.at}`;
-	node.open = unfolded.get(key) ?? last;
+	node.open = unfolded.get(key) ?? true;
 	node.ontoggle = () => unfolded.set(key, node.open);
 	node.append(element("summary", "", t(first ? "childBrief" : "childPrompt")));
 	let text = event.text || "";

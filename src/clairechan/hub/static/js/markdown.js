@@ -46,7 +46,7 @@ export function foreign(text) {
 		rest += text.slice(last, match.index);
 		last = match.index + whole.length;
 		const part = foreignPart(tag, attributes, body);
-		const node = element("details", "msg agent");
+		const node = element("details", tag === "cross-session-message" ? "msg agent from-session" : "msg agent");
 		node.open = part.open;
 		node.append(element("summary", "", part.title));
 		cards.push(part.text ? rich(node, part.text) : node);

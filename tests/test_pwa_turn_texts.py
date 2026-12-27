@@ -61,3 +61,27 @@ def test_a_cut_turn_the_app_takes_up_again_is_not_shown_as_a_sister_sessions_rep
 		labels = phone.run("[...document.querySelectorAll('.written .from span')].map((node) => node.textContent)")
 		assert labels == ["Sister session", "Cut turn taken up again"]
 
+
+def test_a_message_of_another_session_looks_like_the_app_s_own_and_folds_and_a_background_task_does_not_stand_out(
+	chrome: Devtools,
+) -> None:
+	texts = (
+		'<cross-session-message from="uds:1" from-name="Perks">\nI commit in **ten** minutes.\n</cross-session-message>',
+		"<task-notification>\n<summary>Tests passed</summary>\n</task-notification>",
+	)
+	history: list[JsonDict] = [{"id": at, "kind": "prompt", "text": text, "at": at} for at, text in enumerate(texts, start=14)]
+	again: JsonDict = {"id": 13, "kind": "prompt", "text": "Go on with that turn.", "origin": "app", "at": 13}
+	with driven(chrome, [again, *history], ".written", touch=True) as phone:
+		look = """[...document.querySelectorAll('#thread .msg')].map((node) => {
+			const [card, title] = [getComputedStyle(node), getComputedStyle(node.firstChild)];
+			return [card.backgroundColor, card.color, card.borderLeft, card.borderRadius, title.color, title.fontSize].join();
+		})"""
+		app, session, task = phone.run(look)  # type: ignore[misc]
+		assert session == app != task
+		assert phone.run("document.querySelector('.from-session summary').textContent") == "From the session Perks"
+
+		shown = "document.querySelector('.from-session p').checkVisibility({ contentVisibilityAuto: true })"
+		assert phone.run(shown)
+		phone.run("document.querySelector('.from-session summary').click()")
+		eventually(lambda: not phone.run(shown), "the card to fold")
+
