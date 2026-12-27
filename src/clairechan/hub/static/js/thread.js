@@ -16,7 +16,7 @@ import { machineCards, machineName } from "./machines.js";
 import { markWaiting } from "./waiting.js";
 import { earlier, isBusy, isChild, prompt, title } from "./conversations.js";
 import { duration } from "./call.js";
-import { writingNode } from "./writing.js";
+import { ending, writingNode } from "./writing.js";
 
 // What the turn never tells while a permission request waits. A tool call proves nothing: Claude runs some side by side.
 // A text proves something only after a tool's result: the one written just before a request can be told after it
@@ -79,6 +79,8 @@ export function renderThread(append = false) {
 		tools = [];
 		const called = CALLED.has(event.kind);
 		if (!called && (!waiting.length || event === waiting[0])) tail = { history, start: start + index, kept: kept + nodes.length };
+		// The text being written stands for it until all of it shows
+		if (event === last && ending()) return;
 		const next = events.slice(index + 1).find((each) => !CALLED.has(each.kind));
 		const node = event.kind === "asked"
 			? renderAsk(event, waiting.includes(event), expired.has(event.request))

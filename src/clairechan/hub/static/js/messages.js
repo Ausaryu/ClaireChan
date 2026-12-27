@@ -16,7 +16,7 @@ import { drop, flush, onReceived } from "./outbox.js";
 import { renderTools } from "./settings.js";
 import { followMessages } from "./session-messages.js";
 import { listen, say } from "./voice.js";
-import { onWriting } from "./writing.js";
+import { onWriting, take } from "./writing.js";
 import { onHello, onMapChanged, onMaps } from "./maps/page.js";
 import { followLive, onLiveHello } from "./live/page.js";
 import { onDismissed } from "./live/model.js";
@@ -231,7 +231,7 @@ function onChild(message, before) {
 
 // A step that tells a text whole says what is still being written after it, so that the one takes the place of the other at once
 function onEvent({ conversation: id, event }) {
-	if ("writing" in event && id === state.current) state.writing = { conversation: id, text: event.writing };
+	if ("writing" in event && id === state.current) take(id, event.writing);
 	delete event.writing;
 	followLive(id, event);
 	// While the history loads, it shows with it

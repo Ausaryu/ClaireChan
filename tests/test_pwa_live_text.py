@@ -64,6 +64,7 @@ def test_a_text_grows_as_it_is_written_and_looks_the_same_once_the_reply_tells_i
 		phone.run("window.__first = document.querySelector('.writing').firstElementChild")
 		for start in range(60, len(TEXT), 7):
 			write(phone, TEXT[start:start + 7], more=True)
+		eventually(lambda: "That is all." in str(phone.run(WRITTEN)), "the text to unroll")
 		assert phone.run("window.__first.isConnected"), "a block already written was drawn again"
 		assert "Writing" in str(phone.run("document.querySelector('.typing').innerText"))
 		written = blocks(phone, "writing")
@@ -116,7 +117,26 @@ def test_the_page_asks_for_the_texts_of_the_conversation_it_shows_and_for_none_w
 		write(phone, "Another")
 		tell(phone, {"kind": "writing", "conversation": "c2", "text": "Elsewhere", "more": False})
 		write(phone, " one.", more=True)
-		assert phone.run(WRITTEN) == ["Another one."]
+		eventually(lambda: phone.run(WRITTEN) == ["Another one."], "the text to unroll")
+
+
+def test_a_piece_unrolls_little_by_little_even_once_the_reply_told_it_whole(chrome: Devtools) -> None:
+	text = " ".join(f"word{number}" for number in range(120))
+	shown = "(document.querySelector('.msg.writing')?.innerText || '').length"
+	replied = "[...document.querySelectorAll('.msg.hers')].at(-1).textContent.includes('word119')"
+	with answering(chrome) as phone:
+		write(phone, "")
+		phone.run(f"window.__seen = []; window.__watch = setInterval(() => window.__seen.push({shown}), 40)")
+		write(phone, text)
+		step(phone, 21, "reply", text, writing="")
+		assert not phone.run(replied), "the reply shows whole before its text unrolled"
+		eventually(lambda: phone.run(replied), "the reply to take the place of the text")
+
+		seen: list[int] = phone.run("clearInterval(window.__watch), window.__seen.filter(Boolean)")  # type: ignore[assignment]
+		assert len(set(seen)) > 8
+		assert seen == sorted(seen)
+		assert phone.run(WRITTEN) == []
+		assert phone.run("[...document.querySelectorAll('.msg.hers')].at(-1).querySelector('p').innerText") == text
 
 
 def test_a_text_told_whole_after_the_next_one_began_leaves_that_one_being_written(chrome: Devtools) -> None:
@@ -126,5 +146,5 @@ def test_a_text_told_whole_after_the_next_one_began_leaves_that_one_being_writte
 		texts = "[...document.querySelectorAll('.msg.interim')].map((node) => node.querySelector('p').innerText)"
 		assert phone.run(texts) == ["I read the code.", "It is"]
 		write(phone, " fine.", more=True)
-		assert phone.run(WRITTEN) == ["It is fine."]
+		eventually(lambda: phone.run(WRITTEN) == ["It is fine."], "the text to unroll")
 
