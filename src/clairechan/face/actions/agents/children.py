@@ -59,8 +59,6 @@ class Children(QObject):
 	""" A child did not take what the hub asked of it, with its conversation on the hub and why. """
 	dreaming = Signal()
 	""" The dream of the shared memory is now watched: it runs. """
-	written = Signal(str)
-	""" What a child writes to the assistant the user talks to. """
 
 	def __init__(self) -> None:
 		super().__init__()

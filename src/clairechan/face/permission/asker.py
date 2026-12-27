@@ -243,16 +243,16 @@ class Asker(QObject):
 		self.settle()
 
 	def on_settled(self, number: int) -> None:
-		""" A request was answered on another device, such as the phone. """
-		self.drop(number, tr("Answered from your phone.", "Répondu depuis ton téléphone."))
+		""" A request was answered on the hub, from the phone or the PC's browser. """
+		self.drop(number, tr("Answered on the hub.", "Répondu sur le hub."))
 
 	def on_expired(self, number: int, *, left_open: bool) -> to_face.Permission | None:
 		""" A request stops being asked, refused or left open in Claude Code's dialog, which takes the keys until it is answered
 		on another device. Gives the request, if she knew it. """
 		if left_open:
 			bubble = tr(
-				"No answer: answer it in the session or on your phone.",
-				"Pas de réponse : réponds dans la session ou sur ton téléphone.",
+				"No answer: answer it in the session or on the hub.",
+				"Pas de réponse : réponds dans la session ou sur le hub.",
 			)
 		else:
 			bubble = tr("No answer, so I refused it.", "Pas de réponse, alors j'ai refusé.")

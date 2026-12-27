@@ -2,6 +2,7 @@
 # Imports
 from typing import TYPE_CHECKING
 
+from clairechan.claude_code import peers, terminal
 from clairechan.conversations.registry import Conversation, full_listing, name, pick
 from clairechan.i18n import tr
 
@@ -10,9 +11,11 @@ if TYPE_CHECKING:
 
 
 # Functions
-def answer(core: Core, op: str, value: str) -> str:
-	""" Lists, starts, picks or renames a conversation, and returns what she says about it. """
+def answer(core: Core, op: str, value: str, text: str = "") -> str:
+	""" Lists, starts, picks, renames or writes `text` to a conversation, and returns what she says about it. """
 	match op:
+		case "tell":
+			return tell(core, value, text)
 		case "new":
 			conversation = core.registry.add(value)
 			core.refocus()
@@ -58,6 +61,26 @@ def find(core: Core, spoken_name: str) -> Conversation | None:
 	others = core.hub.others()
 	index = pick(spoken_name, [entry.title for entry in others], offset=len(core.registry.conversations))
 	return None if index is None else core.hub.take(others[index])
+
+
+def tell(core: Core, to: str, text: str) -> str:
+	""" Gives a message to the one conversation its sender names, by its title, its id or its session's name.
+	Returns why it was not given, empty when it was: it never goes to another one instead. """
+	known = [each for each in core.registry.conversations if not each.blank]
+	found = [
+		each for each in known
+		if to in (each.id, name(each)) or peers.reaches(to, each.named or terminal.session_name(each.title), each.link)
+	]
+	if len(found) == 1:
+		if found[0].parent:
+			core.sisters.waiting_sisters.add(found[0].id)
+		core.type(text, "child", found[0])
+		return ""
+	choices = ", ".join(f"{name(each)} ({each.id})" for each in known)
+	return tr(
+		f'Not sent, {len(found)} conversations are called "{to}". Choose who it is for, by id if need be: {choices}',
+		f"Pas envoyé, {len(found)} conversations s'appellent « {to} ». Choisis à qui il s'adresse, par son id au besoin : {choices}",
+	)
 
 
 def listing(core: Core) -> str:

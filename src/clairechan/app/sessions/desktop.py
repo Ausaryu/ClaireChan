@@ -10,12 +10,14 @@ from clairechan.app.sessions.session import Session
 from clairechan.app.sessions.stream import StreamSession
 from clairechan.claude_code import Choice, hooks as claude_hooks, is_claude, peers, stream
 from clairechan.claude_code.thinking import Thought
+from clairechan.conversations import registry
 from clairechan.conversations.accounts import Account
 from clairechan.conversations.registry import Conversation
 from clairechan.engines.codex_process import CodexProcess
 from clairechan.engines.engine import Engine, Told
 from clairechan.hub_protocol import to_hub
 from clairechan.hub_protocol.handoff import handoff
+from clairechan.hub_protocol.session_messages import started_by
 from clairechan.link import PEER, to_face
 
 if TYPE_CHECKING:
@@ -28,6 +30,8 @@ IDLE_CLOSE_S: float = 30 * 60.0
 
 def session_tool(core: Core, session: Session, name: str, args: dict[str, object]) -> str | CodexProcess | None:
 	conversation = session.conversation
+	if name == "child_session" and args.get("brief"):
+		args["brief"] = f"{args['brief']}{started_by(registry.name(conversation), conversation.id)}"
 	match name:
 		case "child_session" if args["engine"] == "codex":
 			return core.sisters.launch_sister(conversation.id, args)

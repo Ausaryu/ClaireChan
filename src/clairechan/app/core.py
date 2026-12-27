@@ -117,8 +117,8 @@ class Core(QObject):
 			case to_core.Compact():
 				if session := self.sessions.get(self.registry.focused):
 					session.compact()
-			case to_core.Converse(ask=ask, op=op, value=value):
-				PEER.send(Reply(to=ask, text=spoken_conversations.answer(self, op, value)))
+			case to_core.Converse(ask=ask, op=op, value=value, text=text):
+				PEER.send(Reply(to=ask, text=spoken_conversations.answer(self, op, value, text)))
 			case to_core.Say(text=text, style=style):
 				self.voice.say(text, style)
 			case to_core.Hush():
@@ -198,8 +198,8 @@ class Core(QObject):
 	def focused(self) -> Session:
 		return self.session_of(self.registry.current())
 
-	def type(self, text: str, origin: str = "") -> None:
-		conversation = self.registry.current()
+	def type(self, text: str, origin: str = "", to: Conversation | None = None) -> None:
+		conversation = to or self.registry.current()
 		if text.startswith("/model ") and desktop.pick_model(self, conversation, text.removeprefix("/model ")):
 			return
 		if not conversation.title and not origin and not text.startswith("/"):
@@ -212,7 +212,7 @@ class Core(QObject):
 			self.hub.expect(conversation, text, origin)
 
 		previous = self.pool.find(conversation.account).engine
-		session = self.focused()
+		session = self.session_of(conversation)
 		if previous != session.account.engine:
 			text = handoff(self.turns.get(conversation.id, [])) + text
 		self.cut.asked(conversation, text)

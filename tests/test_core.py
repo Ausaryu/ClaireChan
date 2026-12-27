@@ -15,7 +15,7 @@ from clairechan import matrix
 from clairechan.app import spoken_conversations
 from clairechan.app.hub_link.bridge import HubBridge
 from clairechan.app.hub_link.link import HubLink
-from clairechan.app.sessions import session
+from clairechan.app.sessions import desktop, session
 from clairechan.claude_code import hooks, mcp_servers, stream
 from clairechan.claude_code.thinking import Thought
 from clairechan.conversations.accounts import Account, Pool
@@ -341,12 +341,13 @@ def test_a_codex_sister_reports_back_to_the_parent_in_the_same_folder(core: tupl
 		"name": "Review", "brief": "Check the change", "folder": str(tmp_path), "effort": "high", "context": 120_000,
 	})
 	assert task["engine"] == "codex"
-	core_.sisters.launch_sister(parent.conversation.id, task)
+	desktop.session_tool(core_, parent, "child_session", task)
 	child = next(entry for entry in core_.registry.conversations if entry.parent)
 	assert child.cwd == str(tmp_path.resolve()) and child.model == "gpt-6.10-astra"
 	assert child.reviewer == "auto_review" and child.account == "plus"
 	assert child.autocompact == 120_000
-	assert fake(core_.sessions[child.id]).sent == ["Check the change"]
+	[brief] = fake(core_.sessions[child.id]).sent
+	assert brief.startswith("Check the change") and parent.conversation.id in brief
 	assert core_.registry.focused == parent.conversation.id
 	core_.on_hook(child.id, event("Stop", last_assistant_message="Looks good"))
 	assert fake(parent).sent[-1].endswith("Looks good")

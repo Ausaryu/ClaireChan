@@ -2,22 +2,31 @@
 # Imports
 import asyncio
 import json
+from concurrent.futures import Future
 from pathlib import Path
 
+import claude_hooks
 import pytest
 from fastapi.testclient import TestClient
+from pc_core import fake, started_core
+from PySide6.QtWidgets import QApplication
 from stouputils.typing import JsonDict
 
+from clairechan.app import spoken_conversations
+from clairechan.app.hub_link.bridge import HubBridge
+from clairechan.app.hub_link.link import HubLink
 from clairechan.claude_code import hooks, stream
 from clairechan.claude_code.progress import Progress, Prompt
 from clairechan.codex import protocol
 from clairechan.conversations.accounts import Account
 from clairechan.engines.engine import Told
 from clairechan.engines.process import Process
+from clairechan.face.actions import base, find
 from clairechan.hub.store import Conversation, Store
 from clairechan.hub.store.session_messages import SessionMessage
 from clairechan.hub_protocol import to_hub
-from clairechan.hub_protocol.session_messages import sister_prompt
+from clairechan.hub_protocol.session_messages import session_prompt
+from clairechan.link import to_core
 
 # Constants
 LONG: str = "Le build est fini. " * 30
@@ -132,11 +141,69 @@ def test_a_message_that_did_not_leave_is_listed_with_its_reason_beside_the_one_t
 	assert [each.refused for each in told.session_messages()] == ["No agent is reachable.", ""]
 
 
+def test_a_sister_writes_to_the_conversation_it_names_closed_or_not_and_to_none_by_default(
+	app: QApplication, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+	core, peer = started_core(tmp_path, monkeypatch)
+	active = core.focused()
+	for conversation, title in (("c1", "Site"), ("c2", "Twin"), ("c3", "Twin")):
+		core.registry.adopt(conversation, title)
+
+	def ask(message: to_core.Converse) -> Future[object]:
+		core.on_message(message)
+		answer: Future[object] = Future()
+		answer.set_result(peer.sent[-1])
+		return answer
+
+	monkeypatch.setattr(base.PEER, "ask", ask)
+	written = {"name": "Review", "message": "Done."}
+	for to in ("Site", "c1", "ClaireChan - Site [c4e078]"):
+		find("tell_assistant").run({"to": to, **written})
+	assert fake(core.sessions["c1"]).sent == [session_prompt("Review", "Done.")] * 3
+
+	# Without `to`, as a session that read the tools of an earlier version calls it
+	for arguments in ({"to": "Twin"}, {"to": "Sit"}, {}):
+		with pytest.raises(ValueError, match=r"Not sent.*Site \(c1\), Twin \(c3\), Twin \(c2\)"):
+			find("tell_assistant").run({**arguments, **written})
+	assert list(core.sessions) == [active.conversation.id, "c1"] and not fake(active).sent
+
+
+def test_a_codex_sister_written_to_at_work_or_at_rest_answers_the_conversation_that_started_it(
+	app: QApplication, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+	core, _peer = started_core(tmp_path, monkeypatch)
+	core.pool.accounts.append(Account("plus", tmp_path, engine="codex"))
+	link = HubLink("token", "wss://hub.test/ws/runner", local=tmp_path)
+	monkeypatch.setattr(link, "send", list[to_hub.Frame]().append)
+	core.hub = HubBridge(link, core)
+	core.registry.current().title = "Site"
+	parent = core.focused()
+	brief = {"name": "Review", "brief": "Check", "folder": str(tmp_path), "model": "gpt-6.3-astra"}
+	core.sisters.launch_sister(parent.conversation.id, brief)
+	sister = next(each for each in core.registry.conversations if each.parent)
+
+	def answered(text: str) -> bool:
+		core.on_hook(sister.id, claude_hooks.event("Stop", last_assistant_message=text))
+		reported = fake(parent).sent[-1].endswith(text)
+		core.on_hook(parent.conversation.id, claude_hooks.event("Stop", last_assistant_message="Read."))
+		return reported
+
+	core.on_hook(sister.id, claude_hooks.event("UserPromptSubmit", prompt="Check"))
+	assert not spoken_conversations.answer(core, "tell", sister.id, "Check the tests")
+	assert fake(core.sessions[sister.id]).sent == ["Check"]
+	assert answered("Checked.") and fake(core.sessions[sister.id]).sent == ["Check", "Check the tests"]
+	assert answered("Tests checked.")
+
+	assert not spoken_conversations.answer(core, "tell", "Review", "Check the docs")
+	assert answered("Docs checked.")
+	assert not answered("What the user asked it on the hub.")
+
+
 @pytest.mark.parametrize("tool", ["mcp__clairechan__tell_assistant", "clairechan.tell_assistant"])
 def test_what_a_sister_session_writes_to_the_assistant_is_a_message_but_its_report_is_not(told: Store, tool: str) -> None:
-	told.add_event("tests", "tool", {"tool": tool, "input": {"name": "Suite", "message": "Un test échoue."}})
-	assert lines(told.session_messages()) == [("Tests", "", "Un test échoue.")]
-	told.add_event("site", "prompt", {"text": sister_prompt("Suite", "Un test échoue."), "origin": "child"})
+	told.add_event("tests", "tool", {"tool": tool, "input": {"to": "site", "name": "Suite", "message": "Un test échoue."}})
+	assert lines(told.session_messages()) == [("Tests", "Site", "Un test échoue.")]
+	told.add_event("site", "prompt", {"text": session_prompt("Suite", "Un test échoue."), "origin": "child"})
 	told.add_event("site", "prompt", {"text": "The sister session Suite is done.", "origin": "child"})
 	assert lines(told.session_messages()) == [("Tests", "Site", "Un test échoue.")]
 

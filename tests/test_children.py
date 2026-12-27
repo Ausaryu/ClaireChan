@@ -16,7 +16,6 @@ from pc_app import sent_by
 from clairechan.claude_code import attached, background, terminal, transcripts
 from clairechan.conversations.accounts import Pool
 from clairechan.face import notices
-from clairechan.face.actions import find
 from clairechan.face.actions.agents import asked, children, ending, service as agents
 from clairechan.face.assistant import Assistant
 from clairechan.hub_protocol import sister_asks, sister_jobs
@@ -435,17 +434,6 @@ def test_a_sister_she_asked_to_be_woken_for_starts_a_turn_with_its_report_alread
 
 	assert [origin for _text, origin in sent] == ["child"]
 	assert "Patch : à appliquer." in sent[0][0]
-
-
-def test_what_a_sister_writes_to_the_assistant_says_it_is_not_the_user() -> None:
-	written: list[str] = []
-	children.CHILDREN.written.connect(written.append)
-	try:
-		find("tell_assistant").run({"name": "MGS review", "message": "The dictation is odd."})
-	finally:
-		children.CHILDREN.written.disconnect(written.append)
-
-	assert written == ["The sister session MGS review writes to you, it is not the user: The dictation is odd."]
 
 
 def test_what_the_user_asked_a_sister_themselves_reaches_her_next_turn_and_is_not_announced(assistant: Assistant) -> None:

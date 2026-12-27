@@ -282,14 +282,14 @@ def test_a_permission_request_of_another_conversation_waits_for_the_one_she_asks
 	assert verdicts(core) == [(first, False), (second, True)]
 
 
-def test_a_permission_answered_on_the_phone_is_no_longer_asked(assistant: Assistant, core: list[to_core.ToCore]) -> None:
+def test_a_permission_answered_on_the_hub_is_no_longer_asked(assistant: Assistant, core: list[to_core.ToCore]) -> None:
 	ask(assistant, "Bash", {"command": "git push"})
 	second = ask(assistant, "Write", {"file_path": "notes.md"}, "Les notes")
 	assistant.permissions.on_settled(second)
 	assert not assistant.permissions.waiting
 	assistant.permissions.on_settled(assistant.permissions.pending.request if assistant.permissions.pending else 0)
 	assert not assistant.asking
-	assert assistant.avatar.bubble.text == "Answered from your phone."
+	assert assistant.avatar.bubble.text == "Answered on the hub."
 	assert verdicts(core) == []
 
 

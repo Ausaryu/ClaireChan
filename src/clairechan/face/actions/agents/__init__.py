@@ -3,9 +3,10 @@
 from clairechan.claude_code import EFFORTS, REPORTS
 from clairechan.face.actions.agents import service as agents
 from clairechan.face.actions.agents.children import CHILDREN
-from clairechan.face.actions.base import Action, Group, Parameter
-from clairechan.hub_protocol.session_messages import sister_prompt
+from clairechan.face.actions.base import Action, Group, Parameter, ask_core
+from clairechan.hub_protocol.session_messages import session_prompt
 from clairechan.i18n import tr
+from clairechan.link import to_core
 
 # Constants
 GROUP: Group = Group("agents", "Agents and sister sessions")
@@ -58,14 +59,20 @@ ACTIONS: list[Action] = [
 	),
 	Action(
 		name="tell_assistant",
-		description="For a sister session only: writes to the assistant the user talks to, who reads it as a turn of their own. "
-		"Use it when asked to send them a message, never SendMessage, whose names do not tell which session is theirs.",
-		run=lambda arguments: tell_assistant(arguments["name"] or "", arguments["message"] or ""),
+		description="Writes to one of the user's conversations or to a Codex sister session, which reads it as a turn of its own, "
+		"at work, at rest or closed. A Codex sister's answer comes to the conversation that started it, as its report did. "
+		"Choose who your message is for: a name that is not that of a single conversation sends nothing, and answers with the list.",
+		run=lambda arguments: tell_assistant(arguments.get("to") or "", arguments["name"] or "", arguments["message"] or ""),
 		parameters={
+			"to": Parameter(
+				"The conversation your message is for: its exact title or its id. A sister's brief ends on the one that started it.",
+				required=True,
+			),
 			"name": Parameter("The short name of your session.", required=True),
 			"message": Parameter("All they need to act, as they have not read your conversation.", required=True),
 		},
 		child=True,
+		threaded=True,
 	),
 	Action(
 		name="agent_usage",
@@ -86,8 +93,13 @@ ACTIONS: list[Action] = [
 
 
 # Functions
-def tell_assistant(name: str, message: str) -> str:
-	""" Has the conversation her voice talks to read what a sister session writes, told it is not the user who speaks. """
-	CHILDREN.written.emit(sister_prompt(name, message))
+def tell_assistant(to: str, name: str, message: str) -> str:
+	""" Has the conversation `to` read what the session `name` writes, told it is not the user who speaks.
+
+	Raises:
+		ValueError: No single conversation is called `to`.
+	"""
+	if refusal := ask_core(to_core.Converse(op="tell", value=to, text=session_prompt(name, message))):
+		raise ValueError(refusal)
 	return tr("Sent.", "Envoyé.")
 

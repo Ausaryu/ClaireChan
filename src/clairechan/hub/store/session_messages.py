@@ -74,7 +74,7 @@ class SessionMessage(msgspec.Struct, frozen=True):
 	receiver: str
 	""" The same for the one it was sent to. """
 	receiver_name: str
-	""" Empty when nothing tells it: the assistant a sister session wrote to, or a session known only by its address. """
+	""" Empty when nothing tells it, such as for a session known only by its address. """
 	text: str
 	refused: str = ""
 	""" Why it did not leave, empty when it did. """
@@ -98,7 +98,7 @@ class Names:
 				sending = by_start[arrival.start]
 				self.known[key_of(sending.other)] = arrival.conversation
 				self.known |= dict.fromkeys((key_of(arrival.other), key_of(arrival.address)), sending.conversation)
-		self.known |= {key_of(each.title): each.id for each in reversed(conversations)}
+		self.known |= {key_of(name): each.id for each in reversed(conversations) for name in (each.title, each.id)}
 		self.known.pop("", None)
 
 	def session(self, other: str) -> tuple[str, str]:

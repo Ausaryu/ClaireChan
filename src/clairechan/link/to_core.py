@@ -74,9 +74,11 @@ class Compact(ToCore, tag="compact"):
 
 
 class Converse(ToCore, tag="conversation"):
-	""" Lists, starts, picks (`switch`) or renames a conversation, as `op` says: the reply says what she says about it. """
+	""" Lists, starts, picks (`switch`), renames or writes `text` to (`tell`) a conversation, as `op` says:
+	the reply says what she says about it. """
 	op: str
 	value: str = ""
+	text: str = ""
 	ask: int = 0
 
 

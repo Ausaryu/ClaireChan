@@ -94,7 +94,6 @@ def run(core: str) -> None:
 	CHILDREN.changed.connect(PEER.send)
 	CHILDREN.asks.connect(partial(notices.tell_sister_asks, assistant))
 	CHILDREN.refused.connect(tell_refused)
-	CHILDREN.written.connect(partial(assistant.turn.queue, origin="child"))
 	CHILDREN.resume()
 	CHILDREN.keep_rescanning()
 	load.keep_journal()

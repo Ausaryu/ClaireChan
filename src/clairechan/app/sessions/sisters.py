@@ -62,7 +62,7 @@ class Sisters:
 		self.core.session_of(child).send(brief)
 		return (
 			f"Started Codex sister {child.title} ({child.id}) on {model or 'account default'}. "
-			"Wait for its report before editing the same files."
+			"Wait for its report before editing the same files. Write to it with tell_assistant, by this id, at work or at rest."
 		)
 
 	def observe(self, child: Conversation, told: Told) -> None:
@@ -104,7 +104,9 @@ class Sisters:
 		return "\n".join(lines)
 
 	def finish_sister(self, child: Conversation, text: str) -> None:
-		self.waiting_sisters.discard(child.id)
+		# A message held during the turn is sent as it ends, and starts another one to report
+		if not ((live := self.core.sessions.get(child.id)) and live.taking):
+			self.waiting_sisters.discard(child.id)
 		if self.core.registry.get(child.parent):
 			report = f"Sister session {child.title} ({child.id}) ended. Review its report and the working tree.\n{text[:12000]}"
 			self.reports.setdefault(child.parent, []).append(report)
