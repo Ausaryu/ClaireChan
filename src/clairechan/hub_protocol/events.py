@@ -38,6 +38,7 @@ def with_pictures(prompt: str, images: Sequence[stream.Image]) -> str:
 	paths: list[str] = []
 	for media_type, data in images:
 		picture = base64.b64decode(data)
+		CAPTURES.mkdir(parents=True, exist_ok=True)
 		path = CAPTURES / f"pasted-{hashlib.sha256(picture).hexdigest()[:16]}.{media_type.rpartition('/')[2]}"
 		path.write_bytes(picture)
 		paths.append(str(path))

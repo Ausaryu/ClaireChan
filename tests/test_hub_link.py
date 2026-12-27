@@ -148,6 +148,7 @@ def bridge(app: QApplication, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
 
 	monkeypatch.setattr(HubLink, "send", send)
 	monkeypatch.setattr(agent_events, "HOME", tmp_path / "home")
+	monkeypatch.setattr(agent_events, "CAPTURES", tmp_path / "captures")
 	core = FakeCore(Registry(tmp_path / "conversations.json", tmp_path / "session_id"))
 	yield HubBridge(link, core), core, sent  # type: ignore[arg-type]
 

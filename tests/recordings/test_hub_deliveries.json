@@ -7,6 +7,7 @@
 		"hub hub>client event/prompt: {conversation: str, event: {at: number, id: number, kind: str, prompt: str, text: str}, kind: str}",
 		"hub hub>client hello: {accounts: {kind: str, names: [], preferred: str}, appearance: {}, busy: [], conversations: [{account: str, account_picked: bool, autocompact: number, child: str, cwd: str, effort: str, id: str, model: str, resume_at: number, reviewer: str, runner: str, session: str, title: str, updated: number}], kind: str, late: [], limits: {}, live: {}, machines: {}, matrix: null, protocol: number, queues: {}, renew: bool, runners: [], speech: bool, voice: str, works: {}}",
 		"hub hub>client queue: {busy: bool, conversation: str, items: [], kind: str, late: bool}",
+		"hub hub>client queue: {busy: bool, conversation: str, items: [{at: number, id: number, images: [], prompt: str, state: str, text: str, why: str}], kind: str, late: bool}",
 		"hub hub>client received: {conversation: str, kind: str, prompt: str}",
 		"hub hub>client runners: {kind: str, runners: [str]}",
 		"hub hub>client voice: {conversation: str, kind: str}",
