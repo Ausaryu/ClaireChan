@@ -149,6 +149,41 @@ def test_a_prompt_whose_agent_stopped_before_answering_is_told_again_once(client
 			assert receive_until(on_pc, "prompt")["id"] == "p2"
 
 
+@pytest.mark.usefixtures("impatient")
+def test_a_prompt_cut_again_and_again_waits_for_the_user_to_send_it(
+	store: Store, client: TestClient, paired: tuple[str, str],
+) -> None:
+	phone, pc = paired
+	with client.websocket_connect(phone) as user, machine(client, pc) as on_pc:
+		user.send_json({"kind": "prompt", "conversation": "c1", "text": "Range.", "id": "p1"})
+		for _ in range(2):
+			assert receive_until(on_pc, "prompt")["id"] == "p1"
+			send(on_pc, Taken(prompts=["p1"]))
+			send(on_pc, Taken(cut=["p1"]))
+			send(on_pc, to_hub.Event(conversation="c1", event=to_hub.Died()))
+		while [item["state"] for item in receive_queue(user, "Range.")] != ["paused"]:
+			pass
+		user.send_json({"kind": "send_now", "conversation": "c1"})
+		assert receive_until(on_pc, "prompt")["id"] == "p1"
+		send(on_pc, Taken(done=["p1"]))
+		receive_queue(user)
+	assert prompts_told(store)[-1] == told_again(["Range."])
+
+
+def test_a_machine_that_comes_back_before_its_dead_connection_closed_holds_nothing_back(
+	client: TestClient, paired: tuple[str, str],
+) -> None:
+	phone, pc = paired
+	with client.websocket_connect(phone) as user, machine(client, pc) as dead:
+		user.send_json({"kind": "prompt", "conversation": "c1", "text": "Range.", "id": "p1"})
+		receive_until(dead, "prompt")
+		send(dead, Taken(prompts=["p1"]))
+		receive_queue(user)
+		# Its app started again meanwhile, and lost the turn
+		with machine(client, pc) as on_pc:
+			assert receive_until(on_pc, "prompt")["id"] == "p1"
+
+
 @pytest.mark.parametrize("receipt_first", [True, False])
 def test_a_prompt_a_turn_ends_without_reading_keeps_the_conversation_at_work_until_the_next_turn_answers_it(
 	store: Store, client: TestClient, paired: tuple[str, str], *, receipt_first: bool,
@@ -269,6 +304,18 @@ def test_send_now_interrupts_the_turn_and_everything_that_waited_for_it_follows(
 			told.append(message.get("event", {}).get("kind", ""))
 		assert "failed" in told
 		assert [receive_until(on_pc, "prompt")["text"] for _ in range(2)] == ["Sans push.", "Et lance les tests."]
+
+
+def test_a_prompt_the_pc_holds_though_nothing_runs_is_let_go_there_before_the_hub_sends_it(
+	client: TestClient, paired: tuple[str, str],
+) -> None:
+	phone, pc = paired
+	with client.websocket_connect(phone) as user, machine(client, pc) as on_pc:
+		on_pc.send_json({"kind": "event", "conversation": "c1", "event": {"kind": "waiting", "text": "Range.", "key": 1}})
+		receive_queue(user, "Range.")
+		user.send_json({"kind": "send_now", "conversation": "c1"})
+		assert receive_until(on_pc, "unqueue") == {"kind": "unqueue", "conversation": "c1", "key": 1}
+		assert receive_until(on_pc, "prompt")["text"] == "Range."
 
 
 @pytest.mark.usefixtures("impatient")

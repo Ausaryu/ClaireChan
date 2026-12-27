@@ -5,6 +5,7 @@ import uuid
 from typing import TYPE_CHECKING
 
 from clairechan.app.sessions import codex
+from clairechan.app.sessions.remote.typed_into import TypedSession
 from clairechan.app.sessions.session import Session
 from clairechan.app.sessions.stream import StreamSession
 from clairechan.claude_code import Choice, hooks as claude_hooks, is_claude, peers, stream
@@ -223,6 +224,8 @@ def session_of(core: Core, conversation: Conversation, account: Account | None =
 	session.happened.connect(core.on_happened)
 	session.stopped.connect(core.on_stopped)
 	session.stuck.connect(core.on_stuck)
+	if isinstance(session, TypedSession):
+		session.rested.connect(core.cut.on_rested)
 	core.sessions[conversation.id] = session
 	return session
 

@@ -209,6 +209,7 @@ export const fr = {
 	queuedAway: "En attente du retour de {0}",
 	queuedNoMachine: "En attente d'une machine : allume le PC ou le serveur",
 	queuedPaused: "En pause, le tour qu'il attendait a été arrêté",
+	queuedCut: "En pause : sa session s'est arrêtée deux fois avant d'y répondre",
 	queuedRefused: "Pas encore pris par la session, nouvel essai tout seul : {0}",
 	queuedSent: "En route vers {0}",
 	queuedTaken: "Tapé dans la session, pas encore lu",

@@ -181,6 +181,19 @@ def test_the_hub_learns_which_of_its_prompts_a_turn_answered_and_is_sent_none_of
 	assert told[-1] == Taken(done=["E"]) and len(session.sent) == 2
 
 
+def test_prompts_a_headless_claude_code_takes_up_together_are_all_answered_by_their_turn(
+	paired: tuple[app_module.Core, list[to_hub.Frame]],
+) -> None:
+	core, told = paired
+	assert core.hub
+	for text in ("Et le lint ?", "Puis commit."):
+		core.hub.on_message(decoded({"kind": "prompt", "conversation": "phone-1", "text": text, "id": text[0]}))
+	core.on_hook("phone-1", event("UserPromptSubmit", prompt="Et le lint ?\nPuis commit."))
+	core.on_hook("phone-1", event("Stop", last_assistant_message="Propre."))
+	assert Taken(done=["E", "P"]) in told
+	assert not core.sessions["phone-1"].conversation.unanswered
+
+
 def test_the_hub_sends_again_the_prompts_of_a_claude_code_that_is_not_started_again(
 	paired: tuple[app_module.Core, list[to_hub.Frame]],
 ) -> None:

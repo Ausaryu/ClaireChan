@@ -1,6 +1,7 @@
 """ A session whose prompts are typed into the hidden terminal of an interactive Claude Code, each entered once,
 and what kept one from starting a turn told. """
 # Imports
+import logging
 import threading
 import time
 from collections.abc import Sequence
@@ -8,27 +9,35 @@ from functools import partial
 from pathlib import Path
 from typing import override
 
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import QTimer, Signal
 from winpty import PtyProcess
 
 from clairechan.app.sessions.remote.joined import Joined
 from clairechan.app.sessions.session import Session
-from clairechan.claude_code import hooks, stream, terminal
+from clairechan.claude_code import hooks, stream, terminal, usage
 from clairechan.claude_code.typist import STEP_S, Typist
 from clairechan.hub_protocol import to_hub
 from clairechan.hub_protocol.events import with_pictures
 
 # Constants
+LOG: logging.Logger = logging.getLogger("clairechan")
 SUBMIT_WAIT_MS: int = 15_000
 """ How long a typed prompt may take to start a turn before the session counts as stuck on something on its screen. """
 COMMAND_WAIT_MS: int = 2000
 """ How long a command has to start a turn or a compaction before what the screen shows is what it did. """
+REST_CHECK_MS: int = 5000
+REST_S: float = 15.0
+""" How long the transcript has to tell that no turn runs, against what the hooks told, before the session believes it. """
+COMPACT_S: float = 600.0
+""" The same during a compaction. """
 
 
 # Classes
 class TypedSession(Session):
 	pty: PtyProcess
 	screen: terminal.Screen
+	rested = Signal(object, object)
+	""" The turn that seemed to run was over, with the prompts it was to answer that the transcript does not show. """
 
 	def prepare(self) -> None:
 		""" Nothing is typed yet into the terminal about to start. """
@@ -37,6 +46,11 @@ class TypedSession(Session):
 		self.typist, self.joined = Typist(), Joined()
 		self.typing = QTimer(self, interval=round(STEP_S * 1000))
 		self.typing.timeout.connect(self.type_next)
+		self.heard_at, self.compacting = time.monotonic(), False
+		""" When the last hook came, and whether it tells a compaction, which writes nothing in the transcript until it ends. """
+		self.watch = QTimer(self, interval=REST_CHECK_MS)
+		self.watch.timeout.connect(self.check_rest)
+		self.watch.start()
 		self.screen_lock = threading.Lock()
 
 	def text(self) -> str:
@@ -93,11 +107,11 @@ class TypedSession(Session):
 	@override
 	def on_hook(self, event: hooks.Event) -> None:
 		during = self.busy
+		self.heard_at, self.compacting = time.monotonic(), isinstance(event, hooks.PreCompact)
 		super().on_hook(event)
 		if isinstance(event, hooks.UserPromptSubmit):
 			self.submitted += 1
-			if during:
-				self.joined.add(event.prompt)
+			self.joined.add(event.prompt, opens=not during)
 		elif isinstance(event, hooks.TurnEnd | hooks.PostCompact) and not self.busy:
 			self.end_turn()
 
@@ -105,6 +119,18 @@ class TypedSession(Session):
 		""" Finds the prompts the turn that ended left for the next one, which starts by itself, as no hook tells. """
 		unread = self.joined.unread(Path(self.transcript))
 		self.left, self.busy = [*unread, *self.typist.waiting], bool(unread)
+
+	def check_rest(self) -> None:
+		""" Ends the turn that seems to run while the transcript tells that Claude Code rests, whatever hook or prompt was missed:
+		what waits for the end of that turn would wait for ever. """
+		transcript, quiet_s = Path(self.transcript), time.monotonic() - self.heard_at
+		if not self.busy or self.typist.waiting or quiet_s < (COMPACT_S if self.compacting else REST_S) or not transcript.is_file():
+			return
+		if usage.rested_s(transcript) > REST_S:
+			LOG.warning("The session of the conversation %s rests though a turn seemed to run", self.conversation.id[:8])
+			lost = list(dict.fromkeys([*self.joined.left, *self.joined.unread(transcript)]))
+			self.left, self.busy = [], False
+			self.rested.emit(self, lost)
 
 	@override
 	def stop(self) -> None:

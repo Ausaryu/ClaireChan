@@ -42,17 +42,27 @@ async def send(hub: Hub, conversation: Conversation, prompt: Prompt) -> bool:
 
 async def promote(hub: Hub, conversation: Conversation) -> None:
 	""" Has its machine make a sister session one of its conversations, once it has ended the process that holds its session,
-	and a conversation a sister session, started on its session. Neither changes while it runs a turn. """
+	and a conversation a sister session, started on its session. Neither changes while it runs a turn, or is about to. """
 	problem = ""
-	if conversation.child == "running" or conversation.id in hub.busy:
+	if conversation.child == "running" or conversation.id in hub.busy or hub.store.prompts(conversation.id, SENT):
 		problem = "It runs a turn: move it once done."
 	elif not conversation.child and (not conversation.session or accounts.is_codex(hub, conversation)):
 		problem = "Only a conversation that ran a turn on a Claude account becomes a sister session."
-	elif not await hub.send_runner(conversation.runner, to_runner.Promote(conversation=conversation.id)):
-		problem = "No runner is connected."
+	else:
+		# Before it leaves: a prompt that comes during the change would start the session a second time
+		hub.changing[conversation.id] = time.time()
+		if not await hub.send_runner(conversation.runner, to_runner.Promote(conversation=conversation.id)):
+			problem = "No runner is connected."
 	if problem:
 		hub.once_released.pop(conversation.id, None)
 		await hub.broadcast(to_client.Error(conversation=conversation.id, text=problem))
+		await changed(hub, conversation.id)
+
+
+async def changed(hub: Hub, conversation_id: str) -> None:
+	""" Sends what waited for a session to change, which its machine did or refused. """
+	if hub.changing.pop(conversation_id, None):
+		await deliveries.advance(hub, conversation_id)
 
 
 async def leaves(hub: Hub, conversation: Conversation, message: from_client.Move | from_client.Model) -> bool:
@@ -166,6 +176,7 @@ async def on_made(hub: Hub, runner: str, message: to_hub.Child) -> None:
 	number = hub.store.add_event(conversation.id, "sister", {})
 	await hub.broadcast(to_client.frame(conversation.id, "sister", {"id": number, "at": conversation.updated}))
 	await hub.broadcast(to_client.changed(conversation))
+	await changed(hub, conversation.id)
 
 
 async def on_choice(hub: Hub, existing: Conversation | None, message: to_hub.Child) -> None:

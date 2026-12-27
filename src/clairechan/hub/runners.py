@@ -32,6 +32,9 @@ HEAVY_CONTEXT: int = 350_000
 async def serve(hub: Hub, socket: WebSocket, name: str) -> None:
 	""" Hands prompts to a runner and follows its events until it goes away. """
 	await socket.accept(subprotocol=SUBPROTOCOL)
+	# A connection cut without a word is dead for up to a minute before the hub sees it, and its turns with it
+	if dead := hub.runners.get(name):
+		await left(hub, name, dead)
 	hub.runners[name] = socket
 	for names in (hub.receipts, hub.arriving):
 		(names.add if receipts.HEADER in socket.headers else names.discard)(name)
@@ -234,6 +237,7 @@ async def adopt(hub: Hub, runner: str, message: to_hub.Adopt) -> None:
 	hub.store.save(conversation)
 	await hub.broadcast(to_client.changed(conversation))
 	await children.once_released(hub, conversation)
+	await children.changed(hub, conversation.id)
 
 
 async def on_pc_message(hub: Hub, message: to_hub.Located | to_hub.Matrix | to_hub.Appearance | to_hub.Agents) -> None:

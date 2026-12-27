@@ -63,8 +63,7 @@ MACHINES: Path = APP_DATA / "machines.toml"
 GRACE: float = 45.0
 """ How long the queue of a runner that is away waits for it quietly before the clients are told it is late.
 Its prompts still wait there until it comes back, the conversation is moved by hand, or they are cancelled.
-A restart of the PC's app takes 10 to 20 s, and its link tries again within 10 s.
-45 s covers both with room for a slow start, and the user still hears of it within the minute. """
+A restart of the PC's app takes 10 to 20 s, and its link tries again within 10 s: 45 s leaves room for a slow start. """
 LIMITS_EVERY_S: float = 60.0
 """ How long the plan limits the PC last read stay current for a client that connects: each read starts a program there. """
 
@@ -115,6 +114,8 @@ class Hub:
 		""" Those that just connected and have yet to name the prompts they have, before which they are sent none. """
 		self.releasing: set[str] = set()
 		""" The conversations whose waiting prompts are being sent. """
+		self.changing: dict[str, float] = {}
+		""" When each sister session was asked to become a conversation, or the reverse: its prompts wait until it is one. """
 		self.stopping: dict[str, float] = {}
 		""" When the phone stopped the turn of each conversation, which a terminal session is told by its next hook. """
 		self.once_released: dict[str, from_client.Move | from_client.Model] = {}

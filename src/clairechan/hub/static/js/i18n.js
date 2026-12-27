@@ -51,6 +51,7 @@ const HUB_TEXTS = {
 	"A picture could not be read.": "pictureUnreadable",
 	"It runs a turn: move it once done.": "turnRunning",
 	"It runs a turn: clear it once done.": "turnRunningClear",
+	"Its session stopped twice before it answered.": "queuedCut",
 	"Its machine is out of reach: clear it once back.": "awayClear",
 	"Its machine is out of reach: undo once back.": "awayUnclear",
 	"No such video on that machine.": "noSuchVideo",

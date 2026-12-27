@@ -92,6 +92,7 @@
 	"test_a_conversation_becomes_a_sister_session_that_keeps_its_history_and_follows_its_transcript_from_there": [
 		"hub client>hub promote: {conversation: str, kind: str}",
 		"hub client>hub prompt: {conversation: str, images: [], kind: str, runner: str, text: str}",
+		"hub client>hub prompt: {conversation: str, kind: str, text: str}",
 		"hub hub>client conversation: {account: str, account_picked: bool, autocompact: number, child: str, cwd: str, effort: str, id: str, kind: str, model: str, resume_at: number, reviewer: str, rewritten: bool, runner: str, session: str, title: str, updated: number}",
 		"hub hub>client conversation: {account: str, account_picked: bool, autocompact: number, child: str, cwd: str, effort: str, id: str, kind: str, model: str, resume_at: number, reviewer: str, runner: str, session: str, title: str, updated: number}",
 		"hub hub>client event/prompt: {conversation: str, event: {at: number, id: number, kind: str, prompt: str, text: str}, kind: str}",
@@ -100,7 +101,9 @@
 		"hub hub>client event/sister: {conversation: str, event: {at: number, id: number, kind: str}, kind: str}",
 		"hub hub>client hello: {accounts: {kind: str, names: [], preferred: str}, appearance: {}, busy: [], conversations: [], kind: str, late: [], limits: {}, live: {}, machines: {}, matrix: null, protocol: number, queues: {}, renew: bool, runners: [], speech: bool, voice: str, works: {}}",
 		"hub hub>client queue: {busy: bool, conversation: str, items: [], kind: str, late: bool}",
+		"hub hub>client queue: {busy: bool, conversation: str, items: [{at: number, id: number, images: [], prompt: str, state: str, text: str, why: str}], kind: str, late: bool}",
 		"hub hub>client runners: {kind: str, runners: [str]}",
+		"hub hub>runner child_prompt: {ago: number, conversation: str, id: str, images: [], kind: str, text: str}",
 		"hub hub>runner conversation: {account: str, account_picked: bool, autocompact: number, child: str, cwd: str, effort: str, id: str, kind: str, model: str, resume_at: number, reviewer: str, runner: str, session: str, title: str, updated: number}",
 		"hub hub>runner conversations: {conversations: [], kind: str}",
 		"hub hub>runner copies: {held: {}, kind: str}",
@@ -141,6 +144,7 @@
 		"sqlite user_version: 17"
 	],
 	"test_a_sister_session_at_rest_becomes_a_conversation_the_pc_resumes": [
+		"hub client>hub context: {conversation: str, kind: str}",
 		"hub client>hub promote: {conversation: str, kind: str}",
 		"hub client>hub prompt: {conversation: str, images: [], kind: str, text: str}",
 		"hub hub>client context: {added: number, agents: [], categories: [], conversation: str, kind: str, mcp_deferred: [], mcp_tools: [], model: str, used: number, window: number}",
@@ -148,6 +152,7 @@
 		"hub hub>client conversation: {account: str, account_picked: bool, autocompact: number, child: str, cwd: str, effort: str, id: str, kind: str, model: str, resume_at: number, reviewer: str, runner: str, session: str, title: str, updated: number}",
 		"hub hub>client error: {conversation: str, kind: str, text: str}",
 		"hub hub>client hello: {accounts: {kind: str, names: [], preferred: str}, appearance: {}, busy: [], conversations: [], kind: str, late: [], limits: {}, live: {}, machines: {}, matrix: null, protocol: number, queues: {}, renew: bool, runners: [], speech: bool, voice: str, works: {}}",
+		"hub hub>client queue: {busy: bool, conversation: str, items: [{at: number, id: number, images: [], prompt: str, state: str, text: str, why: str}], kind: str, late: bool}",
 		"hub hub>client runners: {kind: str, runners: [str]}",
 		"hub hub>runner context: {conversation: str, kind: str}",
 		"hub hub>runner conversation: {account: str, account_picked: bool, autocompact: number, child: str, cwd: str, effort: str, id: str, kind: str, model: str, resume_at: number, reviewer: str, rewritten: bool, runner: str, session: str, title: str, updated: number}",

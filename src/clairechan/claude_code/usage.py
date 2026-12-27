@@ -1,14 +1,16 @@
 """ What Claude Code reports of a turn's cost and context: the tokens it used, what they would cost, and what fills its window. """
 # Imports
 import json
+import time
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 
 import msgspec
 from stouputils.typing import JsonDict
 
-from clairechan.claude_code.transcripts import context_size, replies
+from clairechan.claude_code.transcripts import context_size, replies, rows_from_end, texts_of
 
 # Constants
 USAGE_KINDS: tuple[str, ...] = ("input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
@@ -22,6 +24,8 @@ PRICES: dict[str, tuple[float, float, float, float]] = {
 }
 """ Dollars per million tokens through the API, in the order of `USAGE_KINDS`.
 A cache write costs twice the input, as Claude Code keeps its cache for an hour. A model missing here costs 0. """
+TURN_ENDS: tuple[str, ...] = ("stop_hook_summary", "turn_duration")
+""" The entries Claude Code writes in the transcript once a turn and its Stop hooks ended. """
 
 
 # Classes
@@ -161,9 +165,27 @@ def stop_hooks_ended(last_turn: Iterable[Mapping[str, object]]) -> bool:
 	>>> stop_hooks_ended([ended, reply]), stop_hooks_ended([reply, ended]), stop_hooks_ended([])
 	(True, False, False)
 	"""
-	ends = ("stop_hook_summary", "turn_duration")
-	marks = (row for row in last_turn if row.get("subtype") in ends or row["type"] == "assistant")
-	return next((row.get("subtype") in ends for row in marks), False)
+	marks = (row for row in last_turn if row.get("subtype") in TURN_ENDS or row["type"] == "assistant")
+	return next((row.get("subtype") in TURN_ENDS for row in marks), False)
+
+
+def rested_s(transcript: Path) -> float:
+	""" How long ago the last turn of a transcript ended, its Stop hooks included or stopped by the user, 0 while one runs.
+
+	>>> transcript, at = getfixture("tmp_path") / "s1.jsonl", '"timestamp": "2026-12-27T16:22:51Z"'
+	>>> ended = '{"type": "system", "subtype": "turn_duration", %s}' % at
+	>>> _ = transcript.write_text('{"type": "assistant"}\\n' + ended)
+	>>> rested_s(transcript) > 0
+	True
+	>>> _ = transcript.write_text(ended + '\\n{"type": "user", "message": {"content": "Range."}}')
+	>>> rested_s(transcript)
+	0.0
+	"""
+	marks = (row for row in rows_from_end(transcript) if row.get("subtype") in TURN_ENDS or row.get("type") in ("user", "assistant"))
+	last = next(marks, None)
+	if last and (last.get("subtype") in TURN_ENDS or " ".join(texts_of(last)).startswith("[Request interrupted")):
+		return time.time() - datetime.fromisoformat(last["timestamp"]).timestamp()
+	return 0.0
 
 
 def first_context(transcript: Path) -> int:

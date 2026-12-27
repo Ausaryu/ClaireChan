@@ -3,6 +3,7 @@ pseudo-terminal, which Claude's own apps follow and drive. Its permission dialog
 `PermissionRequest` hook. """
 # Imports
 import secrets
+import time
 from functools import partial
 from pathlib import Path
 from typing import ClassVar, override
@@ -199,7 +200,7 @@ class RemoteSession(TypedSession):
 		# A blocked call has no hook to settle: keys answer it while the screen offers it, and its retry may open with no prompt
 		if allowed and request == self.blocked_request and terminal.blocked_call(self.text()) == self.blocked_call:
 			self.pty.write(terminal.ALLOW_ONCE)
-			self.busy = True
+			self.busy, self.heard_at = True, time.monotonic()
 		if allowed is not None:
 			self.happened.emit(self, to_hub.Answered(request=request))
 
@@ -214,8 +215,9 @@ class RemoteSession(TypedSession):
 	def close(self) -> None:
 		for request in list(self.requests):
 			self.answer(request, {}, allowed=None)
-		self.typing.stop()
-		self.typing.deleteLater()
+		for timer in (self.typing, self.watch):
+			timer.stop()
+			timer.deleteLater()
 		self.closed = self.pty
 		super().close()
 

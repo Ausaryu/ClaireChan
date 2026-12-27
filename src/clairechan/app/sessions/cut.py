@@ -12,10 +12,12 @@ from typing import TYPE_CHECKING
 from PySide6.QtCore import QTimer
 
 from clairechan.app.hub_link.link import MACHINE
+from clairechan.app.hub_link.prompts import took_sent
 from clairechan.app.sessions.session import Session
 from clairechan.claude_code import hooks
 from clairechan.conversations.registry import Conversation
-from clairechan.hub_protocol.events import PICTURES, echoes
+from clairechan.hub_protocol import to_hub
+from clairechan.hub_protocol.events import PICTURES
 from clairechan.hub_protocol.handoff import told_again
 from clairechan.hub_protocol.receipts import Taken, Untaken
 from clairechan.link import PEER, to_face
@@ -110,10 +112,8 @@ class CutTurns:
 
 	def on_prompt(self, conversation: Conversation, prompt: str) -> None:
 		""" Keeps a prompt that the app did not give, such as one written in Claude's own apps. """
-		sent = self.sent.get(conversation.id, [])
-		if (found := max((text for text in sent if echoes(prompt, text)), key=len, default=None)) is not None:
-			sent.remove(found)
-		elif plain(prompt) not in self.given.get(conversation.id, {}):
+		known = took_sent(self.sent.get(conversation.id, []), prompt) or plain(prompt) in self.given.get(conversation.id, {})
+		if not known:
 			self.keep(conversation, [*conversation.unanswered, prompt])
 
 	def turn_over(self, session: Session, *, stopped: bool = False) -> None:
@@ -126,6 +126,25 @@ class CutTurns:
 		late = [] if session.terminal else [text for text in self.sent.get(conversation.id, []) if text not in known]
 		self.answered(conversation, [*session.left, *late, *([] if stopped else said)])
 		self.sent[conversation.id] = [text for text in self.sent[conversation.id] if text not in late]
+
+	def on_rested(self, session: Session, lost: list[str]) -> None:
+		""" Settles a turn that ended without telling it, and gives the session what waited for its end.
+		The prompts of the app it may not have read are told again, once. """
+		conversation, hub = session.conversation, self.core.hub
+		given = self.given.get(conversation.id, {})
+		unread = [text for prompt in lost for text in given.get(plain(prompt), [])] if conversation.id not in self.retried else []
+		self.turn_over(session)
+		# Its last hook told the start of a turn, whose end nobody knows of
+		if session.active_at > session.stopped_at:
+			if hub:
+				hub.link.tell(conversation.id, to_hub.Failed(text="Its turn ended without a reply."))
+			if conversation.id == self.core.registry.focused:
+				PEER.send(to_face.Stopped())
+		if unread:
+			self.retried.add(conversation.id)
+			self.tell(conversation, unread)
+		if hub:
+			hub.release(conversation)
 
 	def answered(self, conversation: Conversation, left: Iterable[str] = ()) -> None:
 		""" Forgets the prompts of a turn that is over but for those `left` for the next one, and tells the hub its own are done. """

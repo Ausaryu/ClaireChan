@@ -27,6 +27,7 @@ LOST_S: float = 120.0
 and how long a prompt typed there has to show among the steps of that session once at rest. """
 STOP_S: float = 20.0
 """ How long a stopped turn has to end before what waits for it goes anyway. """
+CUT_AGAIN: str = "Its session stopped twice before it answered."
 
 
 # Functions
@@ -78,17 +79,18 @@ async def release(hub: Hub, conversation_id: str) -> bool:
 		return False
 	hub.releasing.add(conversation_id)
 	left = False
-	while prompt := first(hub, conversation_id):
-		try:
-			if not await placement.send(hub, prompt):
+	try:
+		while prompt := first(hub, conversation_id):
+			try:
+				if not await placement.send(hub, prompt):
+					break
+			except Exception as error:
+				LOG.exception("A prompt of the conversation %s could not be sent", conversation_id[:8])
+				await postpone(hub, prompt, str(error))
 				break
-		except Exception as error:
-			LOG.exception("A prompt of the conversation %s could not be sent", conversation_id[:8])
-			await postpone(hub, prompt, str(error))
-			break
-		left = True
-
-	hub.releasing.discard(conversation_id)
+			left = True
+	finally:
+		hub.releasing.discard(conversation_id)
 	if left:
 		await queues.tell_queue(hub, conversation_id)
 	return left
@@ -96,6 +98,8 @@ async def release(hub: Hub, conversation_id: str) -> bool:
 
 def first(hub: Hub, conversation_id: str) -> Prompt | None:
 	""" The next prompt a conversation may be sent. A sister session gets one at a time, as each takes seconds to type. """
+	if conversation_id in hub.changing:
+		return None
 	conversation, prompts = hub.store.conversation(conversation_id), hub.store.prompts(conversation_id, WAITING, SENT)
 	if conversation and conversation.child and any(prompt.state == SENT for prompt in prompts):
 		return None
@@ -159,12 +163,11 @@ async def taken(hub: Hub, conversation: Conversation, prompt: Prompt, state: str
 
 
 async def cut(hub: Hub, prompt: Prompt) -> None:
-	""" The agent of a prompt stopped before it answered: it is sent once more. """
-	if prompt.again:
-		hub.store.set_prompt(prompt, DONE)
-		return
+	""" The agent of a prompt stopped before it answered: it is sent once more, then again when the user says so,
+	as it may be what stops it. """
+	prompt.why = CUT_AGAIN if prompt.again else ""
 	prompt.again, prompt.event = True, 0
-	hub.store.set_prompt(prompt, WAITING)
+	hub.store.set_prompt(prompt, PAUSED if prompt.why else WAITING)
 	await advance(hub, prompt.conversation)
 
 
@@ -196,6 +199,8 @@ async def retry(hub: Hub) -> None:
 		del hub.stopping[conversation_id]
 		hub.after_turn.discard(conversation_id)
 		hub.busy.pop(conversation_id, None)
+	# A machine that stopped meanwhile never says what became of the change
+	hub.changing = {name: at for name, at in hub.changing.items() if now - at < LOST_S}
 
 	for prompt in hub.store.prompts("", SENT, TAKEN):
 		conversation = hub.store.conversation(prompt.conversation)
@@ -233,6 +238,9 @@ async def stop(hub: Hub, conversation: Conversation) -> None:
 async def send_now(hub: Hub, conversation: Conversation) -> None:
 	""" Interrupts the running turn, whose end sends what waits, or sends it at once when nothing runs. """
 	for prompt in hub.store.prompts(conversation.id, *queues.QUEUED):
+		# Its machine, which holds it for a turn of its own, would give it too
+		if prompt.state == queues.HELD:
+			await hub.tell_runner(conversation, to_runner.Unqueue(conversation=conversation.id, key=prompt.key))
 		prompt.due = 0
 		hub.store.set_prompt(prompt, WAITING)
 	if conversation.id in hub.busy:

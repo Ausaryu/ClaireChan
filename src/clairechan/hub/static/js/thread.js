@@ -362,7 +362,7 @@ function queued(item) {
 		case "taken":
 			return onItsWay(t("queuedTaken"), item, []);
 		case "paused":
-			return onItsWay(t("queuedPaused"), item, [cancel, ["send", tell({ kind: "send_now" })]]);
+			return onItsWay(item.why ? hubText(item.why) : t("queuedPaused"), item, [cancel, ["send", tell({ kind: "send_now" })]]);
 	}
 	if (away && item.state !== "held") return onItsWay(runner ? t("queuedAway", machineName(runner)) : t("queuedNoMachine"), item, [cancel]);
 	const where = item.state === "held" ? t("queuedHeld") : item.why ? t("queuedRefused", hubText(item.why)) : t("queuedWaiting");

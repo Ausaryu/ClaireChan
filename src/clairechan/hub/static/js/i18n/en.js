@@ -209,6 +209,7 @@ export const en = {
 	queuedAway: "Waiting for {0} to come back",
 	queuedNoMachine: "Waiting for a machine: turn on the PC or the server",
 	queuedPaused: "On hold, the turn it waited for was stopped",
+	queuedCut: "On hold: its session stopped twice before it answered",
 	queuedRefused: "Not taken by the session yet, tried again by itself: {0}",
 	queuedSent: "On its way to {0}",
 	queuedTaken: "Typed into the session, not read yet",

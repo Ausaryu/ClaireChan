@@ -124,6 +124,8 @@ async def follow_turn(hub: Hub, conversation_id: str, kind: str, runner: str, te
 		else:
 			hub.busy.pop(conversation_id, None)
 	await took(hub, conversation_id, kind, text)
+	if kind == "failed":
+		hub.changing.pop(conversation_id, None)
 	if kind in ("said", "tool", "reply", "failed", "died") and conversation_id not in hub.after_turn:
 		await deliveries.release(hub, conversation_id)
 

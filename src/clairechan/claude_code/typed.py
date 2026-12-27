@@ -43,10 +43,23 @@ def text_of(row: dict[str, object], *, at_work: bool) -> str:
 	>>> waiting = {"type": "queue-operation", "operation": "enqueue", "content": "Et le lint."}
 	>>> text_of(waiting, at_work=True), text_of(waiting, at_work=False)
 	('Et le lint.', '')
+	>>> ended = {"type": "queued_command", "prompt": "<task-notification>Done", "origin": {"kind": "task-notification"}}
+	>>> text_of({"type": "attachment", "attachment": ended}, at_work=False)
+	'<task-notification>Done'
 	"""
 	if row.get("type") == "queue-operation":
 		return unwrap_pastes(str(row.get("content", ""))) if at_work and row["operation"] == "enqueue" else ""
 	if row.get("type") == "user" and (command := COMMAND.search(" ".join(texts_of(row)))):
 		return f"{command[1]} {command[2] or ''}".strip()
-	return prompt_in(row)
+	if prompt := prompt_in(row):
+		return prompt
+
+	# What Claude Code tells the session itself, such as the end of a command in the background
+	match row:
+		case {"type": "attachment", "attachment": {"type": "queued_command", "prompt": str(told)}}:
+			return " ".join(texts_of({"message": {"content": told}}))
+		case {"type": "user"}:
+			return " ".join(texts_of(row))
+		case _:
+			return ""
 

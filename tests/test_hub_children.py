@@ -5,7 +5,7 @@ import base64
 import msgspec
 import pytest
 from fastapi.testclient import TestClient
-from hub_clients import receive_until, runner
+from hub_clients import receive_queue, receive_until, runner
 from stouputils.typing import JsonDict
 
 from clairechan.hub import copying
@@ -142,10 +142,13 @@ def test_a_conversation_becomes_a_sister_session_that_keeps_its_history_and_foll
 
 		user.send_json({"kind": "promote", "conversation": conversation})
 		assert receive_until(on_server, "promote")["conversation"] == conversation
+		user.send_json({"kind": "prompt", "conversation": conversation, "text": "Et ensuite ?"})
+		assert [item["state"] for item in receive_queue(user, "Et ensuite ?")] == ["waiting"]
 		on_server.send_json({**made, "state": "made"})
 		receive_until(user, "event", "sister")
 		while receive_until(user, "conversation")["child"] != "done":
 			pass
+		assert receive_until(on_server, "child_prompt")["text"] == "Et ensuite ?"
 
 		# Its transcript tells what it gained since: what the hub kept before stays, and is not compared with it
 		step = {"kind": "prompt", "text": "Et ensuite ?", "at": 9.0}
@@ -222,18 +225,25 @@ def test_a_sister_session_at_rest_becomes_a_conversation_the_pc_resumes(store: S
 		receive_until(user, "context")
 		user.send_json(asked)
 		assert receive_until(on_pc, "promote")["conversation"] == "child-ab12"
-		on_pc.send_json({"kind": "adopt", "conversation": "child-ab12", "title": "Tests"})
-		shown = receive_until(user, "conversation")
-		assert [shown[key] for key in ("child", "title", "model", "effort", "autocompact")] == ["", "Tests", "opus", "max", 1_000_000]
+		# Typed into the sister session now, it would start again a process that the conversation takes the place of
+		user.send_json({"kind": "prompt", "conversation": "child-ab12", "text": "Et ensuite ?", "images": []})
+		assert [item["state"] for item in receive_queue(user, "Et ensuite ?")] == ["waiting"]
 		held: JsonDict = {"kind": "session", "session": "s1", "account": "pro"}
 		on_pc.send_json({"kind": "event", "conversation": "child-ab12", "event": held})
 		assert receive_until(user, "conversation")["account"] == "pro"
+		on_pc.send_json({"kind": "adopt", "conversation": "child-ab12", "title": "Tests"})
+		shown = receive_until(user, "conversation")
+		assert [shown[key] for key in ("child", "title", "model", "effort", "autocompact")] == ["", "Tests", "opus", "max", 1_000_000]
+		sent = receive_until(on_pc, "prompt")
+		told = [sent[key] for key in ("text", "session", "account", "cwd", "autocompact")]
+		assert told == ["Et ensuite ?", "s1", "pro", "D:/dev", 1_000_000]
 
 		# What its watch still tells leaves it a conversation
 		on_pc.send_json({**child, "state": "done"})
-		user.send_json({"kind": "prompt", "conversation": "child-ab12", "text": "Et ensuite ?", "images": []})
-		sent = receive_until(on_pc, "prompt")
-		assert [sent[key] for key in ("session", "account", "cwd", "autocompact")] == ["s1", "pro", "D:/dev", 1_000_000]
+		user.send_json({"kind": "context", "conversation": "child-ab12"})
+		receive_until(on_pc, "context")
+	conversation = store.conversation("child-ab12")
+	assert conversation and conversation.child == ""
 
 
 def test_a_sister_session_sent_to_another_machine_is_made_a_conversation_first_then_goes_there(

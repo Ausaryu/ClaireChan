@@ -127,8 +127,9 @@ def unqueue(bridge: HubBridge, conversation: Conversation, key: int) -> None:
 
 
 def took_sent(sent: list[str], prompt: str) -> bool:
-	""" Whether the prompt that starts a turn is one of those the hub sent, then forgotten: the longest of them it starts with,
+	""" Whether the prompt that starts a turn is one of those sent, then forgotten: the longest of them it starts with,
 	as the remote control mode types a prompt's pictures after it. A picture sent alone has an empty text, which still counts.
+	A headless Claude Code takes up those that waited together, as one prompt that holds them all.
 
 	>>> sent = ["", "Et ça ?"]
 	>>> took_sent(sent, "Et ça ? (pictures: C:/captures/pasted-1.png)"), sent
@@ -137,13 +138,17 @@ def took_sent(sent: list[str], prompt: str) -> bool:
 	(True, [])
 	>>> took_sent(sent, "Lance les tests.")
 	False
-	>>> took_sent(["Ajoute :\\r\\n\\tun prestige"], "Ajoute :\\n    un prestige")
-	True
+	>>> sent = ["Ajoute :\\r\\n\\tun prestige", "Range.", "Commit."]
+	>>> took_sent(sent, "Ajoute :\\n    un prestige\\nRange."), sent
+	(True, ['Commit.'])
 	"""
-	if (found := max((text for text in sent if echoes(prompt, text)), key=len, default=None)) is None:
-		return False
-	sent.remove(found)
-	return True
+	taken: list[str] = []
+	rest = " ".join(prompt.split())
+	while found := [text for text in sent if echoes(rest, text) and (text.strip() or not taken)]:
+		taken.append(max(found, key=len))
+		sent.remove(taken[-1])
+		rest = rest[len(" ".join(taken[-1].split())):].strip()
+	return bool(taken)
 
 
 def resumes(session: Session) -> bool:
