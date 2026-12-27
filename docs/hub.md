@@ -80,6 +80,7 @@ Say goodbye to hang up, or press the red button. What you both said stays in the
 
 - The sound goes to your hub only: Parakeet and Silero VAD hear you, and [Piper](https://github.com/OHF-Voice/piper1-gpl)'s voices siwis in French (CC-BY 4.0) and kristin in English (public domain) speak, on its CPU. The hub downloads them on its first start, 65 MB each to `voices/`.
 - She answers in the language you speak, French or English, each line said by the voice of its language. Without headphones, a phone that does not cancel her voice from its microphone well may have her cut herself off: turn the volume down.
+- Her voice goes lower when the microphone hears one over it. The speaker button beside the mute keeps it at the same volume, best with headphones, as it also turns off the echo cancellation. A muted microphone never lowers it.
 - A conversation has one call at a time: calling it from another device moves the call there. The hub takes its updates once nobody is on a call.
 
 ### Her voice on the phone

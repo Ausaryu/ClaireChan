@@ -40,6 +40,12 @@ AudioBufferSourceNode.prototype.start = function (when) {
 	window.__played.push({ from: when, to: when + this.buffer.duration });
 	start.call(this, when);
 };
+const target = AudioParam.prototype.setTargetAtTime;
+AudioParam.prototype.setTargetAtTime = function (value, ...when) {
+	window.__volume = value;
+	return target.call(this, value, ...when);
+};
+MediaStreamTrack.prototype.applyConstraints = async ({ echoCancellation }) => { window.__cancelsEcho = echoCancellation; };
 """
 
 
@@ -126,6 +132,37 @@ def test_a_muted_microphone_goes_on_sending_a_silence(chrome: Devtools) -> None:
 		page.tap_on("call-mute")
 		page.reads("Microphone off")
 		eventually(lambda: page.heard()[-5:] == [0] * 5, "five silent pieces of sound")
+
+
+@pytest.mark.parametrize("button", ["call-mute", "call-steady"])
+def test_her_voice_keeps_its_volume_over_the_noise(chrome: Devtools, button: str) -> None:
+	def volume_over_noise() -> object:
+		page.hub('tell({ kind: "duck", on: true })')
+		return page.run("window.__volume")
+
+	with phone(chrome) as page:
+		page.call_the_hub()
+		page.hub('tell({ kind: "ready" })')
+		assert volume_over_noise() == pytest.approx(0.2)
+		assert page.run("window.__cancelsEcho") is True
+
+		page.tap_on(button)
+		assert volume_over_noise() == 1
+		assert page.run("window.__cancelsEcho") is False
+
+		page.tap_on(button)
+		assert volume_over_noise() == pytest.approx(0.2)
+		assert page.run("window.__cancelsEcho") is True
+
+
+def test_the_steady_volume_is_kept_for_the_next_call(chrome: Devtools) -> None:
+	with phone(chrome) as page:
+		page.call_the_hub()
+		page.tap_on("call-steady")
+		page.tap_on("call-end")
+		page.call_the_hub()
+		assert page.run('document.getElementById("call-steady").ariaPressed') == "true"
+		assert page.run("window.__cancelsEcho") is False
 
 
 def test_a_lost_call_is_taken_up_again_until_another_device_takes_it(chrome: Devtools) -> None:

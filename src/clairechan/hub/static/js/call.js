@@ -3,7 +3,7 @@
 // A voice call with the session of a conversation: the microphone goes to the hub without a gap, muted or not, as that sound
 // is the clock of the call, and the hub sends the lines she says, played one after the other. It cuts them off itself.
 
-import { state } from "./state.js";
+import { STEADY_KEY, load, save, state } from "./state.js";
 import { $ } from "./dom.js";
 import { LANG, hubText, t } from "./i18n.js";
 import { reloadIfIdle } from "./hub.js";
@@ -49,11 +49,14 @@ const OVER = { [HUNG_UP]: "", 4401: "tokenRefused", 4404: "callUnavailable", 440
 
 /** @type {Call | null} */
 let call = null;
+/** Whether her voice keeps its volume whatever the microphone hears, on this device */
+let steady = load(STEADY_KEY) === "1";
 
 export function wireCall() {
 	$("call").onclick = () => (call?.conversation === state.current ? hangUp() : start());
 	$("call-end").onclick = hangUp;
 	$("call-mute").onclick = mute;
+	$("call-steady").onclick = holdVolume;
 	$("call-with").onclick = () => open(call.conversation);
 	document.addEventListener("visibilitychange", () => {
 		if (document.hidden || !call) return;
@@ -112,7 +115,7 @@ async function listen(current) {
 	const microphone = current.audio.createMediaStreamSource(stream);
 	microphone.connect(current.level);
 	microphone.connect(samples).connect(current.audio.destination);
-	silence(current);
+	setMicrophone(current);
 }
 
 /** @param {Call} current @param {boolean} resumed */
@@ -148,7 +151,7 @@ function told(current, message) {
 			current.said = message;
 			break;
 		case "duck":
-			current.speaker.gain.setTargetAtTime(message.on ? DUCKED : 1, current.audio.currentTime, 0.03);
+			current.speaker.gain.setTargetAtTime(message.on && lowers(current) ? DUCKED : 1, current.audio.currentTime, 0.03);
 			break;
 		case "hush":
 			drop(current);
@@ -185,15 +188,29 @@ function drop(current) {
 
 function mute() {
 	call.muted = !call.muted;
-	silence(call);
+	setMicrophone(call);
 }
+
+function holdVolume() {
+	steady = !steady;
+	save(STEADY_KEY, steady ? "1" : "");
+	setMicrophone(call);
+}
+
+/** @param {Call} current */
+const lowers = (current) => !current.muted && !steady;
 
 // A muted microphone goes on giving a silence, which the hub counts the time by
 /** @param {Call} current */
-function silence(current) {
-	for (const track of current.stream?.getTracks() || []) track.enabled = !current.muted;
+function setMicrophone(current) {
+	for (const track of current.stream?.getTracks() || []) {
+		track.enabled = !current.muted;
+		// While it cancels echoes, iOS lowers her voice whenever the microphone picks one up, even for a muted track
+		track.applyConstraints({ echoCancellation: lowers(current) }).catch(() => {});
+	}
 	$("call-mute").setAttribute("aria-pressed", String(current.muted));
 	$("call-mute").title = $("call-mute").ariaLabel = t(current.muted ? "callUnmute" : "callMute");
+	$("call-steady").setAttribute("aria-pressed", String(steady));
 }
 
 /** @param {Call} current */

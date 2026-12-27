@@ -905,6 +905,7 @@ dialog.sheet .menu-item { width: 100%; min-height: 44px; background: none; color
 #call-mute .off { display: none; }
 #call-mute[aria-pressed="true"] { background: var(--raised); color: var(--danger); }
 #call-mute[aria-pressed="true"] .off { display: inline; }
+#call-steady[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-strong); }
 #call-end { background: var(--danger); color: var(--bg); }
 #call-end svg { transform: rotate(135deg); }
 .msg.spoken::before { content: attr(data-by); display: block; margin-bottom: 2px; font-size: 0.7rem; font-weight: 600; color: var(--muted); }

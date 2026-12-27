@@ -30,6 +30,7 @@ export const en = {
 	hangUp: "Hang up",
 	callMute: "Mute the microphone",
 	callUnmute: "Turn the microphone back on",
+	callSteady: "Keep her voice at the same volume",
 	callConnecting: "Calling...",
 	callListening: "Listening",
 	callThinking: "Thinking...",

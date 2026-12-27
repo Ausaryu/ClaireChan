@@ -30,6 +30,7 @@ export const fr = {
 	hangUp: "Raccrocher",
 	callMute: "Couper le micro",
 	callUnmute: "Rallumer le micro",
+	callSteady: "Garder sa voix au même volume",
 	callConnecting: "Appel...",
 	callListening: "Elle écoute",
 	callThinking: "Elle réfléchit...",
