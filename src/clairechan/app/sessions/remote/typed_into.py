@@ -13,6 +13,7 @@ import stouputils as stp
 from PySide6.QtCore import QTimer, Signal
 from winpty import PtyProcess
 
+from clairechan.app.sessions.remote.awaited import Model, Wait
 from clairechan.app.sessions.remote.joined import Joined
 from clairechan.app.sessions.session import Session
 from clairechan.claude_code import hooks, stream, terminal, usage
@@ -46,7 +47,7 @@ class TypedSession(Session):
 		""" Nothing is typed yet into the terminal about to start. """
 		self.submitted = 0
 		""" How many prompts started a turn. """
-		self.typist, self.joined = Typist(), Joined()
+		self.typist, self.joined, self.awaited = Typist(), Joined(), Model()
 		self.typing = QTimer(self, interval=round(STEP_S * 1000))
 		self.typing.timeout.connect(self.type_next)
 		self.heard_at, self.compacting = time.monotonic(), False
@@ -59,6 +60,10 @@ class TypedSession(Session):
 	def text(self) -> str:
 		with self.screen_lock:
 			return self.screen.text()
+
+	def model_wait(self) -> Wait | None:
+		""" How the running turn waits for its model, None when it does not. """
+		return self.awaited.wait(self.text()) if self.busy and not self.compacting else None
 
 	@property
 	@override
@@ -122,6 +127,7 @@ class TypedSession(Session):
 	def on_hook(self, event: hooks.Event) -> None:
 		during = self.busy
 		self.heard_at, self.compacting = time.monotonic(), isinstance(event, hooks.PreCompact)
+		self.awaited.follow(event)
 		super().on_hook(event)
 		if isinstance(event, hooks.UserPromptSubmit):
 			self.submitted += 1

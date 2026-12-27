@@ -39,6 +39,8 @@ class Live(msgspec.Struct, frozen=True, tag_field="kind", tag="live", omit_defau
 	tasks: int
 	plan: list[Planned] = []
 	waiting: list[str] = []
+	quiet: int | None = None
+	""" The seconds since anything came from the model while the turn waits for it, None when it does not or nothing tells. """
 
 
 class Task(msgspec.Struct, frozen=True):

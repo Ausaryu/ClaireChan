@@ -1695,6 +1695,17 @@
 						},
 						"type": "array"
 					},
+					"quiet": {
+						"anyOf": [
+							{
+								"type": "integer"
+							},
+							{
+								"type": "null"
+							}
+						],
+						"default": null
+					},
 					"tasks": {
 						"type": "integer"
 					},
@@ -3217,6 +3228,17 @@
 							"$ref": "#/$defs/Planned"
 						},
 						"type": "array"
+					},
+					"quiet": {
+						"anyOf": [
+							{
+								"type": "integer"
+							},
+							{
+								"type": "null"
+							}
+						],
+						"default": null
 					},
 					"tasks": {
 						"type": "integer"

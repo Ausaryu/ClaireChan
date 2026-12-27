@@ -1,0 +1,5 @@
+{
+	"test_the_hub_is_told_the_tokens_of_a_reasoning_and_since_when_nothing_came_but_while_a_tool_runs": [
+		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}"
+	]
+}

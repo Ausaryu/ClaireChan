@@ -22,7 +22,7 @@ from clairechan import garbage, i18n, parts
 from clairechan.app import INSTANCE_NAME, hub_service, loop
 from clairechan.app.core import Core
 from clairechan.app.face_process import Face
-from clairechan.app.hub_link import link
+from clairechan.app.hub_link import link, shell_tasks
 from clairechan.app.hub_link.remote_tools import RemoteTools
 from clairechan.app.hub_link.writing import SisterTexts
 from clairechan.app.quitting import COMPACT_TIMEOUT_MS, shut_down
@@ -256,6 +256,7 @@ def run() -> None:
 	if core.hub:
 		sister_texts = SisterTexts(core.hub.link, core.hub.child_sessions)
 		sister_texts.start()
+		shell_tasks.Beat(core.hub).start()
 		core.hub.link.start()
 	if hub and settings.wsl:
 		runner = wsl.start()

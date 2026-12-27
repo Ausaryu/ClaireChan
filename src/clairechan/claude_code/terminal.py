@@ -8,6 +8,8 @@ from itertools import pairwise, takewhile
 import psutil
 import pyte
 
+from clairechan.claude_code import panels
+
 # Constants
 UTF8: tuple[str, ...] = ("cmd.exe", "/c", "chcp", "65001", ">nul", "&&")
 """ Put before the command: without it the pseudo console feeds Claude Code accented letters in cp850. """
@@ -49,6 +51,8 @@ ESCAPE: str = "\x1b"
 """ Interrupts the running turn without its Stop hook. What the prompt box holds stays there. """
 BACKGROUND: str = "\x02"
 """ Ctrl+B: the commands and agents the turn waits for go on in the background. Without any, it moves the cursor of the prompt box. """
+COUNTED: re.Pattern[str] = re.compile(r"^\S \S.* \((?:.* )?[\u2191\u2193] (\d\S*) tokens\b.*\) *$", re.MULTILINE)
+""" The line over the prompt box during a turn, once its first token came. """
 COMMAND_ROWS: int = 40
 """ The most rows of the screen told of a command. """
 NAME: str = "ClaireChan"
@@ -155,6 +159,15 @@ def prompt_box(screen: str) -> str | None:
 		if above.startswith(RULE) and (line.startswith((PROMPT, ">")) or SCROLLED.search(above)):
 			return "\n".join([line[1:], *takewhile(lambda each: not each.startswith(RULE), lines[number + 1:])])
 	return None
+
+
+def counted(screen: str) -> int:
+	""" The tokens of the running turn the screen counts, which grow while the model reasons, 0 until its first one.
+
+	>>> counted("* Forging... (38s \\u00b7 \\u2193 5.3k tokens \\u00b7 thinking with max effort)   "), counted("* Forging... (35s)")
+	(5300, 0)
+	"""
+	return int(panels.tokens(shown[-1])) if (shown := COUNTED.findall(screen)) else 0
 
 
 def asks(screen: str) -> bool:

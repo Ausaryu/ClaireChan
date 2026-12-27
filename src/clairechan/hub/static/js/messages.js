@@ -247,7 +247,7 @@ function onEvent({ conversation: id, event }) {
 		if (id === state.current) markWaiting();
 		return;
 	}
-	if (event.kind === "prompt" && state.live[id]) state.live[id] = { ...state.live[id], tokens: 0 };
+	if (event.kind === "prompt" && state.live[id]) state.live[id] = { ...state.live[id], tokens: 0, quiet: undefined };
 	if (event.kind === "place") {
 		state.places[id] = { cwd: event.cwd || "", branch: event.branch || "", model: event.model || "", effort: event.effort || "" };
 		save(PLACES_KEY, JSON.stringify(state.places));

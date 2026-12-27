@@ -75,6 +75,30 @@ def test_a_working_conversation_shows_its_time_tokens_steps_commands_sister_sess
 		assert re.fullmatch(r"\ds · 1 task running · 1 sister session running · Thinking", str(page.run(PROGRESS)))
 
 
+@pytest.mark.parametrize("screen", ["phone", "desktop"])
+def test_a_long_reasoning_counts_its_tokens_and_a_model_that_sends_nothing_stands_out(chrome: Devtools, screen: str) -> None:
+	server = serve({"/api/conversations/c1/events": HISTORY}, MOCK)
+	quiet = "Boolean(document.querySelector('.typing .progress.quiet'))"
+	dots = "getComputedStyle(document.querySelector('.typing span')).animationName"
+	live = "{ kind: 'live', tokens: %d, tasks: 0, quiet: %d }"
+	with opened(chrome, server, touch=screen == "phone") as page:
+		start(page, server.server_port, "c1")
+		page.run(TELL % ("c1", "{ id: 1, kind: 'prompt', text: 'Go', at: Date.now() / 1000 }"))
+		page.run(TELL % ("c1", live % (5300, 2)))
+		eventually(lambda: "5.3K tokens" in str(page.run(PROGRESS)), "the tokens of a turn that only reasons")
+		assert str(page.run(PROGRESS)).endswith("Thinking")
+		assert (page.run(quiet), page.run(dots)) == (False, "blink")
+
+		page.run(TELL % ("c1", live % (5300, 75)))
+		eventually(lambda: re.fullmatch(r"\ds · Nothing received for 1m 15s", str(page.run(PROGRESS))), "the line to tell the silence")
+		assert (page.run(quiet), page.run(dots)) == (True, "none")
+		assert page.run("(({ scrollWidth, clientWidth }) => scrollWidth <= clientWidth)(document.querySelector('.typing .progress'))")
+
+		page.run(TELL % ("c1", "{ id: 2, kind: 'prompt', text: 'Next', at: Date.now() / 1000 }"))
+		assert re.fullmatch(r"\ds · Thinking", str(page.run(PROGRESS)))
+		assert not page.run(quiet)
+
+
 @pytest.mark.parametrize(("screen", "conversation"), [("phone", "c1"), ("desktop", "child-1")])
 def test_a_command_that_lasts_can_be_left_to_run_in_the_background(chrome: Devtools, screen: str, conversation: str) -> None:
 	server = serve({f"/api/conversations/{conversation}/events": HISTORY}, MOCK)

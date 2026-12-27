@@ -167,6 +167,7 @@ export const fr = {
 	progressSister: "{0} session soeur en cours",
 	progressSisters: "{0} sessions soeurs en cours",
 	progressThinking: "Réfléchit",
+	progressQuiet: "Rien reçu depuis {0}",
 	progressWriting: "Écrit",
 	progressCompacting: "Compacte la conversation",
 	runInBackground: "Passer en arrière-plan",

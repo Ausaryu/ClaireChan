@@ -210,6 +210,7 @@ declare namespace Protocol {
 			tasks: number;
 			plan?: Planned[];
 			waiting?: string[];
+			quiet?: number | null;
 		}
 		/** The paths of the items a client dropped into its page, or of the file it asked to see, which only the PC can tell. */
 		interface Located {

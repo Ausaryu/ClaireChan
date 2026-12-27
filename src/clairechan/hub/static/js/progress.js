@@ -35,6 +35,12 @@ function waited(id) {
 	return able && last.id !== state.backgrounded && Date.now() / 1000 - last.at >= BACKGROUND_AFTER_S ? last : null;
 }
 
+// The model takes a few seconds to answer, more with a long conversation
+const QUIET_AFTER_S = 30;
+
+/** @param {string} id */
+const isQuiet = (id) => (state.live[id]?.quiet || 0) >= QUIET_AFTER_S;
+
 /** @param {Record<string, any>} last */
 function activity(last) {
 	if (written()) return t("progressWriting");
@@ -59,13 +65,16 @@ function line(id) {
 	const message = opening(id);
 	const turn = message ? [{ ...message, kind: "prompt" }] : events.slice(events.map((event) => event.kind).lastIndexOf("prompt"));
 	if (!turn.length) return "";
+	const since = clock(Date.now() / 1000 - turn[0].at);
+	const { tokens, tasks, quiet } = state.live[id] || { tokens: 0, tasks: 0 };
+	// Alone with the time, as a phone cuts the end of a longer line
+	if (isQuiet(id)) return `${since} \u00b7 ${t("progressQuiet", clock(quiet || 0))}`;
 	const steps = turn.filter((event) => event.kind === "tool").length;
-	const { tokens, tasks } = state.live[id] || { tokens: 0, tasks: 0 };
 	const sisters = [...state.conversations.values()].filter((conversation) => conversation.child === "running").length;
 	return [
-		clock(Date.now() / 1000 - turn[0].at),
-		// Until its first step, the tokens told are those of the turn before
-		turn.length > 1 && tokens && t("progressTokens", compact.format(tokens)),
+		since,
+		// Until its first step, the tokens told are those of the turn before, unless its terminal counts them
+		(turn.length > 1 || quiet !== undefined) && tokens && t("progressTokens", compact.format(tokens)),
 		steps && t(steps > 1 ? "progressSteps" : "progressStep", steps),
 		tasks && t(tasks > 1 ? "progressTasks" : "progressTask", tasks),
 		sisters && t(sisters > 1 ? "progressSisters" : "progressSister", sisters),
@@ -76,7 +85,7 @@ function line(id) {
 // A press on it lists the background commands
 /** @param {string} id */
 export function progress(id) {
-	const button = element("button", "progress", line(id));
+	const button = element("button", isQuiet(id) ? "progress quiet" : "progress", line(id));
 	button.onclick = () => showTasks(id);
 	return button;
 }
@@ -100,6 +109,7 @@ function tick() {
 	const node = document.querySelector(".typing .progress");
 	if (!node || !state.current) return;
 	node.textContent = line(state.current);
+	node.classList.toggle("quiet", isQuiet(state.current));
 	/** @type {HTMLButtonElement} */
 	const button = document.querySelector(".typing .to-background");
 	button.hidden = !waited(state.current);
