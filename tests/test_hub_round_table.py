@@ -3,6 +3,8 @@ and the one that convened them goes on from what they wrote. """
 # Imports
 import json
 from collections.abc import Iterator
+from contextlib import closing
+from pathlib import Path
 
 import msgspec
 import pytest
@@ -12,6 +14,8 @@ from starlette.testclient import WebSocketTestSession
 from stouputils.typing import JsonDict
 
 from clairechan.hub.store import Conversation, Store
+from clairechan.hub.store.database import STEPS
+from clairechan.hub.store.round_tables import Conclusion, Disagreement, Position, RoundTable
 from clairechan.hub_protocol import to_hub, to_runner
 
 # Constants
@@ -165,7 +169,7 @@ def test_a_debate_goes_from_blind_points_to_the_decision_of_the_user(table: Tabl
 	table.until("concluded")
 	table.act(kind="decide", decided=["Oui"], word="Avant vendredi.")
 	assert f"- {CLOSING} Oui\n- Avant vendredi." in table.asked(table.convener)
-	assert table.shown["conclusion"]["disagreements"][0]["decided"] == "Oui"
+	assert table.until("decided")["conclusion"]["disagreements"][0]["decided"] == "Oui"
 
 	# The user wrote none of what started the voices
 	moments = table.client.get("/api/live", headers=table.headers).json()["moments"]
@@ -294,13 +298,49 @@ def test_what_the_debate_does_not_allow_says_why(table: Table) -> None:
 	assert table.shown["question"] == "Que garder ?"
 
 
-def test_a_deleted_table_takes_the_conversations_of_its_voices_and_leaves_its_convener(table: Table) -> None:
+def test_a_deleted_table_stops_and_waits_in_the_bin_until_restored(table: Table) -> None:
+	table.debate()
+	table.answer("A", "B1")
+	assert table.client.delete(f"/api/tables/{table.id}", headers=table.headers).status_code == 204
+	assert table.received("stop")["conversation"] == table.seat("B")["conversation"]
+	while not receive_until(table.user, "tables")["tables"][0]["deleted"]:
+		pass
+	table.act(kind="start", status=409)
+	assert "in the bin" in table.called("round_table_start", table=table.id)
+	assert table.id not in table.called("round_table_read")
+
+	assert table.client.post(f"/api/tables/{table.id}/restore", headers=table.headers).status_code == 204
+	assert (table.until("stopped").get("deleted"), len(table.seat("A")["answers"])) == (None, 1)
+	table.act(kind="start")
+
+
+def test_a_table_in_the_bin_for_30_days_goes_with_the_conversations_of_its_voices_and_leaves_its_convener(table: Table) -> None:
 	table.debate()
 	voices = [seat["conversation"] for seat in table.shown["seats"]]
-	assert table.client.delete(f"/api/tables/{table.id}", headers=table.headers).status_code == 204
+	table.client.delete(f"/api/tables/{table.id}", headers=table.headers)
+	old = table.store.round_table(table.id)
+	old.deleted -= 31 * 24 * 3600
+	table.store.save_round_table(old)
+	with runner(table.client, table.store.pair("pc", "runner")):
+		while receive_until(table.user, "tables")["tables"]:
+			pass
 	assert [table.store.conversation(voice) for voice in voices] == [None, None]
 	assert isinstance(table.store.conversation(table.convener), Conversation)
-	assert table.store.round_tables() == []
+
+
+def test_a_table_decided_before_its_stage_was_kept_is_finished(tmp_path: Path) -> None:
+	before = next(number for number, step in enumerate(STEPS) if "conclusion.settled" in step[0])
+	sides = [Position("Oui", ["A"]), Position("Non", ["B"])]
+	with closing(Store(tmp_path / "hub.db").db) as db, db:
+		for name, choice in (("left", ""), ("made", "Oui")):
+			conclusion = Conclusion([], [Disagreement(CLOSING, sides), Disagreement(CLOSING, sides, choice)], "Oui.", 1)
+			made = RoundTable(name, "Le site", "", "", "", "pc", [], conclusion=conclusion)
+			db.execute("INSERT INTO round_tables VALUES (?, 1, ?)", (name, msgspec.json.encode(made).decode()))
+		db.execute(f"PRAGMA user_version = {before}")
+
+	store = Store(tmp_path / "hub.db")
+	with closing(store.db):
+		assert [store.round_table(name).stage for name in ("left", "made")] == ["concluded", "decided"]
 
 
 def test_a_table_asked_from_the_page_is_prepared_by_a_new_conversation(table: Table) -> None:

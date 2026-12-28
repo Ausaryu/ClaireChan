@@ -299,6 +299,29 @@
 				"title": "Picture",
 				"type": "object"
 			},
+			"Pin": {
+				"description": "The user pinned the conversation to the top of the list, or took it off when not `on`. ",
+				"properties": {
+					"conversation": {
+						"type": "string"
+					},
+					"kind": {
+						"enum": [
+							"pin"
+						]
+					},
+					"on": {
+						"type": "boolean"
+					}
+				},
+				"required": [
+					"kind",
+					"conversation",
+					"on"
+				],
+				"title": "Pin",
+				"type": "object"
+			},
 			"Prefer": {
 				"description": "The user picked the account new conversations go to. ",
 				"properties": {
@@ -733,6 +756,9 @@
 					"$ref": "#/$defs/Rename"
 				},
 				{
+					"$ref": "#/$defs/Pin"
+				},
+				{
 					"$ref": "#/$defs/Move"
 				},
 				{
@@ -770,6 +796,7 @@
 					"model": "#/$defs/Model",
 					"move": "#/$defs/Move",
 					"name_machine": "#/$defs/NameMachine",
+					"pin": "#/$defs/Pin",
 					"prefer": "#/$defs/Prefer",
 					"promote": "#/$defs/Promote",
 					"prompt": "#/$defs/Prompt",
@@ -1012,6 +1039,10 @@
 					"title": {
 						"default": "",
 						"type": "string"
+					},
+					"top_at": {
+						"default": 0.0,
+						"type": "number"
 					},
 					"updated": {
 						"default": 0.0,
@@ -1676,6 +1707,10 @@
 						"default": "",
 						"type": "string"
 					},
+					"top_at": {
+						"default": 0.0,
+						"type": "number"
+					},
 					"updated": {
 						"default": 0.0,
 						"type": "number"
@@ -2190,6 +2225,9 @@
 						},
 						"type": "array"
 					},
+					"deleted": {
+						"type": "number"
+					},
 					"id": {
 						"type": "string"
 					},
@@ -2207,6 +2245,7 @@
 							"between",
 							"concluded",
 							"debated",
+							"decided",
 							"first",
 							"proposed",
 							"second",
@@ -2226,6 +2265,7 @@
 					"stage",
 					"revision",
 					"updated",
+					"deleted",
 					"convener",
 					"seats",
 					"conversations"
@@ -4496,6 +4536,10 @@
 						"default": "",
 						"type": "string"
 					},
+					"top_at": {
+						"default": 0.0,
+						"type": "number"
+					},
 					"updated": {
 						"default": 0.0,
 						"type": "number"
@@ -4829,6 +4873,10 @@
 					"title": {
 						"default": "",
 						"type": "string"
+					},
+					"top_at": {
+						"default": 0.0,
+						"type": "number"
 					},
 					"updated": {
 						"default": 0.0,

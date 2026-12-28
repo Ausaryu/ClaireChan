@@ -10,7 +10,7 @@ import { renderBar } from "./conversations.js";
 import { menuItem, placeMenu, svgIcon } from "./machines.js";
 import { accountLabel, compact, usedOf } from "./usage.js";
 
-const PIN = "M9 3h6v6l3 4v2H6v-2l3-4zM12 15v6";
+export const PIN ="M9 3h6v6l3 4v2H6v-2l3-4zM12 15v6";
 // Tokens of context past which starting a session again on another account is worth a word about its cost
 const LARGE_CONTEXT = 100_000;
 

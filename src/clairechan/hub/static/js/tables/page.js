@@ -8,6 +8,7 @@ import { open, showPage } from "../conversations.js";
 import { confirmAction } from "../dialog.js";
 import { nameTab } from "../address.js";
 import { button } from "../live/panel.js";
+import { BIN, action, binnedCard } from "../maps/list.js";
 import { HOST, USER, entryOf, follow, read, seated, view, words } from "./model.js";
 import { drawPanel, onPanelChange, panel, pick, showPoint, told } from "./panel.js";
 import { drawScene, presses, replay, replaying } from "./scene.js";
@@ -35,7 +36,7 @@ export function wireTables() {
 	$("close-tables").onclick = () => (state.table ? showTables() : showPage("", "leave"));
 	$("new-table").onclick = newTable;
 	$("table-replay").onclick = replay;
-	$("table-delete").onclick = remove;
+	$("table-delete").onclick = () => remove(view.table);
 	$("table-tabs").onclick = (event) => {
 		const { tab } = /** @type {HTMLElement} */ (event.target).dataset;
 		if (tab !== "subject" && tab !== "debate" && tab !== "synthesis") return;
@@ -110,14 +111,20 @@ function pressSeat(letter) {
 	else if (letter) pick(letter);
 }
 
-async function remove() {
-	const { table } = view;
-	if (!table || !await confirmAction(t("tableDeleteConfirm", table.title), "tableDelete")) return;
-	try {
-		await api(`/api/tables/${encodeURIComponent(table.id)}`, { method: "DELETE" });
-	} catch (error) {
-		$("table-told").textContent = reason(error);
-	}
+/** Puts a table in the bin, once the user confirmed it
+ * @param {{ id: string, title: string }} table
+ */
+async function remove({ id, title }) {
+	if (await confirmAction(t("tableDeleteConfirm", title), "tableDelete")) await change(id, "", "DELETE");
+}
+
+/** Puts a table in the bin or takes it out, the hub then telling the list
+ * @param {string} id @param {string} path @param {string} method
+ */
+async function change(id, path, method) {
+	const refused = $(state.table ? "table-told" : "table-refused");
+	refused.textContent = "";
+	await api(`/api/tables/${encodeURIComponent(id)}${path}`, { method }).catch((error) => { refused.textContent = reason(error); });
 }
 
 /** The tables as the hub tells them each time one changes, and as the page connects
@@ -133,7 +140,7 @@ export function onTables(tables) {
 		return;
 	}
 	const entry = entryOf(state.table);
-	if (state.table && !entry && view.table) showTables();
+	if (view.table && (!entry || entry.deleted)) showTables();
 	else if (entry && entry.revision !== view.table?.revision) read();
 	draw();
 }
@@ -184,7 +191,7 @@ function draw() {
  * @param {string} stage
  */
 function drawSteps(stage) {
-	const at = STEPS.indexOf(STEP_OF[stage] || "");
+	const at = stage === "decided" ? STEPS.length : STEPS.indexOf(STEP_OF[stage] || "");
 	$("table-steps").dataset.stage = stage;
 	$("table-steps").replaceChildren(...STEPS.map((step, index) => {
 		const line = element("li", "", t(`tableStep_${step}`));
@@ -201,6 +208,7 @@ function drawActions(stage) {
 	const launch = (/** @type {string} */ text, /** @type {string} */ className) => button(text, () => told({ kind: "start" }), className);
 	const synthesis = button(t("tableAskSynthesis"), () => told({ kind: "synthesis" }));
 	const stop = button(t("tableStop"), () => told({ kind: "stop" }), "live-action table-stop");
+	const concluded = table.stopped ? [launch(t("tableResume"), "live-action")] : [];
 	/** @type {Record<string, HTMLButtonElement[]>} */
 	const actions = {
 		proposed: [launch(t("tableLaunch"), "new")],
@@ -208,7 +216,7 @@ function drawActions(stage) {
 		between: [launch(t("tableSecond"), "live-action"), stop],
 		debated: [synthesis],
 		stopped: [launch(t("tableResume"), "new"), ...(words(table).length ? [synthesis] : [])],
-		concluded: table.stopped ? [launch(t("tableResume"), "live-action")] : [],
+		concluded, decided: concluded,
 	};
 	const signature = `${table.id} ${stage} ${table.stopped} ${words(table).length > 0}`;
 	const holder = $("table-actions");
@@ -248,14 +256,25 @@ function drawList() {
 			button(t("liveOpen"), () => open(preparing)),
 		);
 	}
-	$("tables-none").hidden = state.tables.length > 0 || Boolean(here);
-	$("tables-cards").replaceChildren(...state.tables.map((entry) => {
-		const card = element("button", "table-card");
-		card.type = "button";
-		const stage = element("span", "table-stage", t(`tableStage_${entry.stage}`));
-		stage.dataset.stage = entry.stage;
-		card.append(element("strong", "", entry.title), stage, element("span", "table-names", entry.seats.join(", ")), element("time", "", when(entry.updated)));
-		card.onclick = () => showTables(entry.id);
-		return card;
-	}));
+	const inUse = state.tables.filter((entry) => !entry.deleted);
+	const binned = state.tables.filter((entry) => entry.deleted);
+	$("tables-none").hidden = inUse.length > 0 || Boolean(here);
+	$("tables-cards").replaceChildren(...inUse.map(cardOf));
+	$("tables-bin").hidden = !binned.length;
+	$("tables-bin-cards").replaceChildren(...binned.map(({ id, title, deleted }) => (
+		binnedCard(title, deleted, t("tableRestore"), () => change(id, "/restore", "POST"))
+	)));
+}
+
+/** @param {Protocol.ToClient.TableEntry} entry */
+function cardOf(entry) {
+	const card = element("div", "table-card");
+	const opening = element("button", "table-open");
+	opening.type = "button";
+	const stage = element("span", "table-stage", t(`tableStage_${entry.stage}`));
+	stage.dataset.stage = entry.stage;
+	opening.append(element("strong", "", entry.title), stage, element("span", "table-names", entry.seats.join(", ")), element("time", "", when(entry.updated)));
+	opening.onclick = () => showTables(entry.id);
+	card.append(opening, action(t("tableDelete"), BIN, () => remove(entry)));
+	return card;
 }

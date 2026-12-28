@@ -277,6 +277,22 @@ def test_the_user_speaks_to_the_table_and_settles_what_is_left(chrome: Devtools)
 		assert page.run("window.__asked.at(-1)[2]") == {"do": {"kind": "say", "text": "And the old ones?", "to": ""}}
 
 
+def test_a_finished_table_is_put_in_the_bin_from_the_list_and_restored(chrome: Devtools) -> None:
+	assert CONCLUDED.conclusion
+	settled = msgspec.structs.replace(CONCLUDED, conclusion=msgspec.structs.replace(CONCLUDED.conclusion, settled=True))
+	cards = "[...document.querySelectorAll('#tables-cards .table-card')].map((card) => card.querySelector('.table-stage').textContent)"
+	with tables_page(chrome, settled, path="tables") as page:
+		assert page.run(f"[{cards}, document.getElementById('tables-bin').hidden]") == [["Finished"], True]
+		page.press("document.querySelector('.table-card .icon')")
+		page.press("document.querySelector('dialog[open] button[type=submit]')")
+		assert asked(page) == ["DELETE", "/api/tables/t1", None]
+
+		change(page, msgspec.structs.replace(settled, revision=2, deleted=AT))
+		assert page.run(f"[{cards}, document.querySelector('#tables-bin strong').textContent]") == [[], "Where the pictures go"]
+		page.press("document.querySelector('#tables-bin .icon')")
+		assert asked(page) == ["POST", "/api/tables/t1/restore", None]
+
+
 def test_the_voices_stay_out_of_the_list_and_their_table_is_one_press_away(chrome: Devtools) -> None:
 	with tables_page(chrome, CONCLUDED, path="c/c1") as page:
 		assert page.run("document.querySelectorAll('#list .item').length") == 1

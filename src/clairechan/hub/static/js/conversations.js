@@ -1,7 +1,7 @@
 // @ts-check
 
 import { CHILDREN_KEY, CURRENT_KEY, save, state } from "./state.js";
-import { dayRows } from "./days.js";
+import { dayRows, pinnedRows } from "./days.js";
 import { $, closeDrawer, element } from "./dom.js";
 import { ask, confirmAction } from "./dialog.js";
 import { t, when } from "./i18n.js";
@@ -227,6 +227,10 @@ export async function rename(conversation) {
 	if (name?.trim()) send({ kind: "rename", conversation: conversation.id, title: name.trim() });
 }
 
+export function pin(conversation) {
+	if (!send({ kind: "pin", conversation: conversation.id, on: !conversation.top_at })) notice(t("noConnection"));
+}
+
 export async function remove(conversation) {
 	if (conversation && await confirmAction(t("deleteConfirm", title(conversation)), "delete")) send({ kind: "delete", conversation: conversation.id });
 }
@@ -311,15 +315,20 @@ function childSection(children) {
 
 const newest = (a, b) => b.updated - a.updated;
 
-export function renderChildren() {
-	const children = [...state.conversations.values()].filter((item) => item.child).sort(newest);
+function renderChildren() {
+	const children = [...state.conversations.values()].filter((item) => item.child && !item.top_at).sort(newest);
 	$("children").replaceChildren(...(children.length ? childSection(children) : []));
 }
 
 export function renderList() {
-	const items = [...state.conversations.values()].filter((item) => !item.child && !isVoice(item.id)).sort(newest);
+	const items = [...state.conversations.values()].filter((item) => !isVoice(item.id));
+	// In the order they were pinned, so that each keeps its place, sister sessions among them
+	const pinned = items.filter((item) => item.top_at).sort((a, b) => a.top_at - b.top_at);
+	const others = items.filter((item) => !item.top_at && !item.child).sort(newest);
 	// A row under the finger is not replaced: the list is drawn again once it is lifted
-	if (!$("list").querySelector(".swipe-row.dragging")) $("list").replaceChildren(...dayRows(items, conversationItem));
+	if (!$("list").querySelector(".swipe-row.dragging")) {
+		$("list").replaceChildren(...pinnedRows(pinned, conversationItem), ...dayRows(others, conversationItem));
+	}
 	renderChildren();
 }
 
@@ -327,7 +336,9 @@ export function renderBar() {
 	const conversation = state.conversations.get(state.current);
 	$("title").textContent = title(conversation);
 	nameTab();
-	for (const id of ["call", "tasks", "session-messages", "rename", "delete", "more", "toggle-context"]) $(id).hidden = !conversation;
+	for (const id of ["call", "tasks", "session-messages", "pin", "rename", "delete", "more", "toggle-context"]) $(id).hidden = !conversation;
+	$("pin").setAttribute("aria-pressed", String(Boolean(conversation?.top_at)));
+	$("pin").title = $("pin").ariaLabel = $("pin").querySelector("span").textContent = t(conversation?.top_at ? "unpin" : "pin");
 	renderCall();
 	placeContext();
 	renderGauge();
@@ -364,7 +375,7 @@ export function renderBar() {
 	if (runner && (conversation.account || child)) $("where").append(...accountPicker(conversation));
 	$("where").append(...modelPickers(conversation || state.draft));
 	if (conversation && state.busy.has(conversation.id)) $("where").append(element("span", "busy", t("working")));
-	const table = state.tables.find((each) => each.convener === state.current || each.conversations.includes(state.current));
+	const table = state.tables.find((each) => !each.deleted && (each.convener === state.current || each.conversations.includes(state.current)));
 	if (conversation && table) {
 		const seen = element("button", "info model-button", t("table"));
 		seen.type = "button";

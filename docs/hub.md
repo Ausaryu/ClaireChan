@@ -173,7 +173,8 @@ Add the page to the home screen to install Claire as an app. It:
 - shows the model and effort of a conversation's last turn and picks those of its next ones, with the models offered by the account on that machine. The model menu stays open while you pick, and applies the picks once you leave it;
 - gives what it shows an address, which a reload, a bookmark, a copied link or the browser's back and forward open again: `/c/<id>` for a conversation or a sister session, `/live`, `/maps`, `/maps/<id>`, `/tables`, `/tables/<id>`, `/consumption` and `/settings`. `/` opens the last conversation, and the tab is named after what it shows. A link opens on a paired device only;
 - shows how full the context is as a ring on its button, offers a way back to the end of the thread, with a dot when a reply or a question arrived below, and wraps the long lines of code at a tap;
-- on a phone, a long press on a message of yours copies it, sends it again or takes it back into the message box, a swipe to the right on a conversation of the list renames or deletes it, and Android's back button closes what is on top before it leaves the app;
+- pins a conversation or a sister session at the top of the list, on every device, with the pin its row shows under the mouse or the one of its header. Pinned ones keep the order they were pinned in, and deleting a whole day leaves them;
+- on a phone, a long press on a message of yours copies it, sends it again or takes it back into the message box, a swipe to the right on a conversation of the list pins, renames or deletes it, and Android's back button closes what is on top before it leaves the app;
 - accepts a file or a folder dropped from the PC's File Explorer: for a conversation on the PC, its absolute path goes into the message, which Claude reads in place. For one on the server, a file of up to 50 MB is sent to the hub and its path there put in, a folder being refused, to be zipped first.
 
 Its chart button opens the consumption of every turn of every machine over the last 7, 30 or 90 days: tokens read, written, their cost through the API (a way to compare on a subscription, not a bill), working time, by day, conversation, model, account and machine, and the background agents the PC's usage log holds.
@@ -216,6 +217,7 @@ A round table has several models of different experience debate a question befor
 - **At the table**: each voice shows what it does now, and what it says flies to the voice it answers. A press on a voice, a point or a paper opens it in the panel. The replay button plays the debate again from its first word.
 - **Taking part**: write to the whole table or to one voice. During the blind round, a word to all waits for the second one. **+** invites a voice at any time: it writes alone first, then answers the others. A voice changed after it wrote starts over. **Stop** ends the turns of the voices and keeps what they wrote.
 - **Sessions**: a table is run through the MCP tools `round_table_*`, served beside those of the mind maps, so that a Claude or a Codex conversation can propose and moderate one.
+- **Once you decided**: the table reads **Finished** in the list. A deleted table waits 30 days in the bin under the list, where it can be restored, then goes for good with the conversations of its voices. Deleting one whose voices write stops them.
 
 ## Live
 

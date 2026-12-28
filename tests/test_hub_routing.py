@@ -21,6 +21,16 @@ from clairechan.hub_protocol import to_runner
 
 
 # Functions
+def test_a_conversation_pinned_on_a_device_is_on_the_others_until_unpinned(store: Store, client: TestClient) -> None:
+	phone, tablet = (f"/ws/client?token={store.pair(name, 'client')}" for name in ("phone", "tablet"))
+	held = store.create("Le site")
+	with client.websocket_connect(phone) as user, client.websocket_connect(tablet) as other:
+		user.send_json({"kind": "pin", "conversation": held.id, "on": True})
+		assert receive_until(other, "conversation")["top_at"] == store.conversations()[0].top_at > 0
+		user.send_json({"kind": "pin", "conversation": held.id, "on": False})
+		assert receive_until(other, "conversation")["top_at"] == store.conversations()[0].top_at == 0
+
+
 def test_a_prompt_goes_to_the_pc_while_it_is_on_and_waits_for_it_while_it_is_away_instead_of_going_to_the_server(
 	store: Store, client: TestClient,
 ) -> None:

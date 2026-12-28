@@ -363,18 +363,20 @@ def test_a_row_dragged_right_offers_to_rename_or_delete_it_and_one_dragged_left_
 		assert phone.run(f"{actions}.length") == 0
 		x, y = map(round, phone.middle(row(2)))
 		phone.swipe((x - 60, y), (x + 100, y))
-		assert phone.run(f"{actions}.map((button) => button.ariaLabel)") == ["Rename the conversation", "Delete the conversation"]
+		assert phone.run(f"{actions}.map((button) => button.ariaLabel)") == [
+			"Pin the conversation", "Rename the conversation", "Delete the conversation",
+		]
 		# News of the hub draws the list again, the row staying open
 		tell(phone, {"kind": "event", "conversation": "c3", "event": {"id": 1, "kind": "prompt", "text": "Go.", "at": 1}})
 		eventually(lambda: phone.run(f"{row(3)}.textContent.includes('working')"), "the list drawn again")
-		assert phone.run(f"{actions}.length") == 2
+		assert phone.run(f"{actions}.length") == 3
 		# Back over it, the row closes and the menu stays
 		phone.swipe((x + 60, y), (x - 80, y))
 		assert phone.run(f"{actions}.length") == 0
 		assert phone.run("document.getElementById('drawer').classList.contains('open')")
 
 		phone.swipe((x - 60, y), (x + 100, y))
-		phone.press(f"{actions}[0]")
+		phone.press(f"{actions}[1]")
 		eventually(lambda: phone.run("document.querySelector('.question-dialog input')?.value") == "Plan 2", "the new name asked")
 		phone.run("document.querySelector('.question-dialog').close()")
 

@@ -64,6 +64,11 @@ class Rename(About, tag="rename"):
 	title: str
 
 
+class Pin(About, tag="pin"):
+	""" The user pinned the conversation to the top of the list, or took it off when not `on`. """
+	on: bool
+
+
 class Verdict(About, tag="verdict"):
 	""" The user's answer to the permission request `request`, with the `answers` picked for a question. """
 	request: str
@@ -170,7 +175,7 @@ class Dismiss(About, tag="dismiss"):
 
 
 # Constants
-Known = Stop | SendNow | Background | Delete | Rename | Move | Context | Unclear | Model | Resume | Promote | Work | Dismiss
+Known = Stop | SendNow | Background | Delete | Rename | Pin | Move | Context | Unclear | Model | Resume | Promote | Work | Dismiss
 """ The messages about a conversation the hub must have, and ignores otherwise. """
 Message = (
 	SignIn | Prompt | Speak | Follow | Unqueue | Verdict | Voice | Limits | Locate | Reveal | MatrixSet | Prefer | NameMachine | Known

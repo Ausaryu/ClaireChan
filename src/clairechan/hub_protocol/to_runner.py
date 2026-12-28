@@ -33,7 +33,6 @@ class Listed(msgspec.Struct, frozen=True):
 	account: str = ""
 	updated: float = 0.0
 	cwd: str = ""
-	""" The folder its sessions work in, empty for her own folder. """
 	session: str = ""
 	child: str = ""
 	""" One of `running`, `done` or `failed` for a sister session started in the background, empty for a conversation. """
@@ -47,6 +46,8 @@ class Listed(msgspec.Struct, frozen=True):
 	""" Unix seconds when the hub tells it to go on after its plan's limits, 0 unless the user asked for that. """
 	account_picked: bool = False
 	""" Whether the user picked its account by hand, which it then leaves only once that account refuses a turn. """
+	top_at: float = 0.0
+	""" When the user pinned it to the top of the list, 0 unless they did. """
 
 
 class Picture(msgspec.Struct, frozen=True, omit_defaults=True):
@@ -90,7 +91,6 @@ class Prompt(About, tag="prompt", kw_only=True):
 	""" A prompt for a conversation, its `id` for the receipt, with the history a session that cannot resume it is told first. """
 	id: str = ""
 	session: str = ""
-	""" The session its machine resumes it from, empty when it has none. """
 	account: str = ""
 	account_picked: bool = False
 	cwd: str = ""

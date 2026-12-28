@@ -113,7 +113,7 @@ async def on_message(hub: Hub, socket: WebSocket, message: from_client.Message) 
 		case (
 			from_client.Stop() | from_client.SendNow() | from_client.Delete() | from_client.Rename() | from_client.Move()
 			| from_client.Context() | from_client.Unclear() | from_client.Model() | from_client.Resume() | from_client.Background()
-			| from_client.Promote() | from_client.Work() | from_client.Dismiss()
+			| from_client.Promote() | from_client.Work() | from_client.Dismiss() | from_client.Pin()
 		):
 			if conversation := hub.store.conversation(message.conversation):
 				await on_conversation(hub, conversation, message)
@@ -151,6 +151,10 @@ async def on_conversation(hub: Hub, conversation: Conversation, message: from_cl
 			conversation.title = title.strip()
 			hub.store.save(conversation)
 			await hub.tell_runner(conversation, to_runner.Rename(conversation=conversation.id, title=conversation.title))
+			await hub.broadcast(to_client.changed(conversation))
+		case from_client.Pin(on=on):
+			conversation.top_at = time.time() if on else 0.0
+			hub.store.save(conversation)
 			await hub.broadcast(to_client.changed(conversation))
 		case from_client.Delete():
 			await hub.tell_runner(conversation, to_runner.Forget(conversation=conversation.id))

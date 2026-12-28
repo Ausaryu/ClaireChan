@@ -14,7 +14,7 @@ import { status } from "./edit.js";
 // The list of maps: a card per map with its drawing and what it holds, the maps of the bin under them.
 // A drawing is read once its card shows on the screen, and again when the hub tells the map changed
 
-const BIN = '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>';
+export const BIN = '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>';
 const RESTORE = '<path d="M4 12a8 8 0 1 0 2.3-5.7L4 8.5M4 4v4.5h4.5"/>';
 const MINUTE_MS = 60_000;
 
@@ -95,7 +95,11 @@ function renderList() {
 		cards.delete(id);
 	}
 	$("maps-cards").replaceChildren(...live.map((entry) => cardOf(entry).node));
-	$("maps-bin-cards").replaceChildren(...binned.map(binnedCard));
+	$("maps-bin-cards").replaceChildren(...binned.map(({ id, title, deleted }) => (
+		binnedCard(title.split("\n")[0] || t("mapUntitled"), deleted, t("mapRestoreMap"), async () => {
+			await api(`/api/maps/${id}/restore`, { method: "POST" }).catch((error) => status(reason(error)));
+		})
+	)));
 	$("maps-empty").hidden = Boolean(live.length);
 	$("maps-bin").hidden = !binned.length;
 }
@@ -133,19 +137,23 @@ function newCard(entry) {
 	return card;
 }
 
-/** @param {Protocol.ToClient.MapEntry} entry */
-function binnedCard({ id, title, deleted }) {
+/**
+ * What a bin shows of a map or a round table
+ * @param {string} title
+ * @param {number} deleted
+ * @param {string} label What the button that restores it says
+ * @param {() => Promise<void>} restore
+ */
+export function binnedCard(title, deleted, label, restore) {
 	const node = element("div", "map-binned");
 	const words = element("div");
-	words.append(element("strong", "", title.split("\n")[0] || t("mapUntitled")), element("span", "", t("mapBinned", when(deleted))));
-	node.append(words, action(t("mapRestoreMap"), RESTORE, async () => {
-		await api(`/api/maps/${id}/restore`, { method: "POST" }).catch((error) => status(reason(error)));
-	}));
+	words.append(element("strong", "", title), element("span", "", t("mapBinned", when(deleted))));
+	node.append(words, action(label, RESTORE, restore));
 	return node;
 }
 
 /** @param {string} label @param {string} icon @param {() => Promise<void>} act */
-function action(label, icon, act) {
+export function action(label, icon, act) {
 	const button = element("button", "icon small");
 	button.type = "button";
 	button.title = button.ariaLabel = label;

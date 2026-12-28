@@ -66,7 +66,7 @@ export async function told(asked) {
 export function shownTab(table, stage) {
 	if (panel.tab) return panel.tab;
 	if (stage === "proposed") return "subject";
-	return stage === "concluded" && table.conclusion ? "synthesis" : "debate";
+	return table.conclusion && (stage === "concluded" || stage === "decided") ? "synthesis" : "debate";
 }
 
 /** @param {Table} table @param {string} stage */
@@ -315,8 +315,7 @@ function drawSynthesis(table) {
 	word.ariaLabel = t("tableWord");
 	word.value = panel.draft.word;
 	word.oninput = () => { panel.draft.word = word.value; };
-	const settled = conclusion.disagreements.some((each) => each.decided) || Boolean(conclusion.word);
-	const send = element("button", "new", t(settled ? "tableDecideAgain" : "tableDecide"));
+	const send = element("button", "new", t(conclusion.settled ?"tableDecideAgain" : "tableDecide"));
 	send.type = "submit";
 	form.append(word, send);
 	form.onsubmit = async (event) => {

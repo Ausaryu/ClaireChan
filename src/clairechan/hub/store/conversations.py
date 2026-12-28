@@ -51,6 +51,8 @@ class Conversation:
 	""" Unix seconds when the hub tells it to go on after its plan's limits, 0 unless the user asked for that. """
 	account_picked: bool = False
 	""" Whether the user picked `account` by hand, until its machine tells that the conversation goes on with another. """
+	top_at: float = 0.0
+	""" When the user pinned it to the top of the list, 0 unless they did. """
 
 	def public(self) -> to_runner.Listed:
 		""" What a client is told of it. """

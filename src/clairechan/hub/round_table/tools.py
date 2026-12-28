@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, assert_never
 
 import msgspec
 
-from clairechan.hub.round_table import course, laid, seats, wording
+from clairechan.hub.round_table import binned, course, laid, seats, wording
 from clairechan.hub.store.round_tables import Disagreement, RoundTable
 
 if TYPE_CHECKING:
@@ -145,10 +145,10 @@ async def call(hub: Hub, name: str, raw: dict[str, object], machine: str) -> str
 			await seats.propose(hub, table, voices)
 			return PROPOSED.format(table=table.id)
 		case Read(table=""):
-			tables = [f"{entry.id}  {entry.title}  ({entry.stage})" for entry in course.listing(hub).tables]
+			tables = [f"{entry.id}  {entry.title}  ({entry.stage})" for entry in course.listing(hub).tables if not entry.deleted]
 			return "\n".join([*tables, f"Models at hand for the voices: {', '.join(seats.models(hub, machine))}."])
 		case _:
-			return await on_table(hub, hub.store.round_table(arguments.table), arguments)
+			return await on_table(hub, binned.in_use(hub, arguments.table), arguments)
 
 
 async def on_table(hub: Hub, table: RoundTable, arguments: SeatVoice | Start | Stop | Read | Say | Conclude) -> str:

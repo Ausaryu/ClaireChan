@@ -96,6 +96,10 @@
 						<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h12v8H8l-3 3v-3H3zM18 9h3v8h-2v3l-3-3H9v-2"/></svg>
 						<span data-i18n="sessionMessages">Messages between sessions</span>
 					</button>
+					<button class="icon small" id="pin" type="button" aria-pressed="false" hidden>
+						<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6v6l3 4v2H6v-2l3-4zM12 15v6"/></svg>
+						<span></span>
+					</button>
 					<button class="icon small" id="rename" type="button" aria-label="Rename the conversation" data-i18n-aria-label="rename" hidden>
 						<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4"/></svg>
 						<span data-i18n="rename">Rename the conversation</span>
@@ -444,6 +448,11 @@
 				<div class="table-preparing" id="table-preparing" role="status" hidden></div>
 				<p class="live-note" id="tables-none" data-i18n="tablesNone" hidden>No round table yet.</p>
 				<div class="table-cards" id="tables-cards"></div>
+				<section class="map-bin" id="tables-bin" hidden>
+					<h3 data-i18n="mapBin">Bin</h3>
+					<p class="map-empty" data-i18n="tableBinHint">A deleted round table stays here 30 days, then goes for good with the conversations of its voices.</p>
+					<div class="map-binned-list" id="tables-bin-cards"></div>
+				</section>
 			</div>
 			<p class="table-lost" id="table-lost" role="status" hidden></p>
 			<div class="table-area" id="table-area" hidden>

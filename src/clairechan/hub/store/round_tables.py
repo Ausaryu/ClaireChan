@@ -18,9 +18,9 @@ type Verdict = Literal["objects", "concedes", "completes"]
 """ How a voice takes a point of another one. An objection stands until a fact lifts it, there being no vote. """
 type Fate = Literal["", "keeps", "rephrases", "withdraws"]
 """ What a voice does of a point of its own once it read the others, empty until it says so. """
-type Stage = Literal["proposed", "first", "between", "second", "debated", "concluded", "stopped"]
+type Stage = Literal["proposed", "first", "between", "second", "debated", "concluded", "decided", "stopped"]
 """ Where a debate is: its voices wait for the user's word, write alone, all wrote, answer one another, all answered,
-or the synthesis is written. """
+the synthesis is written, or the user decided. """
 SEATS: int = 8
 """ The most voices a table seats: each one reads all the others. """
 
@@ -78,6 +78,8 @@ class Conclusion(msgspec.Struct, frozen=True, omit_defaults=True):
 	at: float
 	word: str = ""
 	""" What the user added to their decisions. """
+	settled: bool = False
+	""" Whether the user decided, were it to follow the recommendation. """
 
 
 # Changes as the debate goes on
@@ -145,6 +147,8 @@ class RoundTable(msgspec.Struct, omit_defaults=True):
 	revision: int = 0
 	created: float = 0
 	updated: float = 0
+	deleted: float = 0
+	""" When it went to the bin, in seconds since 1970, 0 for a table in use. """
 
 	@property
 	def seated(self) -> list[Seat]:
@@ -153,7 +157,7 @@ class RoundTable(msgspec.Struct, omit_defaults=True):
 	@property
 	def stage(self) -> Stage:
 		if self.conclusion and not any(seat.running for seat in self.seated):
-			return "concluded"
+			return "decided" if self.conclusion.settled else "concluded"
 		if self.stopped:
 			return "stopped"
 		if not self.round:
@@ -199,6 +203,7 @@ class TableEntry(msgspec.Struct, frozen=True):
 	stage: Stage
 	revision: int
 	updated: float
+	deleted: float
 	convener: str
 	seats: list[str]
 	""" The names of its voices. """
@@ -209,7 +214,8 @@ class TableEntry(msgspec.Struct, frozen=True):
 	def of(cls, table: RoundTable) -> TableEntry:
 		return cls(
 			id=table.id, title=table.title, stage=table.stage, revision=table.revision, updated=table.updated,
-			convener=table.convener, seats=[seat.name for seat in table.seated], conversations=table.conversations,
+			deleted=table.deleted, convener=table.convener, seats=[seat.name for seat in table.seated],
+			conversations=table.conversations,
 		)
 
 
@@ -254,7 +260,7 @@ class RoundTables(Database):
 				(table.id, table.updated, msgspec.json.encode(table).decode()),
 			)
 
-	def delete_round_table(self, table_id: str) -> None:
+	def forget_round_table(self, table_id: str) -> None:
 		with self.db:
 			self.db.execute("DELETE FROM round_tables WHERE id = ?", (table_id,))
 

@@ -12,7 +12,7 @@ from starlette.requests import HTTPConnection
 
 from clairechan.conversations.registry import title_of
 from clairechan.hub import accounts, appearance, children, deliveries, live_view, mcp, queues, security, sign_in, to_client, voice
-from clairechan.hub.round_table import course
+from clairechan.hub.round_table import binned, course
 from clairechan.hub.store import Conversation, Device, Store
 from clairechan.hub.waking import wake_late
 from clairechan.hub_protocol import SUBPROTOCOL, receipts, sisters, to_hub, to_runner
@@ -45,6 +45,7 @@ async def serve(hub: Hub, socket: WebSocket, name: str) -> None:
 		await hub.writing.connected(name)
 		await hub.copying.connected(name)
 		await wake_late(hub, name)
+		await binned.forget_old(hub)
 		await hub.broadcast(to_client.Runners(runners=sorted(hub.runners)))
 		if name not in hub.arriving:
 			await queues.resume_queues(hub, name)

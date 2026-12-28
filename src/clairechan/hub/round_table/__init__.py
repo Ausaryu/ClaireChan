@@ -2,10 +2,10 @@
 the user decides. The PWA shows the table and the messages that cross it, and changes it by the requests below.
 
 `seats.py` says who sits at a table, `course.py` whom it asks to write and when, `laid.py` what is laid on it,
-`tools.py` gives the sessions their part of it over MCP and `wording.py` holds what they are told.
+`binned.py` keeps the deleted ones, `tools.py` gives the sessions their part of it over MCP and `wording.py` holds what they are told.
 """
 # Imports
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING, assert_never, dataclass_transform
 
 import msgspec
@@ -13,9 +13,9 @@ from fastapi import APIRouter, Depends, FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 from starlette.requests import HTTPConnection
 
-from clairechan.hub import clients, deliveries, from_client, security
+from clairechan.hub import deliveries, from_client, security
 from clairechan.hub.maps import client_of
-from clairechan.hub.round_table import course, laid, seats, wording
+from clairechan.hub.round_table import binned, course, laid, seats, wording
 from clairechan.hub.store import Device
 from clairechan.hub.store.round_tables import RoundTable
 
@@ -99,13 +99,14 @@ class Shown(msgspec.Struct, frozen=True):
 
 
 # Functions
-async def on_act(hub: Hub, table: RoundTable, act: Act) -> None:
+async def on_act(hub: Hub, table_id: str, act: Act) -> None:
 	""" Does what the user asked at a table.
 
 	Raises:
-		KeyError:   The table has no such voice.
+		KeyError:   There is no such table, or it has no such voice.
 		ValueError: The debate is not where this can be done, for the reason it tells.
 	"""
+	table = binned.in_use(hub, table_id)
 	match act.do:
 		case Amend(question=question, facts=facts):
 			if table.round:
@@ -134,9 +135,19 @@ async def on_act(hub: Hub, table: RoundTable, act: Act) -> None:
 			assert_never(act.do)
 
 
+async def done(change: Awaitable[None]) -> Response:
+	""" The answer to a change of a table: 409 with the reason when the debate is not where it applies. """
+	try:
+		await change
+	except KeyError as error:
+		return JSONResponse({"error": str(error.args[0])}, status_code=404)
+	except ValueError as error:
+		return JSONResponse({"error": str(error)}, status_code=409)
+	return Response(status_code=204)
+
+
 def add_tables(app: FastAPI, authorize: Callable[[HTTPConnection, str], Device | None], hub: Hub) -> None:
-	""" Where the PWA has a table prepared, reads it, changes it and deletes it.
-	A request answers 409 with the reason when the debate is not where it applies. """
+	""" Where the PWA has a table prepared, reads it, changes it, and puts it in the bin or takes it out. """
 	router = APIRouter(dependencies=[Depends(client_of(authorize))])
 
 	@router.post("/api/tables")
@@ -165,25 +176,15 @@ def add_tables(app: FastAPI, authorize: Callable[[HTTPConnection, str], Device |
 	@router.post("/api/tables/{table_id}")
 	async def act(table_id: str, request: Request) -> Response:
 		asked = await security.decoded(request, REQUEST_BYTES, Act)
-		if isinstance(asked, Response):
-			return asked
-		try:
-			await on_act(hub, hub.store.round_table(table_id), asked)
-		except KeyError as error:
-			return JSONResponse({"error": str(error.args[0])}, status_code=404)
-		except ValueError as error:
-			return JSONResponse({"error": str(error)}, status_code=409)
-		return Response(status_code=204)
+		return asked if isinstance(asked, Response) else await done(on_act(hub, table_id, asked))
 
 	@router.delete("/api/tables/{table_id}")
 	async def delete(table_id: str) -> Response:
-		""" Deletes a table with the conversations of its voices. The one that convened it stays. """
-		made = [name for entry in course.listing(hub).tables if entry.id == table_id for name in entry.conversations]
-		hub.store.delete_round_table(table_id)
-		for conversation in filter(None, map(hub.store.conversation, made)):
-			await clients.on_conversation(hub, conversation, from_client.Delete(conversation=conversation.id))
-		await hub.broadcast(course.listing(hub))
-		return Response(status_code=204)
+		return await done(binned.put(hub, table_id))
+
+	@router.post("/api/tables/{table_id}/restore")
+	async def restore(table_id: str) -> Response:
+		return await done(binned.restore(hub, table_id))
 
 	app.include_router(router)
 

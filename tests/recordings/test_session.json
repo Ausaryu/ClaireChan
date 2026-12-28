@@ -10,9 +10,6 @@
 	"test_only_long_assistant_turns_are_refused_edits_and_commands": [
 		"file hook_payloads: {*: [str]}"
 	],
-	"test_only_the_assistant_is_told_to_hand_off_long_work[sister]": [
-		"file sessions/*: {hooks: {MessageDisplay: [{hooks: [{timeout: number, type: str, url: str}]}], PostCompact: [{hooks: [{timeout: number, type: str, url: str}]}], PostToolUse: [{hooks: [{timeout: number, type: str, url: str}]}], PostToolUseFailure: [{hooks: [{timeout: number, type: str, url: str}]}], PreCompact: [{hooks: [{timeout: number, type: str, url: str}]}], PreToolUse: [{hooks: [{command: str, timeout: number, type: str}], matcher: str}, {hooks: [{timeout: number, type: str, url: str}]}], Stop: [{hooks: [{timeout: number, type: str, url: str}]}], StopFailure: [{hooks: [{timeout: number, type: str, url: str}]}], SubagentStart: [{hooks: [{timeout: number, type: str, url: str}]}], SubagentStop: [{hooks: [{timeout: number, type: str, url: str}]}], UserPromptSubmit: [{hooks: [{timeout: number, type: str, url: str}]}]}, skillOverrides: {auto-mode-setup: str}}"
-	],
 	"test_stopping_a_turn_interrupts_it_and_keeps_the_session": [
 		"file hook_payloads: {*: [str]}",
 		"file stream_lines: {*: [str]}"

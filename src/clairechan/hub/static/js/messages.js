@@ -11,7 +11,7 @@ import { contextOpen, followContext, renderContext, renderGauge } from "./contex
 import { $ } from "./dom.js";
 import { signInStatus, machineName, renderRunners, setRunners } from "./machines.js";
 import { visited } from "./address.js";
-import { isChild, isVoice, known, loadHistory, open, renderAll, renderBar, renderChildren, renderList, show } from "./conversations.js";
+import { isChild, isVoice, known, loadHistory, open, renderAll, renderBar, renderList, show } from "./conversations.js";
 import { drop, flush, onReceived } from "./outbox.js";
 import { renderTools } from "./settings.js";
 import { followMessages } from "./session-messages.js";
@@ -71,11 +71,10 @@ export function receive(message) {
 			const before = state.conversations.get(message.id);
 			state.conversations.set(message.id, { ...before, ...message });
 			if (message.rewritten) reread(message.id);
-			if (message.child) {
-				onChild(message, before);
-				renderChildren();
-			} else renderList();
-			if (message.id === state.current && (!message.child || before?.child !== message.child)) renderBar();
+			if (message.child) onChild(message, before);
+			renderList();
+			const changed = before?.child !== message.child || before?.top_at !== message.top_at;
+			if (message.id === state.current && (!message.child || changed)) renderBar();
 			if (message.id === state.current && contextOpen() && before?.autocompact !== message.autocompact) renderContext();
 			const promoted = before?.child && !message.child;
 			if (message.id === state.current && (promoted || before?.resume_at !== message.resume_at)) renderThread();

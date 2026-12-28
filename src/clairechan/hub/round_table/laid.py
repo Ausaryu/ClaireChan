@@ -146,7 +146,7 @@ async def decide(hub: Hub, table: RoundTable, decided: Sequence[str], word: str)
 	"""
 	if not table.conclusion or len(decided) != len(table.conclusion.disagreements):
 		raise ValueError("the synthesis changed meanwhile")
-	table.conclusion = msgspec.structs.replace(table.conclusion, word=word.strip(), disagreements=[
+	table.conclusion = msgspec.structs.replace(table.conclusion, settled=True, word=word.strip(), disagreements=[
 		msgspec.structs.replace(each, decided=choice.strip())
 		for each, choice in zip(table.conclusion.disagreements, decided, strict=True)
 	])

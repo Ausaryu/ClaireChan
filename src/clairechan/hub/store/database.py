@@ -96,6 +96,12 @@ STEPS: list[tuple[str, ...]] = [
 		"CREATE INDEX open_prompts ON prompts (number) WHERE state <> 'done'",
 	),
 	("CREATE TABLE round_tables (id TEXT PRIMARY KEY, updated REAL NOT NULL, data TEXT NOT NULL)",),
+	("ALTER TABLE conversations ADD COLUMN top_at REAL NOT NULL DEFAULT 0",),
+	(
+		"UPDATE round_tables SET data = json_set(data, '$.conclusion.settled', json('true')) "
+		"WHERE json_extract(data, '$.conclusion.word') <> '' "
+		"OR EXISTS (SELECT 1 FROM json_each(data, '$.conclusion.disagreements') WHERE json_extract(value, '$.decided') <> '')",
+	),
 ]
 """ The statements that bring the schema from a version to the next, one transaction each, `PRAGMA user_version` being the number
 of those a database went through. A fresh database starts with the columns in `SCHEMA` and applies the remaining steps. """

@@ -4,18 +4,27 @@ import { $, element } from "./dom.js";
 import { dayName, t } from "./i18n.js";
 import { send } from "./hub.js";
 import { svgIcon } from "./machines.js";
-import { remove, rename, renderList, title } from "./conversations.js";
+import { PIN } from "./accounts.js";
+import { pin, remove, rename, renderList, title } from "./conversations.js";
 import { notice } from "./thread.js";
 
-// The conversations of the drawer, each under the day it last moved. A row dragged rightwards shows its actions,
-// and a day is deleted whole. A leftward drag still closes the drawer
+// The conversations of the drawer, the pinned ones first, then each under the day it last moved. A row dragged rightwards
+// shows its actions, a mouse over it its pin, and a day is deleted whole. A leftward drag still closes the drawer
 
-const ACTIONS_WIDTH = 112;
+// As `--actions` of style.css
+const ACTIONS_WIDTH = 156;
 const PENCIL = "M15 5l4 4M4 20l5-1L21 7a2.83 2.83 0 0 0-4-4L5 15z";
 const TRASH = "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v5M14 11v5";
 
 /** The conversation whose row shows its actions, kept as the list is drawn again. */
 let revealed = "";
+
+export function pinnedRows(conversations, item) {
+	if (!conversations.length) return [];
+	const head = element("div", "day");
+	head.append(element("span", "", t("pinned")));
+	return [head, ...conversations.map((conversation) => swipeRow(conversation, item(conversation)))];
+}
 
 export function dayRows(conversations, item) {
 	const days = conversations.map((each) => dayName(each.updated));
@@ -72,8 +81,15 @@ function swipeRow(conversation, item) {
 	row.classList.toggle("revealed", revealed === conversation.id);
 	const actions = element("div", "row-actions");
 	const act = (action) => () => { reveal(""); action(conversation); };
-	actions.append(iconButton(t("rename"), PENCIL, act(rename)), iconButton(t("delete"), TRASH, act(remove)));
-	row.append(actions, item);
+	const pinButton = () => {
+		const button = iconButton(t(conversation.top_at ? "unpin" : "pin"), PIN, act(pin));
+		button.setAttribute("aria-pressed", String(Boolean(conversation.top_at)));
+		return button;
+	};
+	actions.append(pinButton(), iconButton(t("rename"), PENCIL, act(rename)), iconButton(t("delete"), TRASH, act(remove)));
+	const hovered = pinButton();
+	hovered.classList.add("row-pin");
+	row.append(actions, item, hovered);
 	// A tap on a row showing its actions puts them away instead of opening the conversation
 	row.addEventListener("click", (event) => {
 		if (revealed !== conversation.id || actions.contains(/** @type {Node} */ (event.target))) return;

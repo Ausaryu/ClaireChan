@@ -54,6 +54,7 @@ declare namespace Protocol {
 			autocompact?: number;
 			resume_at?: number;
 			account_picked?: boolean;
+			top_at?: number;
 			rewritten?: boolean;
 		}
 		/** A comment on an idea. */
@@ -203,6 +204,7 @@ declare namespace Protocol {
 			autocompact?: number;
 			resume_at?: number;
 			account_picked?: boolean;
+			top_at?: number;
 		}
 		/** How far the running turn is: the `tokens` the model wrote since the last prompt, the background commands that run, the list its session keeps of what it set out to do, and the start of each prompt `waiting` for Claude Code to read it. */
 		interface Live {
@@ -323,9 +325,10 @@ declare namespace Protocol {
 		interface TableEntry {
 			id: string;
 			title: string;
-			stage: "between" | "concluded" | "debated" | "first" | "proposed" | "second" | "stopped";
+			stage: "between" | "concluded" | "debated" | "decided" | "first" | "proposed" | "second" | "stopped";
 			revision: number;
 			updated: number;
+			deleted: number;
 			convener: string;
 			seats: string[];
 			conversations: string[];
@@ -459,6 +462,12 @@ declare namespace Protocol {
 			data: string;
 			path?: string;
 		}
+		/** The user pinned the conversation to the top of the list, or took it off when not `on`. */
+		interface Pin {
+			kind: "pin";
+			conversation: string;
+			on: boolean;
+		}
 		/** The user picked the account new conversations go to. */
 		interface Prefer {
 			kind: "prefer";
@@ -552,7 +561,7 @@ declare namespace Protocol {
 			map?: string;
 			idea?: string;
 		}
-		type Message = SignIn | Prompt | Speak | Follow | Unqueue | Verdict | Voice | Limits | Locate | Reveal | MatrixSet | Prefer | NameMachine | Stop | SendNow | Background | Delete | Rename | Move | Context | Unclear | Model | Resume | Promote | Work | Dismiss;
+		type Message = SignIn | Prompt | Speak | Follow | Unqueue | Verdict | Voice | Limits | Locate | Reveal | MatrixSet | Prefer | NameMachine | Stop | SendNow | Background | Delete | Rename | Pin | Move | Context | Unclear | Model | Resume | Promote | Work | Dismiss;
 	}
 	namespace RoundTables {
 		interface Act {
@@ -587,6 +596,7 @@ declare namespace Protocol {
 			recommendation: string;
 			at: number;
 			word?: string;
+			settled?: boolean;
 		}
 		interface Decide {
 			kind: "decide";
@@ -646,6 +656,7 @@ declare namespace Protocol {
 			revision?: number;
 			created?: number;
 			updated?: number;
+			deleted?: number;
 		}
 		interface Say {
 			kind: "say";

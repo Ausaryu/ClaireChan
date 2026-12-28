@@ -10,7 +10,7 @@ import { notice, renderThread, showJump, toBottom } from "./thread.js";
 import { attach, dropped, wireViewer } from "./attachments.js";
 import { showConsumption } from "./usage.js";
 import { ROOMY, contextOpen, placeContext, refreshContext, toggleContext } from "./context.js";
-import { open, prompt, remove, rename, renderAll, search, showPage } from "./conversations.js";
+import { open, pin, prompt, remove, rename, renderAll, search, showPage } from "./conversations.js";
 import { languagePicker, showSettings, showSubscription, subscribe, unsubscribe, zonePicker } from "./settings.js";
 import { wireBackdrop } from "./dialog.js";
 import { showMessages } from "./session-messages.js";
@@ -109,6 +109,7 @@ function wire() {
 	$("tasks").onclick = () => showTasks(state.current);
 	$("session-messages").onclick = () => showMessages(state.current);
 	$("promote").onclick = () => send({ kind: "promote", conversation: state.current }) || notice(t("noConnection"));
+	$("pin").onclick = () => pin(state.conversations.get(state.current));
 	$("rename").onclick = () => rename(state.conversations.get(state.current));
 	$("listen").onclick = () => send({ kind: "voice", conversation: state.voice === state.current ? "" : state.current });
 	$("delete").onclick = () => remove(state.conversations.get(state.current));
