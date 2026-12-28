@@ -16,6 +16,8 @@ TEXT: str = (
 	"```py\nrows = load()\n\nprint(rows)\n```\n\n| Part | File |\n|---|---|\n| Rows | `rows.py` |\n\nThat is all."
 )
 WRITTEN: str = "[...document.querySelectorAll('.msg.writing')].map((node) => node.innerText)"
+OPACITIES: str = "[...document.querySelectorAll('.writing .fresh')].map((node) => Number(getComputedStyle(node).opacity))"
+""" How much each step of the text that still fades in shows. """
 TOP: str = "document.getElementById('thread').scrollTop"
 PIECES: list[tuple[str, str, str]] = [
 	("It holds **three par", "strong", "three par"),
@@ -64,7 +66,7 @@ def test_a_text_grows_as_it_is_written_and_looks_the_same_once_the_reply_tells_i
 		phone.run("window.__first = document.querySelector('.writing').firstElementChild")
 		for start in range(60, len(TEXT), 7):
 			write(phone, TEXT[start:start + 7], more=True)
-		eventually(lambda: "That is all." in str(phone.run(WRITTEN)), "the text to unroll")
+		eventually(lambda: "That is all." in str(phone.run(WRITTEN)) and phone.run(OPACITIES) == [], "the text to unroll")
 		assert phone.run("window.__first.isConnected"), "a block already written was drawn again"
 		assert "Writing" in str(phone.run("document.querySelector('.typing').innerText"))
 		written = blocks(phone, "writing")
@@ -139,6 +141,30 @@ def test_a_piece_unrolls_little_by_little_even_once_the_reply_told_it_whole(chro
 		assert seen == sorted(seen)
 		assert phone.run(WRITTEN) == []
 		assert phone.run("[...document.querySelectorAll('.msg.hers')].at(-1).querySelector('p').innerText") == text
+
+
+@pytest.mark.parametrize("written", [True, False], ids=["written", "told whole"])
+def test_a_text_fades_in_and_goes_on_doing_so_once_a_tool_follows_it(chrome: Devtools, *, written: bool) -> None:
+	text = "I read **how** the project publishes, " + " ".join(f"word{number}" for number in range(60))
+	said = "[...document.querySelectorAll('.msg.interim')].map((node) => node.querySelector('p').innerText)"
+	with answering(chrome) as phone:
+		phone.call("Emulation.setEmulatedMedia", {"features": [{"name": "prefers-reduced-motion", "value": "no-preference"}]})
+		write(phone, "")
+		if written:
+			write(phone, text)
+		step(phone, 21, "said", text, writing="")
+		step(phone, 22, "tool", "", tool="Read", use="u1")
+		eventually(lambda: len(phone.run(OPACITIES)) > 4, "the text to unroll")  # type: ignore[arg-type]
+		fading: list[float] = phone.run(OPACITIES)  # type: ignore[assignment]
+		assert "*" not in str(phone.run(WRITTEN))
+		assert fading == sorted(fading, reverse=True)
+		assert fading[-1] < 0.5 < fading[0]
+		assert phone.run("document.querySelector('.writing').nextElementSibling.matches('.steps')"), "the text stays above the tool"
+
+		eventually(lambda: phone.run(WRITTEN) == [], "the text to end")
+		assert phone.run(said) == [text.replace("*", "")]
+		assert phone.run("document.querySelectorAll('.steps').length") == 1
+		assert phone.run("window.__errors") == []
 
 
 def test_a_text_told_whole_after_the_next_one_began_leaves_that_one_being_written(chrome: Devtools) -> None:

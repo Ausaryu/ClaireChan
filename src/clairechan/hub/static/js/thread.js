@@ -68,7 +68,10 @@ export function renderThread(append = false) {
 	const child = state.conversations.get(state.current)?.child;
 	const open = child ? () => child === "running" : (index) => index > settled;
 	const waiting = events.filter((event, index) => event.kind === "asked" && open(index) && !closed.has(event.request));
+	const unrolled = ending();
 	let tools = [];
+	// Once a message that still unrolls is met, the next render starts from it, as it then shows whole
+	let held = false;
 	events.forEach((event, index) => {
 		if (["tool", "thought"].includes(event.kind)) {
 			tools.push(event);
@@ -78,9 +81,12 @@ export function renderThread(append = false) {
 		if (tools.length) nodes.push(steps(tools, results, false));
 		tools = [];
 		const called = CALLED.has(event.kind);
-		if (!called && (!waiting.length || event === waiting[0])) tail = { history, start: start + index, kept: kept + nodes.length };
-		// The text being written stands for it until all of it shows
-		if (event === last && ending()) return;
+		if (!called && !held && (!waiting.length || event === waiting[0])) tail = { history, start: start + index, kept: kept + nodes.length };
+		if (event === unrolled) {
+			held = true;
+			nodes.push(writingNode());
+			return;
+		}
 		const next = events.slice(index + 1).find((each) => !CALLED.has(each.kind));
 		const node = event.kind === "asked"
 			? renderAsk(event, waiting.includes(event), expired.has(event.request))
@@ -92,13 +98,13 @@ export function renderThread(append = false) {
 		}
 	});
 	if (tools.length) {
-		if (!waiting.length) tail = {
+		if (!waiting.length && !held) tail = {
 			history, start: start + events.indexOf(tools[0]), kept: kept + nodes.length,
 			tools: new Set(tools.map((tool) => tool.use)),
 		};
 		nodes.push(steps(tools, results, isBusy(state.current)));
 	}
-	const writing = writingNode();
+	const writing = unrolled ? null : writingNode();
 	if (writing) nodes.push(writing);
 	if (state.conversations.get(state.current)?.child === "failed") nodes.push(element("div", "alert", t("childFailedNote")));
 	if (isBusy(state.current) || opening(state.current)) {

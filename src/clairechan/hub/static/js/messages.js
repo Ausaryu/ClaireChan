@@ -16,7 +16,7 @@ import { drop, flush, onReceived } from "./outbox.js";
 import { renderTools } from "./settings.js";
 import { followMessages } from "./session-messages.js";
 import { listen, say } from "./voice.js";
-import { onWriting, take } from "./writing.js";
+import { arrive, onWriting, take } from "./writing.js";
 import { onHello, onMapChanged, onMaps } from "./maps/page.js";
 import { followLive, onLiveHello } from "./live/page.js";
 import { onDismissed } from "./live/model.js";
@@ -278,6 +278,7 @@ function onEvent({ conversation: id, event }) {
 	if (["reply", "failed", "died"].includes(event.kind)) state.busy.delete(id);
 	if (event.kind === "failed") reopenAsks(id);
 	if (state.loaded.has(id)) {
+		arrive(id, event);
 		if (!state.events.has(id)) state.events.set(id, []);
 		state.events.get(id).push(event);
 	} else state.loading.get(id)?.push(event);
