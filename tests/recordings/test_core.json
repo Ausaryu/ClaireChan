@@ -102,6 +102,9 @@
 	"test_the_code_changed_is_reloaded_only_once_no_conversation_runs_a_turn": [
 		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}"
 	],
+	"test_the_conversations_pinned_on_the_hub_are_told_in_its_order_until_unpinned": [
+		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}"
+	],
 	"test_the_reasoning_read_in_the_transcript_of_a_remote_control_session_reaches_the_hub": [
 		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}"
 	],

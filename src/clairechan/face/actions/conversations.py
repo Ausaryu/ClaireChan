@@ -8,7 +8,8 @@ GROUP: Group = Group("conversations", "Conversations", vital=True)
 ACTIONS: list[Action] = [
 	Action(
 		name="conversations",
-		description="Lists the user's conversations, numbered newest first, the one their voice talks to marked.",
+		description="Lists the user's conversations, numbered newest first, the one their voice talks to marked, "
+		"then the titles of those they pinned on the hub, in its order.",
 		phrases=r"(?:(?:liste|montre(?:-moi)?|affiche|donne-moi|list|show(?: me)?) )?(?:les |mes |the |my )?conversations",
 		run=lambda _: conversation("list"),
 		threaded=True,

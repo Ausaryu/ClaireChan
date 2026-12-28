@@ -84,6 +84,13 @@ def tell(core: Core, to: str, text: str) -> str:
 
 
 def listing(core: Core) -> str:
-	""" Her conversations, and those of the hub when the PC is its runner. """
-	return full_listing(core.registry, [entry.title for entry in core.hub.others()] if core.hub else [])
+	""" Her conversations, and those of the hub when the PC is its runner, with the pinned ones in the order the hub shows them. """
+	if not core.hub:
+		return core.registry.listing()
+	listed = full_listing(core.registry, [entry.title for entry in core.hub.others()])
+	pinned = sorted((entry for entry in core.hub.known.values() if entry.top_at), key=lambda entry: entry.top_at)
+	if not pinned:
+		return listed
+	titles = ", ".join(entry.title or tr("New conversation", "Nouvelle conversation") for entry in pinned)
+	return f"{listed}\n{tr('Pinned on the hub:', 'Épinglées sur le hub :')} {titles}"
 

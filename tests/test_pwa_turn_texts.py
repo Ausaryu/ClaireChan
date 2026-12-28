@@ -23,6 +23,24 @@ def test_a_note_right_before_the_reply_shows_and_the_reply_told_in_pieces_shows_
 		assert phone.run(texts) == ["One file left to check."]
 
 
+def test_a_reply_shows_once_when_the_reasoning_before_it_is_told_between_its_text_and_itself(chrome: Devtools) -> None:
+	def turn(first: int) -> list[JsonDict]:
+		return [
+			{"id": first, "kind": "said", "text": "All pass.", "at": first},
+			{"id": first + 1, "kind": "thought", "text": "They pass.", "at": first + 1},
+			{"id": first + 2, "kind": "reply", "text": "All pass.", "at": first + 2},
+		]
+
+	shown = "[...document.querySelectorAll('.interim, .hers')].map((node) => node.className)"
+	with driven(chrome, [command(13), *turn(14)], ".hers", touch=True) as phone:
+		assert phone.run(shown) == ["msg hers"]
+
+		tell(phone, {"kind": "event", "conversation": "c1", "event": {"id": 17, "kind": "prompt", "text": "Again.", "at": 17}})
+		for event, last in zip(turn(18), ("msg interim", "msg interim", "msg hers"), strict=True):
+			tell(phone, {"kind": "event", "conversation": "c1", "event": event})
+			eventually(lambda last=last: phone.run(shown) == ["msg hers", last], f"the {event['kind']}")
+
+
 def test_the_reasoning_of_a_turn_is_folded_with_its_tool_calls_and_a_tap_shows_it(chrome: Devtools) -> None:
 	thought: JsonDict = {"id": 13, "kind": "thought", "text": "The user wants **both** suites of `tests` run.", "at": 13}
 	reply: JsonDict = {"id": 15, "kind": "reply", "text": "All pass.", "at": 15}

@@ -403,6 +403,23 @@ def paired(
 	return core_, told
 
 
+def test_the_conversations_pinned_on_the_hub_are_told_in_its_order_until_unpinned(
+	paired: tuple[app_module.Core, list[to_hub.Frame]],
+) -> None:
+	core_, _told = paired
+	assert core_.hub
+	core_.registry.adopt("c1", "Le projet")
+	entries = [
+		{"id": "c1", "title": "Le projet", "top_at": 20},
+		{"id": "child-1", "title": "Les tests", "child": "running", "top_at": 10},
+	]
+	core_.hub.on_message(decoded({"kind": "conversations", "conversations": entries}))
+	assert spoken_conversations.listing(core_).endswith("\nPinned on the hub: Les tests, Le projet")
+
+	core_.hub.on_message(decoded({"kind": "conversation", **entries[1], "top_at": 0}))
+	assert spoken_conversations.listing(core_).endswith("\nPinned on the hub: Le projet")
+
+
 def written(projects: Path, session_id: str, text: str) -> Path:
 	transcript = projects / "D--site" / f"{session_id}.jsonl"
 	transcript.parent.mkdir(parents=True, exist_ok=True)

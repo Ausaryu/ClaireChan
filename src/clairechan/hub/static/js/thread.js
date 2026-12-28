@@ -87,7 +87,8 @@ export function renderThread(append = false) {
 			nodes.push(writingNode());
 			return;
 		}
-		const next = events.slice(index + 1).find((each) => !CALLED.has(each.kind));
+		// Read in the transcript, a reasoning may be told after the text it came before
+		const next = events.slice(index + 1).find((each) => each.kind !== "thought" && !CALLED.has(each.kind));
 		const node = event.kind === "asked"
 			? renderAsk(event, waiting.includes(event), expired.has(event.request))
 			: called ? renderCalled(event) : renderEvent(event, next, brief);
@@ -98,7 +99,9 @@ export function renderThread(append = false) {
 		}
 	});
 	if (tools.length) {
-		if (!waiting.length && !held) tail = {
+		// The reply that follows a reasoning may still take the place of the text before it
+		const mayChange = tail && tools.every((step) => step.kind === "thought");
+		if (!waiting.length && !held && !mayChange) tail = {
 			history, start: start + events.indexOf(tools[0]), kept: kept + nodes.length,
 			tools: new Set(tools.map((tool) => tool.use)),
 		};
