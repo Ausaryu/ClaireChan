@@ -12,6 +12,7 @@ from starlette.requests import HTTPConnection
 
 from clairechan.conversations.registry import title_of
 from clairechan.hub import accounts, appearance, children, deliveries, live_view, mcp, queues, security, sign_in, to_client, voice
+from clairechan.hub.round_table import course
 from clairechan.hub.store import Conversation, Device, Store
 from clairechan.hub.waking import wake_late
 from clairechan.hub_protocol import SUBPROTOCOL, receipts, sisters, to_hub, to_runner
@@ -75,6 +76,7 @@ async def on_message(hub: Hub, name: str, message: to_hub.Frame) -> None:
 			await on_event(hub, name, conversation, event)
 		case receipts.Taken():
 			await deliveries.on_taken(hub, name, message)
+			await course.rest(hub)
 		case receipts.Untaken():
 			await deliveries.on_untaken(hub, message)
 		case to_hub.Adopt():
@@ -200,6 +202,7 @@ async def on_event(hub: Hub, runner: str, conversation_id: str, event: to_hub.Ev
 			pass
 	await live_view.on_steps(hub, conversation.id, [{"kind": kind} | told])
 	await queues.follow_turn(hub, conversation.id, kind, runner, str(fields.get("text", "")))
+	await course.follow(hub, conversation.id, {"kind": kind} | told)
 
 
 async def on_context(hub: Hub, conversation_id: str, event: to_hub.Context) -> None:

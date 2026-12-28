@@ -15,7 +15,7 @@
 	"test_the_pc_is_told_whom_the_sessions_write_to_as_soon_as_it_is_there_and_not_of_their_old_messages": [
 		"hub hub>client conversation: {account: str, account_picked: bool, autocompact: number, child: str, cwd: str, effort: str, id: str, kind: str, model: str, resume_at: number, reviewer: str, rewritten: bool, runner: str, session: str, title: str, updated: number}",
 		"hub hub>client event/tool: {conversation: str, event: {at: number, id: number, input: {message: str, to: str}, kind: str, tool: str, use: str}, kind: str}",
-		"hub hub>client hello: {accounts: {kind: str, names: [], preferred: str}, appearance: {}, busy: [], conversations: [{account: str, account_picked: bool, autocompact: number, child: str, cwd: str, effort: str, id: str, model: str, resume_at: number, reviewer: str, runner: str, session: str, title: str, updated: number}], kind: str, late: [], limits: {}, live: {}, machines: {}, matrix: null, protocol: number, queues: {}, renew: bool, runners: [], speech: bool, voice: str, works: {}}",
+		"hub hub>client hello: {accounts: {kind: str, names: [], preferred: str}, appearance: {}, busy: [], conversations: [{account: str, account_picked: bool, autocompact: number, child: str, cwd: str, effort: str, id: str, model: str, resume_at: number, reviewer: str, runner: str, session: str, title: str, updated: number}], kind: str, late: [], limits: {}, live: {}, machines: {}, matrix: null, protocol: number, queues: {}, renew: bool, runners: [], speech: bool, tables: [], voice: str, works: {}}",
 		"hub hub>client runners: {kind: str, runners: [str]}",
 		"hub hub>runner conversation: {account: str, account_picked: bool, autocompact: number, child: str, cwd: str, effort: str, id: str, kind: str, model: str, resume_at: number, reviewer: str, rewritten: bool, runner: str, session: str, title: str, updated: number}",
 		"hub hub>runner conversations: {conversations: [{account: str, account_picked: bool, autocompact: number, child: str, cwd: str, effort: str, id: str, model: str, resume_at: number, reviewer: str, runner: str, session: str, title: str, updated: number}], kind: str}",
@@ -47,11 +47,12 @@
 		"sqlite table messages_idx: CREATE TABLE 'messages_idx'(segid, term, pgno, PRIMARY KEY(segid, term)) WITHOUT ROWID",
 		"sqlite table prompts: CREATE TABLE prompts (number INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, state TEXT NOT NULL, since REAL NOT NULL, data TEXT NOT NULL)",
 		"sqlite table pushes: CREATE TABLE pushes (endpoint TEXT PRIMARY KEY, device INTEGER NOT NULL, subscription TEXT NOT NULL)",
+		"sqlite table round_tables: CREATE TABLE round_tables (id TEXT PRIMARY KEY, updated REAL NOT NULL, data TEXT NOT NULL)",
 		"sqlite table usage: CREATE TABLE usage ( id INTEGER PRIMARY KEY, conversation TEXT NOT NULL, runner TEXT NOT NULL, account TEXT NOT NULL, model TEXT NOT NULL, input INTEGER NOT NULL, output INTEGER NOT NULL, cache_read INTEGER NOT NULL, cache_write INTEGER NOT NULL, cost REAL NOT NULL, duration_ms INTEGER NOT NULL, steps INTEGER NOT NULL, context INTEGER NOT NULL, at REAL NOT NULL )",
 		"sqlite table works: CREATE TABLE works (conversation TEXT PRIMARY KEY, map TEXT NOT NULL, idea TEXT NOT NULL, at REAL NOT NULL)",
 		"sqlite trigger forget_message: CREATE TRIGGER forget_message AFTER DELETE ON events WHEN old.kind IN ('prompt','reply') BEGIN DELETE FROM messages WHERE rowid = old.id; END",
 		"sqlite trigger index_message: CREATE TRIGGER index_message AFTER INSERT ON events WHEN new.kind IN ('prompt','reply') BEGIN INSERT INTO messages(rowid, body) VALUES(new.id, json_extract(new.data, '$.text')); END",
-		"sqlite user_version: 17"
+		"sqlite user_version: 18"
 	],
 	"test_two_closed_conversations_that_answer_one_another_wake_each_other_once": [
 		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}"

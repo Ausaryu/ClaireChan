@@ -96,10 +96,11 @@ class Turns(Conversations):
 
 	def moments(self, since: float, last: int) -> list[Step]:
 		""" The `last` events that started a conversation, asked something or ended a turn since `since`, oldest first,
-		each with its conversation. """
+		each with its conversation. The voices of a round table, which the hub starts, start nothing here. """
 		rows = self.db.execute(
 			f"SELECT id, kind, data, at, conversation FROM events AS moment WHERE at >= ? AND {MOMENTS} AND (kind != 'prompt' "
-			"OR NOT EXISTS (SELECT 1 FROM events WHERE conversation = moment.conversation AND id < moment.id)) "
+			"OR json_extract(data, '$.origin') IS NOT 'table' "
+			"AND NOT EXISTS (SELECT 1 FROM events WHERE conversation = moment.conversation AND id < moment.id)) "
 			"ORDER BY at DESC, id DESC LIMIT ?",
 			(since, last),
 		).fetchall()[::-1]

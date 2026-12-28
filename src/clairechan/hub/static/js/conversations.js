@@ -17,10 +17,15 @@ import { follow } from "./writing.js";
 import { renderCall } from "./call.js";
 import { nameTab, visited } from "./address.js";
 import { post, settle } from "./outbox.js";
+import { showTables } from "./tables/page.js";
 
 // A child session Claire started in the background: read only, told by the PC as it runs, then ends or fails
 const CHILD_STATES = { running: "childRunning", done: "childDone", failed: "childFailed" };
 export const isChild = (id) => Boolean(state.conversations.get(id)?.child);
+
+// The voices of the round tables, which are read at their table and not among the conversations
+/** @param {string} id */
+export const isVoice = (id) => state.tables.some((table) => table.conversations.includes(id));
 
 // A turn runs: one sent through the hub, or a child session still at work
 export function isBusy(id) {
@@ -63,7 +68,7 @@ export function title(conversation) {
  */
 export function showPage(page, how) {
 	state.page = page;
-	for (const id of ["settings", "consumption", "maps", "live"]) $(id).hidden = id !== page;
+	for (const id of ["settings", "consumption", "maps", "live", "tables"]) $(id).hidden = id !== page;
 	document.querySelector("main").hidden = Boolean(page);
 	for (const button of $("views").querySelectorAll("button")) {
 		if (button.dataset.view === page) button.setAttribute("aria-current", "page");
@@ -312,7 +317,7 @@ export function renderChildren() {
 }
 
 export function renderList() {
-	const items = [...state.conversations.values()].filter((item) => !item.child).sort(newest);
+	const items = [...state.conversations.values()].filter((item) => !item.child && !isVoice(item.id)).sort(newest);
 	// A row under the finger is not replaced: the list is drawn again once it is lifted
 	if (!$("list").querySelector(".swipe-row.dragging")) $("list").replaceChildren(...dayRows(items, conversationItem));
 	renderChildren();
@@ -359,6 +364,14 @@ export function renderBar() {
 	if (runner && (conversation.account || child)) $("where").append(...accountPicker(conversation));
 	$("where").append(...modelPickers(conversation || state.draft));
 	if (conversation && state.busy.has(conversation.id)) $("where").append(element("span", "busy", t("working")));
+	const table = state.tables.find((each) => each.convener === state.current || each.conversations.includes(state.current));
+	if (conversation && table) {
+		const seen = element("button", "info model-button", t("table"));
+		seen.type = "button";
+		seen.title = table.title;
+		seen.onclick = () => showTables(table.id);
+		$("where").append(seen);
+	}
 	renderPlace(conversation);
 	$("stop").hidden = !conversation || !isBusy(conversation.id);
 }

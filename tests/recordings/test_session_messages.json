@@ -27,11 +27,12 @@
 		"sqlite table messages_idx: CREATE TABLE 'messages_idx'(segid, term, pgno, PRIMARY KEY(segid, term)) WITHOUT ROWID",
 		"sqlite table prompts: CREATE TABLE prompts (number INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, state TEXT NOT NULL, since REAL NOT NULL, data TEXT NOT NULL)",
 		"sqlite table pushes: CREATE TABLE pushes (endpoint TEXT PRIMARY KEY, device INTEGER NOT NULL, subscription TEXT NOT NULL)",
+		"sqlite table round_tables: CREATE TABLE round_tables (id TEXT PRIMARY KEY, updated REAL NOT NULL, data TEXT NOT NULL)",
 		"sqlite table usage: CREATE TABLE usage ( id INTEGER PRIMARY KEY, conversation TEXT NOT NULL, runner TEXT NOT NULL, account TEXT NOT NULL, model TEXT NOT NULL, input INTEGER NOT NULL, output INTEGER NOT NULL, cache_read INTEGER NOT NULL, cache_write INTEGER NOT NULL, cost REAL NOT NULL, duration_ms INTEGER NOT NULL, steps INTEGER NOT NULL, context INTEGER NOT NULL, at REAL NOT NULL )",
 		"sqlite table works: CREATE TABLE works (conversation TEXT PRIMARY KEY, map TEXT NOT NULL, idea TEXT NOT NULL, at REAL NOT NULL)",
 		"sqlite trigger forget_message: CREATE TRIGGER forget_message AFTER DELETE ON events WHEN old.kind IN ('prompt','reply') BEGIN DELETE FROM messages WHERE rowid = old.id; END",
 		"sqlite trigger index_message: CREATE TRIGGER index_message AFTER INSERT ON events WHEN new.kind IN ('prompt','reply') BEGIN INSERT INTO messages(rowid, body) VALUES(new.id, json_extract(new.data, '$.text')); END",
-		"sqlite user_version: 17"
+		"sqlite user_version: 18"
 	],
 	"test_a_message_that_did_not_leave_is_listed_with_its_reason_beside_the_one_that_did": [
 		"sqlite index agents_by_time: CREATE INDEX agents_by_time ON agents (at)",
@@ -58,11 +59,12 @@
 		"sqlite table messages_idx: CREATE TABLE 'messages_idx'(segid, term, pgno, PRIMARY KEY(segid, term)) WITHOUT ROWID",
 		"sqlite table prompts: CREATE TABLE prompts (number INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, state TEXT NOT NULL, since REAL NOT NULL, data TEXT NOT NULL)",
 		"sqlite table pushes: CREATE TABLE pushes (endpoint TEXT PRIMARY KEY, device INTEGER NOT NULL, subscription TEXT NOT NULL)",
+		"sqlite table round_tables: CREATE TABLE round_tables (id TEXT PRIMARY KEY, updated REAL NOT NULL, data TEXT NOT NULL)",
 		"sqlite table usage: CREATE TABLE usage ( id INTEGER PRIMARY KEY, conversation TEXT NOT NULL, runner TEXT NOT NULL, account TEXT NOT NULL, model TEXT NOT NULL, input INTEGER NOT NULL, output INTEGER NOT NULL, cache_read INTEGER NOT NULL, cache_write INTEGER NOT NULL, cost REAL NOT NULL, duration_ms INTEGER NOT NULL, steps INTEGER NOT NULL, context INTEGER NOT NULL, at REAL NOT NULL )",
 		"sqlite table works: CREATE TABLE works (conversation TEXT PRIMARY KEY, map TEXT NOT NULL, idea TEXT NOT NULL, at REAL NOT NULL)",
 		"sqlite trigger forget_message: CREATE TRIGGER forget_message AFTER DELETE ON events WHEN old.kind IN ('prompt','reply') BEGIN DELETE FROM messages WHERE rowid = old.id; END",
 		"sqlite trigger index_message: CREATE TRIGGER index_message AFTER INSERT ON events WHEN new.kind IN ('prompt','reply') BEGIN INSERT INTO messages(rowid, body) VALUES(new.id, json_extract(new.data, '$.text')); END",
-		"sqlite user_version: 17"
+		"sqlite user_version: 18"
 	],
 	"test_a_session_renamed_on_its_own_is_recognised_by_the_messages_both_histories_hold": [
 		"sqlite index agents_by_time: CREATE INDEX agents_by_time ON agents (at)",
@@ -89,11 +91,12 @@
 		"sqlite table messages_idx: CREATE TABLE 'messages_idx'(segid, term, pgno, PRIMARY KEY(segid, term)) WITHOUT ROWID",
 		"sqlite table prompts: CREATE TABLE prompts (number INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, state TEXT NOT NULL, since REAL NOT NULL, data TEXT NOT NULL)",
 		"sqlite table pushes: CREATE TABLE pushes (endpoint TEXT PRIMARY KEY, device INTEGER NOT NULL, subscription TEXT NOT NULL)",
+		"sqlite table round_tables: CREATE TABLE round_tables (id TEXT PRIMARY KEY, updated REAL NOT NULL, data TEXT NOT NULL)",
 		"sqlite table usage: CREATE TABLE usage ( id INTEGER PRIMARY KEY, conversation TEXT NOT NULL, runner TEXT NOT NULL, account TEXT NOT NULL, model TEXT NOT NULL, input INTEGER NOT NULL, output INTEGER NOT NULL, cache_read INTEGER NOT NULL, cache_write INTEGER NOT NULL, cost REAL NOT NULL, duration_ms INTEGER NOT NULL, steps INTEGER NOT NULL, context INTEGER NOT NULL, at REAL NOT NULL )",
 		"sqlite table works: CREATE TABLE works (conversation TEXT PRIMARY KEY, map TEXT NOT NULL, idea TEXT NOT NULL, at REAL NOT NULL)",
 		"sqlite trigger forget_message: CREATE TRIGGER forget_message AFTER DELETE ON events WHEN old.kind IN ('prompt','reply') BEGIN DELETE FROM messages WHERE rowid = old.id; END",
 		"sqlite trigger index_message: CREATE TRIGGER index_message AFTER INSERT ON events WHEN new.kind IN ('prompt','reply') BEGIN INSERT INTO messages(rowid, body) VALUES(new.id, json_extract(new.data, '$.text')); END",
-		"sqlite user_version: 17"
+		"sqlite user_version: 18"
 	],
 	"test_a_sister_writes_to_the_conversation_it_names_closed_or_not_and_to_none_by_default": [
 		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}, {account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [str], updated: number}], focused: str}"
@@ -123,11 +126,12 @@
 		"sqlite table messages_idx: CREATE TABLE 'messages_idx'(segid, term, pgno, PRIMARY KEY(segid, term)) WITHOUT ROWID",
 		"sqlite table prompts: CREATE TABLE prompts (number INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, state TEXT NOT NULL, since REAL NOT NULL, data TEXT NOT NULL)",
 		"sqlite table pushes: CREATE TABLE pushes (endpoint TEXT PRIMARY KEY, device INTEGER NOT NULL, subscription TEXT NOT NULL)",
+		"sqlite table round_tables: CREATE TABLE round_tables (id TEXT PRIMARY KEY, updated REAL NOT NULL, data TEXT NOT NULL)",
 		"sqlite table usage: CREATE TABLE usage ( id INTEGER PRIMARY KEY, conversation TEXT NOT NULL, runner TEXT NOT NULL, account TEXT NOT NULL, model TEXT NOT NULL, input INTEGER NOT NULL, output INTEGER NOT NULL, cache_read INTEGER NOT NULL, cache_write INTEGER NOT NULL, cost REAL NOT NULL, duration_ms INTEGER NOT NULL, steps INTEGER NOT NULL, context INTEGER NOT NULL, at REAL NOT NULL )",
 		"sqlite table works: CREATE TABLE works (conversation TEXT PRIMARY KEY, map TEXT NOT NULL, idea TEXT NOT NULL, at REAL NOT NULL)",
 		"sqlite trigger forget_message: CREATE TRIGGER forget_message AFTER DELETE ON events WHEN old.kind IN ('prompt','reply') BEGIN DELETE FROM messages WHERE rowid = old.id; END",
 		"sqlite trigger index_message: CREATE TRIGGER index_message AFTER INSERT ON events WHEN new.kind IN ('prompt','reply') BEGIN INSERT INTO messages(rowid, body) VALUES(new.id, json_extract(new.data, '$.text')); END",
-		"sqlite user_version: 17"
+		"sqlite user_version: 18"
 	],
 	"test_the_same_text_sent_to_two_sessions_goes_to_each_of_them": [
 		"sqlite index agents_by_time: CREATE INDEX agents_by_time ON agents (at)",
@@ -154,11 +158,12 @@
 		"sqlite table messages_idx: CREATE TABLE 'messages_idx'(segid, term, pgno, PRIMARY KEY(segid, term)) WITHOUT ROWID",
 		"sqlite table prompts: CREATE TABLE prompts (number INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, state TEXT NOT NULL, since REAL NOT NULL, data TEXT NOT NULL)",
 		"sqlite table pushes: CREATE TABLE pushes (endpoint TEXT PRIMARY KEY, device INTEGER NOT NULL, subscription TEXT NOT NULL)",
+		"sqlite table round_tables: CREATE TABLE round_tables (id TEXT PRIMARY KEY, updated REAL NOT NULL, data TEXT NOT NULL)",
 		"sqlite table usage: CREATE TABLE usage ( id INTEGER PRIMARY KEY, conversation TEXT NOT NULL, runner TEXT NOT NULL, account TEXT NOT NULL, model TEXT NOT NULL, input INTEGER NOT NULL, output INTEGER NOT NULL, cache_read INTEGER NOT NULL, cache_write INTEGER NOT NULL, cost REAL NOT NULL, duration_ms INTEGER NOT NULL, steps INTEGER NOT NULL, context INTEGER NOT NULL, at REAL NOT NULL )",
 		"sqlite table works: CREATE TABLE works (conversation TEXT PRIMARY KEY, map TEXT NOT NULL, idea TEXT NOT NULL, at REAL NOT NULL)",
 		"sqlite trigger forget_message: CREATE TRIGGER forget_message AFTER DELETE ON events WHEN old.kind IN ('prompt','reply') BEGIN DELETE FROM messages WHERE rowid = old.id; END",
 		"sqlite trigger index_message: CREATE TRIGGER index_message AFTER INSERT ON events WHEN new.kind IN ('prompt','reply') BEGIN INSERT INTO messages(rowid, body) VALUES(new.id, json_extract(new.data, '$.text')); END",
-		"sqlite user_version: 17"
+		"sqlite user_version: 18"
 	],
 	"test_what_a_sister_session_writes_to_the_assistant_is_a_message_but_its_report_is_not[clairechan.tell_assistant]": [
 		"sqlite index agents_by_time: CREATE INDEX agents_by_time ON agents (at)",
@@ -185,11 +190,12 @@
 		"sqlite table messages_idx: CREATE TABLE 'messages_idx'(segid, term, pgno, PRIMARY KEY(segid, term)) WITHOUT ROWID",
 		"sqlite table prompts: CREATE TABLE prompts (number INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, state TEXT NOT NULL, since REAL NOT NULL, data TEXT NOT NULL)",
 		"sqlite table pushes: CREATE TABLE pushes (endpoint TEXT PRIMARY KEY, device INTEGER NOT NULL, subscription TEXT NOT NULL)",
+		"sqlite table round_tables: CREATE TABLE round_tables (id TEXT PRIMARY KEY, updated REAL NOT NULL, data TEXT NOT NULL)",
 		"sqlite table usage: CREATE TABLE usage ( id INTEGER PRIMARY KEY, conversation TEXT NOT NULL, runner TEXT NOT NULL, account TEXT NOT NULL, model TEXT NOT NULL, input INTEGER NOT NULL, output INTEGER NOT NULL, cache_read INTEGER NOT NULL, cache_write INTEGER NOT NULL, cost REAL NOT NULL, duration_ms INTEGER NOT NULL, steps INTEGER NOT NULL, context INTEGER NOT NULL, at REAL NOT NULL )",
 		"sqlite table works: CREATE TABLE works (conversation TEXT PRIMARY KEY, map TEXT NOT NULL, idea TEXT NOT NULL, at REAL NOT NULL)",
 		"sqlite trigger forget_message: CREATE TRIGGER forget_message AFTER DELETE ON events WHEN old.kind IN ('prompt','reply') BEGIN DELETE FROM messages WHERE rowid = old.id; END",
 		"sqlite trigger index_message: CREATE TRIGGER index_message AFTER INSERT ON events WHEN new.kind IN ('prompt','reply') BEGIN INSERT INTO messages(rowid, body) VALUES(new.id, json_extract(new.data, '$.text')); END",
-		"sqlite user_version: 17"
+		"sqlite user_version: 18"
 	],
 	"test_what_a_sister_session_writes_to_the_assistant_is_a_message_but_its_report_is_not[mcp__clairechan__tell_assistant]": [
 		"sqlite index agents_by_time: CREATE INDEX agents_by_time ON agents (at)",
@@ -216,10 +222,11 @@
 		"sqlite table messages_idx: CREATE TABLE 'messages_idx'(segid, term, pgno, PRIMARY KEY(segid, term)) WITHOUT ROWID",
 		"sqlite table prompts: CREATE TABLE prompts (number INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, state TEXT NOT NULL, since REAL NOT NULL, data TEXT NOT NULL)",
 		"sqlite table pushes: CREATE TABLE pushes (endpoint TEXT PRIMARY KEY, device INTEGER NOT NULL, subscription TEXT NOT NULL)",
+		"sqlite table round_tables: CREATE TABLE round_tables (id TEXT PRIMARY KEY, updated REAL NOT NULL, data TEXT NOT NULL)",
 		"sqlite table usage: CREATE TABLE usage ( id INTEGER PRIMARY KEY, conversation TEXT NOT NULL, runner TEXT NOT NULL, account TEXT NOT NULL, model TEXT NOT NULL, input INTEGER NOT NULL, output INTEGER NOT NULL, cache_read INTEGER NOT NULL, cache_write INTEGER NOT NULL, cost REAL NOT NULL, duration_ms INTEGER NOT NULL, steps INTEGER NOT NULL, context INTEGER NOT NULL, at REAL NOT NULL )",
 		"sqlite table works: CREATE TABLE works (conversation TEXT PRIMARY KEY, map TEXT NOT NULL, idea TEXT NOT NULL, at REAL NOT NULL)",
 		"sqlite trigger forget_message: CREATE TRIGGER forget_message AFTER DELETE ON events WHEN old.kind IN ('prompt','reply') BEGIN DELETE FROM messages WHERE rowid = old.id; END",
 		"sqlite trigger index_message: CREATE TRIGGER index_message AFTER INSERT ON events WHEN new.kind IN ('prompt','reply') BEGIN INSERT INTO messages(rowid, body) VALUES(new.id, json_extract(new.data, '$.text')); END",
-		"sqlite user_version: 17"
+		"sqlite user_version: 18"
 	]
 }

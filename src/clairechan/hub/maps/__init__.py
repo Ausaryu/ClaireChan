@@ -73,7 +73,7 @@ def client_of(authorize: Callable[[HTTPConnection, str], Device | None]) -> Call
 
 
 def add_maps(app: FastAPI, authorize: Callable[[HTTPConnection, str], Device | None], hub: Hub) -> None:
-	""" Where the PWA lists, creates, imports and deletes the maps. """
+	""" Where the PWA lists, creates, imports and deletes the maps, and all it does in one. """
 	router = APIRouter(dependencies=[Depends(client_of(authorize))])
 
 	@router.get("/api/maps")
@@ -118,6 +118,8 @@ def add_maps(app: FastAPI, authorize: Callable[[HTTPConnection, str], Device | N
 		return Response(status_code=204)
 
 	app.include_router(router)
+	add_edits(app, authorize, hub)
+	add_attachments(app, authorize, hub)
 
 
 def add_edits(app: FastAPI, authorize: Callable[[HTTPConnection, str], Device | None], hub: Hub) -> None:

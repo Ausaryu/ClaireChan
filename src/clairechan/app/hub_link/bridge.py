@@ -23,7 +23,8 @@ from clairechan.engines.sign_in import SignIns
 from clairechan.hub_protocol import to_hub, to_runner
 from clairechan.hub_protocol.events import STOPPED, echoes
 from clairechan.hub_protocol.sisters import conversation_of
-from clairechan.link import to_core
+from clairechan.i18n import tr
+from clairechan.link import PEER, to_core, to_face
 
 if TYPE_CHECKING:
 	from clairechan.app.sessions.cut import CutTurns
@@ -141,10 +142,12 @@ class HubBridge(QObject):
 				shell_tasks.answer(self, message)
 			case to_runner.Wake(to=to):
 				waking.wake(self.core, to)
+			case to_runner.Concluded(title=title, recommendation=said) if message.conversation != self.core.registry.focused:
+				PEER.send(to_face.Background(title=tr(f"Round table {title}", f"Table ronde « {title} »"), reply=said, failed=False))
 			case (
 				to_runner.Rename() | to_runner.Focus() | to_runner.Unqueue() | to_runner.Locate() | to_runner.Reveal()
 				| to_runner.Copied() | to_runner.Copy() | to_runner.Uncopy() | to_runner.Carry() | to_runner.McpAnswer()
-				| to_runner.McpCall() | to_runner.Video() | to_runner.Transcribe() | to_runner.Followed()
+				| to_runner.McpCall() | to_runner.Video() | to_runner.Transcribe() | to_runner.Followed() | to_runner.Concluded()
 			):
 				pass  # Of a conversation the PC does not hold, or kept and answered by the link before it reaches the Qt thread
 			case _:
@@ -228,12 +231,9 @@ class HubBridge(QObject):
 		self.tell_matrix()
 		self.tell_appearance()
 		self.tell_agent_usage()
-		self.tell_accounts()
+		self.link.send(account_list(self.core.pool))
 		self.on_focus()
 		self.link.refresh_limits(self.core.pool)
-
-	def tell_accounts(self) -> None:
-		self.link.send(account_list(self.core.pool))
 
 	async def signed_in(self, message: to_hub.SignInStatus | to_hub.Accounts) -> None:
 		self.link.send(message)

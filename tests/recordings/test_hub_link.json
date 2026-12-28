@@ -143,6 +143,9 @@
 		"hub runner>hub event/prompt: {conversation: str, event: {kind: str, text: str}, kind: str}",
 		"hub runner>hub focus: {conversation: str, kind: str}"
 	],
+	"test_she_says_that_a_round_table_is_over_unless_the_conversation_she_reads_aloud_moderates_it": [
+		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}"
+	],
 	"test_spoken_to_in_a_conversation_the_server_holds_the_pc_resumes_the_hubs_copy_when_it_holds_more": [
 		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}",
 		"file copy: {cut: [], cwd: str, runner: str, session: str, sizes: {*: number}, updated: number}"

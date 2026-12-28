@@ -26,6 +26,8 @@ class Prompt:
 	text: str = ""
 	images: list[str] = field(default_factory=list[str])
 	""" The names of its pictures, as the hub keeps them. """
+	origin: str = ""
+	""" Who wrote it, `table` for a round table, empty for the user. """
 	state: str = WAITING
 	since: float = 0.0
 	""" When it came to that state, in seconds since 1970. """

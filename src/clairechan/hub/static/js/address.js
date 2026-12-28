@@ -6,10 +6,11 @@ import { t } from "./i18n.js";
 import { title } from "./conversations.js";
 
 // The address of what the page shows, so that a reload, a bookmark or the browser's history comes back to it:
-// /c/<conversation>, /maps/<map>, a page by its name, or / for a new conversation
+// /c/<conversation>, /maps/<map>, /tables/<round table>, a page by its name, or / for a new conversation
 
 function path() {
 	if (state.page === "maps" && state.map) return `/maps/${state.map}`;
+	if (state.page === "tables" && state.table) return `/tables/${state.table}`;
 	if (state.page) return `/${state.page}`;
 	return state.current ? `/c/${state.current}` : "/";
 }
@@ -17,7 +18,8 @@ function path() {
 // The tab, and its line in the browser's history, tell what it shows
 export function nameTab() {
 	let shown = state.current && title(state.conversations.get(state.current));
-	if (state.page) shown = state.page === "maps" ? $("map-title").textContent : t(state.page);
+	const titled = { maps: "map-title", tables: "tables-title" }[state.page];
+	if (state.page) shown = titled ? $(titled).textContent : t(state.page);
 	document.title = [shown, $("her-name").textContent].filter(Boolean).join(" · ");
 }
 

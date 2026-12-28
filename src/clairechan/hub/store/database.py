@@ -95,6 +95,7 @@ STEPS: list[tuple[str, ...]] = [
 		"number INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, state TEXT NOT NULL, since REAL NOT NULL, data TEXT NOT NULL)",
 		"CREATE INDEX open_prompts ON prompts (number) WHERE state <> 'done'",
 	),
+	("CREATE TABLE round_tables (id TEXT PRIMARY KEY, updated REAL NOT NULL, data TEXT NOT NULL)",),
 ]
 """ The statements that bring the schema from a version to the next, one transaction each, `PRAGMA user_version` being the number
 of those a database went through. A fresh database starts with the columns in `SCHEMA` and applies the remaining steps. """

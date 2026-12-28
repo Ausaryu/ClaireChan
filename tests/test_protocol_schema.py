@@ -9,7 +9,7 @@ import msgspec
 from stouputils.typing import JsonDict
 
 from clairechan.claude_code import EFFORTS, MODELS
-from clairechan.hub import from_client, to_client
+from clairechan.hub import from_client, round_table, to_client
 from clairechan.hub_protocol import PROTOCOL, to_hub, to_runner
 
 # Constants
@@ -56,9 +56,9 @@ def ts_type(schema: JsonDict) -> str:
 	raise ValueError(f"Unknown construct in the schema {schema}")
 
 
-def namespace(name: str, union: object) -> list[str]:
-	""" The declarations of the messages of a union, as a namespace of interfaces and the `Message` type that joins them. """
-	schemas, components = msgspec.json.schema_components([union], schema_hook=anything)
+def namespace(name: str, *messages: object) -> list[str]:
+	""" The declarations of messages, or of a union of them, as a namespace of interfaces and the `Message` type that joins them. """
+	schemas, components = msgspec.json.schema_components(messages, schema_hook=anything)
 	lines = [f"\tnamespace {name} {{"]
 	for component, schema in sorted(components.items()):
 		if schema["type"] != "object" or "additionalProperties" in schema:
@@ -68,16 +68,20 @@ def namespace(name: str, union: object) -> list[str]:
 		for key, prop in schema["properties"].items():
 			lines.append(f"\t\t\t{key}{'' if key in schema['required'] else '?'}: {ts_type(prop)};")
 		lines.append("\t\t}")
-	return [*lines, f"\t\ttype Message = {ts_type(schemas[0])};", "\t}"]
+	return [*lines, f"\t\ttype Message = {' | '.join(map(ts_type, schemas))};", "\t}"]
 
 
 def declarations() -> str:
-	""" The TypeScript declarations of what the hub sends a client and what a client sends the hub. """
+	""" The TypeScript declarations of what the hub sends a client and what a client sends the hub, a round table and what the user
+	does at it included. """
 	header = (
 		"// Written by tests/test_protocol_schema.py from the hub's messages: "
 		"`CLAIRECHAN_SNAPSHOT=1 uv run pytest tests/test_protocol_schema.py` writes it again."
 	)
-	body = [*namespace("ToClient", to_client.Message), *namespace("FromClient", from_client.Message)]
+	body = [
+		*namespace("ToClient", to_client.Message), *namespace("FromClient", from_client.Message),
+		*namespace("RoundTables", round_table.Shown, round_table.Act),
+	]
 	return "\n".join([header, "", "declare namespace Protocol {", *body, "}"]) + "\n"
 
 

@@ -22,15 +22,20 @@ import { wireCall } from "./call.js";
 import { visited } from "./address.js";
 import { showMap, showMaps, wireMaps } from "./maps/page.js";
 import { showLive, wireLive } from "./live/page.js";
+import { showTables, wireTables } from "./tables/page.js";
 import { wireBack } from "./back.js";
 
 const UPDATE_CHECK_MS = 5 * 60 * 1000;
 const CHILD_HEIGHT = "claire.childHeight";
-const VIEWS = { "": () => showPage(""), maps: showMaps, live: () => showLive(), consumption: showConsumption, settings: () => showSettings(true) };
+const VIEWS = {
+	"": () => showPage(""), maps: showMaps, tables: () => showTables(state.table), live: () => showLive(),
+	consumption: showConsumption, settings: () => showSettings(true),
+};
 
 function swipeRight() {
 	if (!PHONE.matches || $("drawer").classList.contains("open")) return;
 	if (state.page === "maps") $($("map-versions").hidden ? "map-back" : "map-history").click();
+	else if (state.page === "tables") $("close-tables").click();
 	else if (state.page) showPage("", "leave");
 }
 
@@ -152,6 +157,7 @@ function wire() {
 	wireMaps();
 	$("open-live").onclick = () => showLive();
 	wireLive();
+	wireTables();
 	wireBack();
 	for (const button of $("views").querySelectorAll("button")) button.onclick = VIEWS[button.dataset.view];
 	addEventListener("popstate", showAddress);
@@ -234,6 +240,7 @@ function showAddress() {
 	const [, page, id = ""] = location.pathname.split("/");
 	const conversation = page === "c" ? id : "";
 	if (page === "maps") showMap(id);
+	else if (page === "tables") showTables(id);
 	else if (page && page !== "c") VIEWS[page]();
 	else if (conversation === state.current) showPage("");
 	else open(conversation);

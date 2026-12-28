@@ -140,6 +140,7 @@ declare namespace Protocol {
 			accounts: Accounts;
 			live: { [key: string]: Live };
 			works: { [key: string]: Work };
+			tables: TableEntry[];
 			renew?: boolean;
 		}
 		/** An idea of a map, its fields empty for the look the page gives it by default. */
@@ -318,6 +319,22 @@ declare namespace Protocol {
 			themes: Theme[];
 			at: number;
 		}
+		/** A round table as the list of tables shows it. */
+		interface TableEntry {
+			id: string;
+			title: string;
+			stage: "between" | "concluded" | "debated" | "first" | "proposed" | "second" | "stopped";
+			revision: number;
+			updated: number;
+			convener: string;
+			seats: string[];
+			conversations: string[];
+		}
+		/** The round tables, told each time one of them changes: a page that shows one reads it again when its revision rose. */
+		interface TableList {
+			kind: "tables";
+			tables: TableEntry[];
+		}
 		/** The machine that holds a conversation stayed away: another one may resume it. */
 		interface Takeover {
 			kind: "takeover";
@@ -361,7 +378,7 @@ declare namespace Protocol {
 			text: string;
 			more: boolean;
 		}
-		type Message = Hello | Changed | Deleted | Usage | Context | Voice | Located | Queue | Received | Runners | SignInStatus | Accounts | Machines | Matrix | Appearance | Takeover | Event | Writing | Maps | MapChanged | Working | Dismissed | Error;
+		type Message = Hello | Changed | Deleted | Usage | Context | Voice | Located | Queue | Received | Runners | SignInStatus | Accounts | Machines | Matrix | Appearance | Takeover | Event | Writing | Maps | MapChanged | TableList | Working | Dismissed | Error;
 	}
 	namespace FromClient {
 		/** The user has the commands the running turn waits for go on in the background, and what waits for the turn go to it. */
@@ -536,5 +553,150 @@ declare namespace Protocol {
 			idea?: string;
 		}
 		type Message = SignIn | Prompt | Speak | Follow | Unqueue | Verdict | Voice | Limits | Locate | Reveal | MatrixSet | Prefer | NameMachine | Stop | SendNow | Background | Delete | Rename | Move | Context | Unclear | Model | Resume | Promote | Work | Dismiss;
+	}
+	namespace RoundTables {
+		interface Act {
+			do: Amend | Start | Stop | Synthesis | Say | Decide | Add | Change | Remove | Relaunch;
+		}
+		interface Add {
+			kind: "add";
+			voice: Voice;
+		}
+		/** Words the question or the facts another way, before the debate. */
+		interface Amend {
+			kind: "amend";
+			question: string;
+			facts: string;
+		}
+		/** What a voice says of a point of another one, or of a remark of the user. */
+		interface Answer {
+			to: string;
+			verdict: "completes" | "concedes" | "objects";
+			text: string;
+			at: number;
+		}
+		interface Change {
+			kind: "change";
+			seat: string;
+			voice: Voice;
+		}
+		/** The synthesis of the debate. */
+		interface Conclusion {
+			agreed: string[];
+			disagreements: Disagreement[];
+			recommendation: string;
+			at: number;
+			word?: string;
+		}
+		interface Decide {
+			kind: "decide";
+			decided: string[];
+			word?: string;
+		}
+		interface Disagreement {
+			question: string;
+			positions: Position[];
+			decided?: string;
+		}
+		/** A claim a voice lays on the table, which another may attack alone. */
+		interface Point {
+			id: string;
+			title: string;
+			text: string;
+			at: number;
+			fate?: "" | "keeps" | "rephrases" | "withdraws";
+			revised?: string;
+		}
+		/** A side of a disagreement, with the letters of the voices that hold it. */
+		interface Position {
+			claim: string;
+			voices: string[];
+		}
+		interface Relaunch {
+			kind: "relaunch";
+			seat: string;
+		}
+		/** What the user said at the table. */
+		interface Remark {
+			id: string;
+			text: string;
+			at: number;
+			to?: string;
+		}
+		interface Remove {
+			kind: "remove";
+			seat: string;
+		}
+		interface RoundTable {
+			id: string;
+			title: string;
+			question: string;
+			facts: string;
+			folder: string;
+			runner: string;
+			seats: Seat[];
+			convener?: string;
+			round?: number;
+			new_facts?: string;
+			remarks?: Remark[];
+			told?: number;
+			stopped?: boolean;
+			conclusion?: Conclusion | null;
+			conversations?: string[];
+			revision?: number;
+			created?: number;
+			updated?: number;
+		}
+		interface Say {
+			kind: "say";
+			text: string;
+			to?: string;
+		}
+		/** A voice of the table: a conversation of its own, that knows and defends something else than the others. */
+		interface Seat {
+			id: string;
+			letter: string;
+			name: string;
+			knows: string;
+			defends: string;
+			model: string;
+			effort: string;
+			conversation?: string;
+			points?: Point[];
+			numbered?: number;
+			answers?: Answer[];
+			priorities?: string[];
+			done?: number;
+			running?: number;
+			asked?: number;
+			nudged?: boolean;
+			failed?: string;
+			gone?: boolean;
+		}
+		/** A table as the page shows it. */
+		interface Shown {
+			table: RoundTable;
+			asking: string[];
+			models: string[];
+		}
+		interface Start {
+			kind: "start";
+			facts?: string;
+		}
+		interface Stop {
+			kind: "stop";
+		}
+		interface Synthesis {
+			kind: "synthesis";
+		}
+		/** A voice as it is proposed: someone with an experience of their own, not a temperament. */
+		interface Voice {
+			name: string;
+			knows: string;
+			defends: string;
+			model: string;
+			effort?: string;
+		}
+		type Message = Shown | Act;
 	}
 }

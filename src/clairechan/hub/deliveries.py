@@ -53,12 +53,12 @@ async def take(hub: Hub, message: from_client.Prompt) -> str:
 
 
 async def keep(
-	hub: Hub, conversation: Conversation, text: str, images: Sequence[to_runner.Picture] = (), prompt_id: str = "",
+	hub: Hub, conversation: Conversation, text: str, images: Sequence[to_runner.Picture] = (), prompt_id: str = "", origin: str = "",
 ) -> None:
 	""" Keeps a prompt behind those that wait in its conversation. It takes the place of the one the hub would send
 	once the limits of its plan reset. """
 	names = hub.store.keep_pictures(images)
-	hub.store.add_prompt(Prompt(prompt_id or uuid.uuid4().hex, conversation.id, text, names))
+	hub.store.add_prompt(Prompt(prompt_id or uuid.uuid4().hex, conversation.id, text, names, origin=origin))
 	if len(names) < len(images):
 		await hub.broadcast(to_client.Error(conversation=conversation.id, text="A picture could not be read."))
 	if conversation.resume_at:

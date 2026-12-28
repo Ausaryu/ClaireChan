@@ -58,6 +58,10 @@ const HUB_TEXTS = {
 	"That machine runs an older version, which updates once it is idle.": "machineOutdated",
 	"Only a conversation that ran a turn on a Claude account becomes a sister session.": "sisterNeedsClaude",
 	"The PC is off: its tools can change only while it is connected.": "pcOff",
+	"a debate takes two voices at least": "tableTooFew",
+	"a table seats 8 voices at most": "tableFull",
+	"the synthesis changed meanwhile": "tableChanged",
+	"It ended its turn without writing on the table.": "tableSilent",
 };
 export const hubText = (text) => (HUB_TEXTS[text] ? t(HUB_TEXTS[text]) : text);
 

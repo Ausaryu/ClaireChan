@@ -1385,6 +1385,12 @@
 					"speech": {
 						"type": "boolean"
 					},
+					"tables": {
+						"items": {
+							"$ref": "#/$defs/TableEntry"
+						},
+						"type": "array"
+					},
 					"voice": {
 						"type": "string"
 					},
@@ -1411,7 +1417,8 @@
 					"appearance",
 					"accounts",
 					"live",
-					"works"
+					"works",
+					"tables"
 				],
 				"title": "Hello",
 				"type": "object"
@@ -2171,6 +2178,83 @@
 				"title": "Switches",
 				"type": "object"
 			},
+			"TableEntry": {
+				"description": "A round table as the list of tables shows it. ",
+				"properties": {
+					"convener": {
+						"type": "string"
+					},
+					"conversations": {
+						"items": {
+							"type": "string"
+						},
+						"type": "array"
+					},
+					"id": {
+						"type": "string"
+					},
+					"revision": {
+						"type": "integer"
+					},
+					"seats": {
+						"items": {
+							"type": "string"
+						},
+						"type": "array"
+					},
+					"stage": {
+						"enum": [
+							"between",
+							"concluded",
+							"debated",
+							"first",
+							"proposed",
+							"second",
+							"stopped"
+						]
+					},
+					"title": {
+						"type": "string"
+					},
+					"updated": {
+						"type": "number"
+					}
+				},
+				"required": [
+					"id",
+					"title",
+					"stage",
+					"revision",
+					"updated",
+					"convener",
+					"seats",
+					"conversations"
+				],
+				"title": "TableEntry",
+				"type": "object"
+			},
+			"TableList": {
+				"description": "The round tables, told each time one of them changes: a page that shows one reads it again when its revision rose. ",
+				"properties": {
+					"kind": {
+						"enum": [
+							"tables"
+						]
+					},
+					"tables": {
+						"items": {
+							"$ref": "#/$defs/TableEntry"
+						},
+						"type": "array"
+					}
+				},
+				"required": [
+					"kind",
+					"tables"
+				],
+				"title": "TableList",
+				"type": "object"
+			},
 			"Takeover": {
 				"description": "The machine that holds a conversation stayed away: another one may resume it. ",
 				"properties": {
@@ -2402,6 +2486,9 @@
 					"$ref": "#/$defs/MapChanged"
 				},
 				{
+					"$ref": "#/$defs/TableList"
+				},
+				{
 					"$ref": "#/$defs/Working"
 				},
 				{
@@ -2431,6 +2518,7 @@
 					"received": "#/$defs/Received",
 					"runners": "#/$defs/Runners",
 					"sign_in_status": "#/$defs/SignInStatus",
+					"tables": "#/$defs/TableList",
 					"takeover": "#/$defs/Takeover",
 					"usage": "#/$defs/Usage",
 					"voice": "#/$defs/Voice",
@@ -4303,6 +4391,33 @@
 				"title": "ChildPrompt",
 				"type": "object"
 			},
+			"Concluded": {
+				"description": "The synthesis of a round table is ready, which the user decides from. ",
+				"properties": {
+					"conversation": {
+						"type": "string"
+					},
+					"kind": {
+						"enum": [
+							"table_concluded"
+						]
+					},
+					"recommendation": {
+						"type": "string"
+					},
+					"title": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"kind",
+					"conversation",
+					"title",
+					"recommendation"
+				],
+				"title": "Concluded",
+				"type": "object"
+			},
 			"Context": {
 				"description": "The conversation's session is asked what fills its context. ",
 				"properties": {
@@ -5411,6 +5526,9 @@
 				},
 				{
 					"$ref": "#/$defs/Wake"
+				},
+				{
+					"$ref": "#/$defs/Concluded"
 				}
 			],
 			"discriminator": {
@@ -5443,6 +5561,7 @@
 					"reveal": "#/$defs/Reveal",
 					"sign_in": "#/$defs/SignIn",
 					"stop": "#/$defs/Stop",
+					"table_concluded": "#/$defs/Concluded",
 					"tasks": "#/$defs/Tasks",
 					"transcribe": "#/$defs/Transcribe",
 					"uncopy": "#/$defs/Uncopy",

@@ -19,6 +19,7 @@ const LAYERS = [
 	["body.map-focus #maps:not([hidden])", () => $("map-unfocus").click()],
 	["#maps:not([hidden]) #map-area:not([hidden])", () => $("map-back").click()],
 	["#live:not([hidden]) #live-panel:not([hidden])", () => $("live-panel").querySelector("button").click()],
+	["#tables:not([hidden])", () => $("close-tables").click()],
 	["#settings:not([hidden]), #consumption:not([hidden]), #maps:not([hidden]), #live:not([hidden])", () => showPage("", "leave")],
 ];
 

@@ -12,6 +12,7 @@
 	<link rel="stylesheet" href="/static/style.css">
 	<link rel="stylesheet" href="/static/maps.css">
 	<link rel="stylesheet" href="/static/live.css">
+	<link rel="stylesheet" href="/static/tables.css">
 	<script type="module" src="/static/js/main.js"></script>
 </head>
 <body>
@@ -28,9 +29,13 @@
 				</div>
 			</div>
 			<div class="drawer-actions">
-				<button class="new" id="new" type="button">
+				<button class="new" id="new" type="button" aria-label="New conversation" title="New conversation" data-i18n-aria-label="newConversation" data-i18n-title="newConversation">
 					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-					<span data-i18n="newConversation">New conversation</span>
+					<span data-i18n="newConversationShort">Conversation</span>
+				</button>
+				<button class="new" id="new-table" type="button" aria-label="New round table" title="New round table" data-i18n-aria-label="newTable" data-i18n-title="newTable">
+					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+					<span data-i18n="table">Round table</span>
 				</button>
 				<button class="icon small gear" id="open-maps" type="button" aria-label="Mind maps" title="Mind maps" data-i18n-aria-label="maps" data-i18n-title="maps">
 					<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="10" width="7" height="4" rx="2"/><path d="M8.5 12H6l-2-5M6 12l-2 5M15.5 12H18l2-5M18 12l2 5"/></svg>
@@ -414,6 +419,67 @@
 				</aside>
 			</div>
 		</main>
+		<main class="page tables" id="tables" aria-labelledby="tables-title" hidden>
+			<header class="bar">
+				<button class="icon" id="close-tables" type="button" aria-label="Back" title="Back" data-i18n-aria-label="mapBack" data-i18n-title="mapBack">
+					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+				</button>
+				<div class="title"><div id="tables-title"></div></div>
+				<div class="table-actions" id="table-actions"></div>
+				<button class="icon small" id="table-replay" type="button" aria-pressed="false" aria-label="Replay the debate" title="Replay the debate" data-i18n-aria-label="tableReplay" data-i18n-title="tableReplay" hidden>
+					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6L3.5 8.5M3.5 4v4.5H8M10.5 9v6l4.5-3z"/></svg>
+				</button>
+				<button class="icon small" id="table-delete" type="button" aria-label="Delete the round table" title="Delete the round table" data-i18n-aria-label="tableDelete" data-i18n-title="tableDelete" hidden>
+					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>
+				</button>
+			</header>
+			<div class="page-body" id="tables-list">
+				<form class="table-new" id="table-new">
+					<label for="table-subject" data-i18n="tableSubject">What should they debate?</label>
+					<textarea id="table-subject" rows="3"></textarea>
+					<p class="live-note" data-i18n="tableSubjectHint">For a decision that is costly to undo.</p>
+					<p class="table-says" id="table-refused" role="status"></p>
+					<button class="new" type="submit" data-i18n="tablePrepare">Prepare the table</button>
+				</form>
+				<div class="table-preparing" id="table-preparing" role="status" hidden></div>
+				<p class="live-note" id="tables-none" data-i18n="tablesNone" hidden>No round table yet.</p>
+				<div class="table-cards" id="tables-cards"></div>
+			</div>
+			<p class="table-lost" id="table-lost" role="status" hidden></p>
+			<div class="table-area" id="table-area" hidden>
+				<section class="table-stage-area" aria-labelledby="tables-title">
+					<ol class="table-steps" id="table-steps"></ol>
+					<p class="table-now" id="table-stage" role="status"></p>
+					<div class="table-scene" id="table-scene">
+						<div class="table-top" aria-hidden="true"></div>
+						<svg class="table-lines" id="table-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
+						<button class="table-center" id="table-center" type="button"></button>
+						<div id="table-seats"></div>
+						<div id="table-laid"></div>
+						<div id="table-flights" aria-hidden="true"></div>
+					</div>
+				</section>
+				<aside class="table-side">
+					<nav class="live-switch table-tabs" id="table-tabs">
+						<button type="button" data-tab="subject" aria-pressed="false" data-i18n="tableTabSubject">Subject</button>
+						<button type="button" data-tab="debate" aria-pressed="false" data-i18n="tableTabDebate">Debate</button>
+						<button type="button" data-tab="synthesis" aria-pressed="false" data-i18n="tableTabSynthesis">Synthesis</button>
+					</nav>
+					<div class="table-body" id="table-body"></div>
+					<p class="table-says" id="table-told" role="status"></p>
+					<form class="table-say" id="table-say" hidden>
+						<select id="table-to" aria-label="To" data-i18n-aria-label="tableSay"></select>
+						<div class="live-write">
+							<textarea id="table-text" rows="1" placeholder="Speak at the table" aria-label="Speak at the table" data-i18n-placeholder="tableSay" data-i18n-aria-label="tableSay"></textarea>
+							<button class="icon send" type="submit" aria-label="Send" data-i18n-aria-label="send">
+								<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l16-8-6 16-2.5-6.5z"/></svg>
+							</button>
+						</div>
+						<p class="live-note" id="table-heard" data-i18n="tableHeard" hidden>The first round is blind.</p>
+					</form>
+				</aside>
+			</div>
+		</main>
 		<aside class="side" id="context" aria-labelledby="context-title" hidden>
 			<header class="bar side-head">
 				<h2 id="context-title" data-i18n="context">Context</h2>
@@ -429,6 +495,9 @@
 			</button>
 			<button type="button" data-view="maps" aria-label="Mind maps" title="Mind maps" data-i18n-aria-label="maps" data-i18n-title="maps">
 				<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="10" width="7" height="4" rx="2"/><path d="M8.5 12H6l-2-5M6 12l-2 5M15.5 12H18l2-5M18 12l2 5"/></svg>
+			</button>
+			<button type="button" data-view="tables" aria-label="Round tables" title="Round tables" data-i18n-aria-label="tables" data-i18n-title="tables">
+				<svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="12" rx="5.5" ry="4"/><path d="M12 3.6v.1M4.4 7.6v.1M19.6 7.6v.1M4.4 16.4v.1M19.6 16.4v.1M12 20.3v.1" stroke-width="3.4"/></svg>
 			</button>
 			<button type="button" data-view="live" aria-label="Live" title="Live" data-i18n-aria-label="live" data-i18n-title="live">
 				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2.5-6 5 12 2.5-6h4"/></svg>

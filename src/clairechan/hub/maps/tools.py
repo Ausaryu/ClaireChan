@@ -3,6 +3,7 @@ which `hub/mcp.py` serves. """
 # Imports
 import asyncio
 import time
+from collections.abc import Mapping
 from typing import TYPE_CHECKING, assert_never
 
 import msgspec
@@ -67,10 +68,10 @@ MARKS: tuple[str, ...] = ("task", "due", "icons", "color", "shape", "side", "at"
 
 
 # Functions
-def tool_list() -> list[dict[str, object]]:
-	""" The tools as `tools/list` gives them, each with the JSON schema of its arguments. """
+def described(offered: Mapping[str, type[msgspec.Struct]]) -> list[dict[str, object]]:
+	""" Tools as `tools/list` gives them, each with the JSON schema of its arguments. """
 	tools: list[dict[str, object]] = []
-	for name, arguments in TOOLS.items():
+	for name, arguments in offered.items():
 		_schemas, components = msgspec.json.schema_components([arguments], ref_template="#/$defs/{name}")
 		schema = components.pop(arguments.__name__)
 		tools.append({

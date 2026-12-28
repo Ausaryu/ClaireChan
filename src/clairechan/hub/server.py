@@ -38,6 +38,7 @@ from clairechan.hub import (
 	pc_ears,
 	queues,
 	resume,
+	round_table,
 	runners,
 	security,
 	shell_tasks,
@@ -245,7 +246,7 @@ class Hub:
 				if (queue := queues.queue_of(self, conversation))
 			},
 			late=sorted(self.late), matrix=self.matrix, appearance=self.appearance, accounts=accounts.listed(self), protocol=PROTOCOL,
-			live=self.live, works=self.store.works(),
+			live=self.live, works=self.store.works(), tables=round_table.course.listing(self).tables,
 		)
 
 
@@ -291,8 +292,7 @@ def create_app(
 	shell_tasks.add_tasks(app, authorize, hub)
 	videos.add_videos(app, authorize, hub, allowed)
 	maps.add_maps(app, authorize, hub)
-	maps.add_edits(app, authorize, hub)
-	maps.add_attachments(app, authorize, hub)
+	round_table.add_tables(app, authorize, hub)
 	live_view.add_live_view(app, authorize, hub)
 	security.add_tokens(app, store, authorize)
 	runners.add_runners(app, authorize, hub)

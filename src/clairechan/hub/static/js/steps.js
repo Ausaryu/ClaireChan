@@ -52,6 +52,8 @@ export function describe(tool, input = {}) {
 		case "ToolSearch":
 			return t("loadTools");
 		default: {
+			const [, move] = tool.match(/round_table_(read|points|answers)$/) || [];
+			if (move) return t(`table_${move}`);
 			const [, server, name] = tool.match(/^mcp__(.+?)__(.+)$/) || [];
 			if (server === "clairechan") return t("claireAction", name.replaceAll("_", " "));
 			return server ? t("tool", server, name.replaceAll("_", " ")) : tool;

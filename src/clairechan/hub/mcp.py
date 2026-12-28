@@ -1,4 +1,5 @@
-""" What the sessions of the runners call over MCP: the mind maps, which the hub answers itself, and the actions of the PC.
+""" What the sessions of the runners call over MCP: the mind maps and the round tables, which the hub answers itself,
+and the actions of the PC.
 
 A runner, or the PC's core, serves them to its sessions on its own loopback (`hub_protocol/mcp_relay.py`) and relays each
 request over its connection to the hub. The hub hands the calls of the PC's actions to the PC, whose answer it passes on.
@@ -16,6 +17,7 @@ import stouputils as stp
 
 from clairechan.claude_code import hooks
 from clairechan.hub.maps import tools
+from clairechan.hub.round_table import tools as table_tools
 from clairechan.hub_protocol import to_hub, to_runner
 
 if TYPE_CHECKING:
@@ -59,8 +61,9 @@ async def on_message(hub: Hub, machine: str, message: to_hub.Mcp | to_runner.Mcp
 				await hub.send_runner(runner, message)
 			return
 		case to_hub.Mcp(server="maps"):
-			maps = Server("clairechan-maps", tools.tool_list(), partial(tools.call, hub, machine=machine))
-			answer = await answer_rpc(maps, message.request)
+			listed = tools.described(tools.TOOLS) + tools.described(table_tools.TOOLS)
+			own = Server("clairechan-maps", listed, partial(call, hub, machine), table_tools.INSTRUCTIONS)
+			answer = await answer_rpc(own, message.request)
 		case to_hub.Mcp():
 			if await hand_to_pc(hub, machine, message):
 				return
@@ -69,6 +72,11 @@ async def on_message(hub: Hub, machine: str, message: to_hub.Mcp | to_runner.Mcp
 			else:
 				answer = await answer_rpc(Server("clairechan", hub.pc_tools, refuse, PC_NOTE), message.request)
 	await hub.send_runner(machine, to_runner.McpAnswer(call=message.call, answer=answer))
+
+
+async def call(hub: Hub, machine: str, name: str, arguments: dict[str, object]) -> str | list[dict[str, str]]:
+	""" What a tool of the hub itself answers. """
+	return await (table_tools.call if name in table_tools.TOOLS else tools.call)(hub, name, arguments, machine)
 
 
 async def hand_to_pc(hub: Hub, machine: str, message: to_hub.Mcp) -> bool:

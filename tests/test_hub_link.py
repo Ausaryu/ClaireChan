@@ -338,6 +338,19 @@ def test_what_is_sent_to_a_sister_session_reaches_her_face_with_its_pictures_sav
 	assert [sent[-1][key] for key in ("conversation", "model", "effort")] == ["child-ab12", "opus", "max"]
 
 
+def test_she_says_that_a_round_table_is_over_unless_the_conversation_she_reads_aloud_moderates_it(
+	bridge: tuple[HubBridge, FakeCore, list[JsonDict]], monkeypatch: pytest.MonkeyPatch,
+) -> None:
+	hub, core, _sent = bridge
+	told: list[msgspec.Struct] = []
+	monkeypatch.setattr(PEER, "send", told.append)
+	for moderator in (core.registry.focused, "phone-1"):
+		hub.on_message(decoded({
+			"kind": "table_concluded", "conversation": moderator, "title": "Les photos", "recommendation": "Un stockage objet.",
+		}))
+	assert told == [to_face.Background(title="Round table Les photos", reply="Un stockage objet.", failed=False)]
+
+
 def test_a_sister_session_whose_process_ended_becomes_a_conversation_of_the_account_that_holds_it(
 	bridge: tuple[HubBridge, FakeCore, list[JsonDict]], tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:

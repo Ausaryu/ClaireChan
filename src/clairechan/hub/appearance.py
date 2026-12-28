@@ -185,6 +185,8 @@ def add_pages(app: FastAPI, hub: Hub) -> None:
 	@app.get("/maps/{_map}")
 	@app.get("/maps")
 	@app.get("/live")
+	@app.get("/tables/{_table}")
+	@app.get("/tables")
 	@app.get("/consumption")
 	@app.get("/settings")
 	async def index() -> FileResponse:

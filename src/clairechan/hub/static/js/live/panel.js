@@ -29,7 +29,7 @@ let drawn = "";
  * @param {() => void} act
  * @param {string} className
  */
-function button(text, act, className = "live-action") {
+export function button(text, act, className = "live-action") {
 	const made = element("button", className, text);
 	made.type = "button";
 	made.onclick = act;
@@ -37,7 +37,7 @@ function button(text, act, className = "live-action") {
 }
 
 /** @param {string} heading @param {(Node | string)[]} children */
-function section(heading, ...children) {
+export function section(heading, ...children) {
 	const made = element("section", "live-section");
 	made.append(element("h3", "", heading), ...children);
 	return made;

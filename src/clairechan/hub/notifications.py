@@ -46,8 +46,9 @@ class Notifications:
 		""" Her name as the PC last told it, the title of a conversation that has none, empty for Claire's. """
 
 	def on_reply(self, conversation_id: str, text: str) -> None:
-		""" Notifies the reply that ended a conversation's turn. """
-		self.notify(conversation_id, text, "")
+		""" Notifies the reply that ended a conversation's turn, but for a voice of a round table, whose convener tells the debate. """
+		if not self.store.seated_at(conversation_id):
+			self.notify(conversation_id, text, "")
 
 	def on_asked(self, conversation_id: str, tool: str, detail: Detail | msgspec.UnsetType) -> None:
 		""" Notifies a tool call waiting for the user's permission. """

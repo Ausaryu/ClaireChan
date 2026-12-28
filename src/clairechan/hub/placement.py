@@ -107,6 +107,8 @@ async def show(hub: Hub, conversation: Conversation, prompt: Prompt) -> None:
 	fields: to_client.Fields = {"prompt": prompt.id, "text": prompt.text}
 	if prompt.again:
 		fields |= {"text": told_again([prompt.text]), "origin": "app"}
+	elif prompt.origin:
+		fields |= {"origin": prompt.origin}
 	elif prompt.images:
 		fields |= {"images": prompt.images}
 	fields |= heard(hub, prompt.text)

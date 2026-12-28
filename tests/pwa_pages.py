@@ -194,7 +194,7 @@ def serve(api: dict[str, object], mock: str, *, worker: bool = False) -> PageSer
 				body, kind = service_worker().encode(), "text/javascript"
 			elif worker and self.path in ROOT_FILES:
 				body, kind = (STATIC / ROOT_FILES[self.path]).read_bytes(), "application/octet-stream"
-			elif re.fullmatch(r"/((c|maps)/[^/]+|maps|live|consumption|settings)?", self.path.split("?")[0]):
+			elif re.fullmatch(r"/((c|maps|tables)/[^/]+|maps|tables|live|consumption|settings)?", self.path.split("?")[0]):
 				page = (STATIC / "index.html").read_text(encoding="utf-8")
 				body, kind = page.replace(MODULE, MOCKED + MODULE, 1).encode(), "text/html"
 			elif (file := STATIC / self.path.removeprefix("/static/")).is_file() and self.path.startswith("/static/"):

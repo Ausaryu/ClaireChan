@@ -154,14 +154,16 @@ def test_the_copy_button_of_a_reply_sits_under_its_text_on_a_phone(chrome: Devto
 
 
 @pytest.mark.parametrize("language", ["en", "fr"])
-def test_new_conversation_takes_the_whole_menu_on_a_phone(chrome: Devtools, language: str) -> None:
+def test_what_starts_takes_a_line_of_the_menu_on_a_phone(chrome: Devtools, language: str) -> None:
 	mock = QUESTIONS_MOCK + f'localStorage.setItem("claire.lang", "{language}");'
 	with hub_page(chrome, {}, mock=mock) as phone:
 		phone.press("document.getElementById('menu')")
 		eventually(lambda: box(phone, "document.getElementById('drawer')")["x"] == 0, "the menu to open")
-		new = box(phone, "document.getElementById('new')")
-		assert new["width"] >= box(phone, "document.querySelector('.drawer-actions')")["width"] - 1
-		assert phone.run("(({ scrollWidth, clientWidth }) => scrollWidth <= clientWidth)(document.querySelector('#new span'))")
+		new, table = (box(phone, f"document.getElementById('{button}')") for button in ("new", "new-table"))
+		assert new["y"] == table["y"]
+		assert new["width"] + table["width"] >= box(phone, "document.querySelector('.drawer-actions')")["width"] - 7
+		cut = "[...document.querySelectorAll('#new span, #new-table span')].filter((it) => it.scrollWidth > it.clientWidth).length"
+		assert phone.run(cut) == 0
 		for button in ("open-maps", "open-consumption", "open-settings"):
 			assert box(phone, f"document.getElementById('{button}')")["y"] >= new["bottom"]
 

@@ -396,11 +396,12 @@ button.account-name { background: none; border: 0; padding: 0; font-family: inhe
 .tools .held { opacity: 0.45; }
 .tools .muted { margin: 0 0 8px; color: var(--muted); font-size: 0.85rem; }
 .drawer-actions { display: flex; flex-wrap: wrap; gap: var(--gap) 6px; align-items: stretch; flex: none; container-type: inline-size; }
-/* One line for the new conversation button, beside two squares of its height: its text shrinks with the drawer, 116 px going to the squares and the padding */
+/* One line for what starts, a conversation or a round table, beside a square of its height: their text shrinks with the drawer */
 .drawer-actions .new {
-	flex: 1; min-width: 0; padding: 10px 8px; white-space: nowrap; overflow: hidden;
-	font-size: clamp(0.7rem, calc((100cqi - 116px) / 12), 0.95rem);
+	flex: 1 1 auto; min-width: 0; gap: 4px; padding: 10px 7px; white-space: nowrap; overflow: hidden;
+	font-size: clamp(0.7rem, calc((100cqi - 116px) / 12), 0.8rem);
 }
+.drawer-actions .new svg { width: 15px; height: 15px; }
 .drawer-actions .new span { overflow: hidden; text-overflow: ellipsis; }
 .drawer-actions .icon.small.gear { display: grid; place-items: center; width: 44px; height: auto; flex: none; padding: 0; border-radius: 12px; background: var(--raised); color: var(--text); }
 .drawer-actions .icon.small.gear:hover { background: var(--line); }
@@ -982,9 +983,9 @@ dialog button { width: 100%; padding: 13px; border: 0; border-radius: 12px; back
 .task-output code { color: var(--muted); font-size: 0.72rem; }
 .task-output pre { margin: 4px 0 12px; padding: 10px 12px; max-height: 45dvh; overflow: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--code); font-family: var(--mono); font-size: 0.78rem; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
 
-/* A phone or a tablet: the new conversation on a line of its own, the search and the pages of the drawer sharing the one below */
+/* A phone or a tablet: what starts on a line of its own, the search and the pages of the drawer sharing the one below */
 @media (max-width: 760px), (max-height: 460px), (hover: none) {
-	.drawer-actions .new { flex-basis: 100%; min-height: 40px; font-size: 0.95rem; }
+	.drawer-actions .new { flex-basis: calc(50% - 3px); min-height: 40px; font-size: clamp(0.78rem, 5.6cqi, 0.95rem); }
 	.drawer-actions .icon.small.gear { order: 1; width: 40px; height: 40px; }
 	#search { flex-basis: 0; }
 }

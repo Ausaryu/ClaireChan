@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING
 
 from clairechan.app.sessions.stream import StreamSession
 from clairechan.claude_code import hooks
-from clairechan.engines.codex_process import CodexProcess
+from clairechan.engines.codex_process import CodexProcess, account_list
 from clairechan.engines.engine import Told
 from clairechan.hub_protocol import to_hub
 
@@ -26,7 +26,7 @@ def on_told(core: Core, engine: CodexProcess, session: StreamSession, told: Told
 		session.started.set()
 		core.registry.save()
 		if core.hub:
-			core.hub.tell_accounts()
+			core.hub.link.send(account_list(core.pool))
 
 	if event := hook_of(engine, told, compacting=session.compacting):
 		core.on_hook(engine.conversation, event)

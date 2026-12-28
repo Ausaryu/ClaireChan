@@ -11,7 +11,7 @@ import { contextOpen, followContext, renderContext, renderGauge } from "./contex
 import { $ } from "./dom.js";
 import { signInStatus, machineName, renderRunners, setRunners } from "./machines.js";
 import { visited } from "./address.js";
-import { isChild, known, loadHistory, open, renderAll, renderBar, renderChildren, renderList, show } from "./conversations.js";
+import { isChild, isVoice, known, loadHistory, open, renderAll, renderBar, renderChildren, renderList, show } from "./conversations.js";
 import { drop, flush, onReceived } from "./outbox.js";
 import { renderTools } from "./settings.js";
 import { followMessages } from "./session-messages.js";
@@ -21,6 +21,7 @@ import { onHello, onMapChanged, onMaps } from "./maps/page.js";
 import { followLive, onLiveHello } from "./live/page.js";
 import { onDismissed } from "./live/model.js";
 import { onWork, setWorks } from "./live/works.js";
+import { followTables, onTables } from "./tables/page.js";
 
 /** @param {Protocol.ToClient.Message} message */
 export function receive(message) {
@@ -31,6 +32,7 @@ export function receive(message) {
 				reloadIfIdle();
 			}
 			state.conversations = new Map(message.conversations.map((conversation) => [conversation.id, conversation]));
+			state.tables = message.tables || [];
 			setRunners(message.runners);
 			state.machines = message.machines || {};
 			state.accounts = { ...message.accounts, models: message.accounts.models || {} };
@@ -62,6 +64,7 @@ export function receive(message) {
 			renderTools();
 			onHello();
 			onLiveHello();
+			onTables(state.tables);
 			break;
 		case "conversation": {
 			followLive(message.id, message);
@@ -180,6 +183,11 @@ export function receive(message) {
 		case "work":
 			onWork(message);
 			break;
+		case "tables":
+			onTables(message.tables);
+			renderList();
+			renderBar();
+			break;
 		case "dismissed":
 			onDismissed(message);
 			break;
@@ -237,6 +245,7 @@ function onEvent({ conversation: id, event }) {
 	if ("writing" in event && id === state.current) take(id, event.writing);
 	delete event.writing;
 	followLive(id, event);
+	followTables(id, event);
 	// While the history loads, it shows with it
 	if (event.kind === "prompt" && !state.loading.has(id)) drop([event.prompt]);
 	if (event.kind === "limits") {
@@ -279,7 +288,7 @@ function onEvent({ conversation: id, event }) {
 		renderThread(event.kind !== "expired");
 		if (replied && !isChild(id)) say(id, event);
 		if (toRead && !state.stick) $("jump").classList.add("new");
-	} else if (toRead) {
+	} else if (toRead && !isVoice(id)) {
 		state.unread.add(id);
 		renderList();
 		return;
