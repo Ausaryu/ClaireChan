@@ -138,10 +138,13 @@ export function receive(message) {
 			break;
 		case "runners":
 			setRunners(message.runners);
+			// The hub forgets the turns of a machine that left
+			for (const id of state.busy) if (!message.runners.includes(state.conversations.get(id)?.runner || "")) state.busy.delete(id);
 			renderRunners();
 			renderTools();
+			renderList();
 			renderBar();
-			if (!state.current) renderThread();
+			renderThread();
 			break;
 		case "event":
 			onEvent(message);

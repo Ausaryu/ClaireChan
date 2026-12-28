@@ -4,7 +4,7 @@ tells which ones the model read before the turn ended: the others start the next
 import time
 from pathlib import Path
 
-from clairechan.claude_code import typed, unwrap_pastes
+from clairechan.claude_code import NOTES_OPEN, typed, unwrap_pastes
 from clairechan.hub_protocol.events import echoes
 
 
@@ -13,7 +13,7 @@ class Joined:
 	"""
 	>>> joined, transcript = Joined(), getfixture("tmp_path") / "s1.jsonl"
 	>>> joined.add("Range.", opens=True)
-	>>> joined.add("Et le lint ?")
+	>>> joined.add(f"Et le lint ?{NOTES_OPEN}Tests ended)")
 	>>> joined.add("Et les tests ?")
 	>>> _ = transcript.write_text('{"type": "user", "message": {"content": "Et le lint ?"}}')
 	>>> joined.unread(transcript), joined.unread(transcript)
@@ -55,9 +55,10 @@ class Joined:
 			known = list(typed.taken(transcript, self.since, at_work=True))
 			waiting: list[str] = []
 			for prompt in self.prompts:
-				if found := next((text for text in read if echoes(text, prompt)), ""):
+				said = prompt.split(NOTES_OPEN)[0]
+				if found := next((text for text in read if echoes(text, said)), ""):
 					read.remove(found)
-				elif prompt != self.opening or any(echoes(text, prompt) for text in known):
+				elif prompt != self.opening or any(echoes(text, said) for text in known):
 					waiting.append(prompt)
 			self.prompts = [prompt for prompt in waiting if prompt not in self.left]
 		self.left, self.opening = [*self.prompts], ""

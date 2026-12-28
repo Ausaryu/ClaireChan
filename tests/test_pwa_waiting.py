@@ -51,3 +51,17 @@ def test_a_prompt_claude_code_keeps_for_later_says_it_was_not_read_until_it_is(c
 		assert marked(page) == []
 		assert page.run("window.__errors") == []
 
+
+def test_a_conversation_whose_machine_left_no_longer_shows_as_working(chrome: Devtools) -> None:
+	with hub_page(chrome, {C1: HISTORY}, mock=QUESTIONS_MOCK + 'hello.busy = ["c1"];') as page:
+		working = """JSON.stringify([document.querySelectorAll("#where .busy, #thread .progress").length,
+			!document.querySelector("#stop").hidden, !document.querySelector("#away").hidden])"""
+		assert page.run(working) == "[2,true,false]"
+		tell(page, {"kind": "runners", "runners": []})
+		assert page.run(working) == "[0,false,true]"
+
+		tell(page, {"kind": "runners", "runners": ["pc"]})
+		assert page.run(working) == "[0,false,false]"
+		happens(page, id=5, kind="tool", tool="Bash", input={"command": "pytest"})
+		assert page.run(working) == "[2,true,false]"
+
