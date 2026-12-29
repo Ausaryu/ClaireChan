@@ -52,6 +52,7 @@ from clairechan.hub.ears import Ears, Transcriber, add_ears
 from clairechan.hub.notifications import Notifications, Notifier
 from clairechan.hub.store import Conversation, Device, Store
 from clairechan.hub.store.session_messages import SessionMessage
+from clairechan.hub.titles import Titles
 from clairechan.hub.voice import Speaker
 from clairechan.hub.writing import Writing
 from clairechan.hub_protocol import PROTOCOL, to_hub, to_runner
@@ -129,7 +130,7 @@ class Hub:
 		""" What last filled each conversation's context, as its runner told it. """
 		self.live: dict[str, to_hub.Live] = {}
 		""" How far each conversation's turn is, as its runner last told it. """
-		self.writing = Writing(self)
+		self.writing, self.titles = Writing(self), Titles(self)
 		self.written: list[SessionMessage] | None = None
 		""" What the sessions wrote to one another, as the live view last read it: None once a step that may hold a message came. """
 		self.to_wake: set[str] = set()
@@ -200,11 +201,8 @@ class Hub:
 			await socket.send_text(to_runner.ENCODER.encode(message).decode())
 		except clients.SOCKET_ERRORS as error:
 			LOG.warning("Runner %s unreachable: %s", name, error)
-			match message:
-				case to_runner.About(conversation=conversation) if conversation:
-					await self.broadcast(to_client.Error(conversation=conversation, text=f"The {name} runner is unreachable."))
-				case _:
-					pass
+			if isinstance(message, to_runner.About) and message.conversation:
+				await self.broadcast(to_client.Error(conversation=message.conversation, text=f"The {name} runner is unreachable."))
 			return False
 		return True
 

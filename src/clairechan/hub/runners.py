@@ -201,6 +201,7 @@ async def on_event(hub: Hub, runner: str, conversation_id: str, event: to_hub.Ev
 			hub.notifications.on_asked(conversation.id, tool, detail)
 		case _:
 			pass
+	hub.titles.on_step(conversation, kind)
 	await live_view.on_steps(hub, conversation.id, [{"kind": kind} | told])
 	await queues.follow_turn(hub, conversation.id, kind, runner, str(fields.get("text", "")))
 	await course.follow(hub, conversation.id, {"kind": kind} | told)

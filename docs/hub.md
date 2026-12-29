@@ -153,6 +153,7 @@ On a network the hub answers, `clairechan-hub pair phone --qr` prints a QR code 
 Add the page to the home screen to install Claire as an app. It:
 
 - lists live conversations under their day and searches their titles, prompts and replies. Select an excerpt to jump to the message. Scroll up and choose **Load earlier messages** to read older turns. The bin of a day deletes its conversations, after listing them;
+- names each new conversation by its subject, which Claude Haiku writes once from the first exchange. A name you give stays;
 - switches the PC's push to talk to the selected conversation with **Assistant**. Close a terminal holding the same Codex thread before speaking. Select **Assistant** again to detach;
 - zooms a picture opened full size with the wheel or two fingers, a drag moving around it, and a click giving it its own size back before the next one closes it;
 - shows, on that picture, where its file lies when a session read it or a reply linked it. For a file of the PC, pressing the path selects it in the PC's File Explorer;

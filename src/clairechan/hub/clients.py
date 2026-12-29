@@ -26,6 +26,7 @@ from clairechan.hub import (
 	runners,
 	security,
 	sign_in,
+	titles,
 	to_client,
 	voice,
 )
@@ -149,10 +150,7 @@ async def on_conversation(hub: Hub, conversation: Conversation, message: from_cl
 		case from_client.Model():
 			await placement.choose_model(hub, conversation, message)
 		case from_client.Rename(title=title):
-			conversation.title = title.strip()
-			hub.store.save(conversation)
-			await hub.tell_runner(conversation, to_runner.Rename(conversation=conversation.id, title=conversation.title))
-			await hub.broadcast(to_client.changed(conversation))
+			await titles.rename(hub, conversation, title.strip())
 		case from_client.Pin(on=on):
 			conversation.top_at = time.time() if on else 0.0
 			hub.store.save(conversation)

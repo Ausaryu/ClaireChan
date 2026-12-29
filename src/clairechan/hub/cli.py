@@ -11,6 +11,7 @@ import threading
 import time
 from collections.abc import Callable
 from contextlib import closing
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, NoReturn
 
@@ -121,6 +122,7 @@ def serve_hub(store: Store, settings: HubSettings, hosts: list[str], port: int, 
 		from clairechan.hub.ears import Ears
 		from clairechan.hub.push import Pusher
 		from clairechan.hub.server import create_app
+		from clairechan.hub.titles import ask_haiku
 		from clairechan.voice.correction import Corrector
 
 		ears = Ears(Corrector(env) if (env := claude_environment()) else None)
@@ -128,6 +130,8 @@ def serve_hub(store: Store, settings: HubSettings, hosts: list[str], port: int, 
 		mouth = Mouth()
 		phone = Phone(env, mouth, Detector) if env else None
 		app = create_app(store, settings.networks, ears, notifier=notifier, speaker=speaker_of(settings), phone=phone)
+		hub: Hub = app.state.hub
+		hub.titles.titler = partial(ask_haiku, env) if env else None
 	except Exception:
 		if not settings.update_branch:
 			raise
@@ -139,7 +143,6 @@ def serve_hub(store: Store, settings: HubSettings, hosts: list[str], port: int, 
 		threading.Thread(target=mouth.fetch, daemon=True).start()
 
 	if settings.update_branch:
-		hub: Hub = app.state.hub
 		following = {
 			"verify": settings.update_verify_signatures,
 			"working": lambda: asyncio.run_coroutine_threadsafe(hub.working(RUNNER), hub.loop).result(),
