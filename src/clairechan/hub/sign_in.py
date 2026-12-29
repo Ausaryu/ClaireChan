@@ -22,7 +22,7 @@ async def ask(hub: Hub, client: WebSocket, message: from_client.SignIn) -> None:
 	else:
 		request = uuid.uuid4().hex
 		hub.sign_ins[client] = message.runner, request
-	asked = to_runner.SignIn(request=request, engine=message.engine, name=message.name, code=message.code)
+	asked = to_runner.SignIn(request=request, engine=message.engine, name=message.name, code=message.code, email=message.email)
 	if not await hub.send_runner(message.runner, asked):
 		hub.sign_ins.pop(client, None)
 		await client.send_text(to_client.encode(to_hub.SignInStatus(request=request, status="failed")))

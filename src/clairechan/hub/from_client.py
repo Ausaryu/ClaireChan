@@ -134,6 +134,7 @@ class SignIn(FromClient, tag="sign_in"):
 	engine: str
 	name: str
 	code: str = ""
+	email: str = ""
 
 
 class NameMachine(FromClient, tag="name_machine"):

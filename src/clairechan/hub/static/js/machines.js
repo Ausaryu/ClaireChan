@@ -8,6 +8,7 @@ import { t } from "./i18n.js";
 import { send } from "./hub.js";
 import { notice, renderThread } from "./thread.js";
 import { renderRotation } from "./rotation.js";
+import { missingAccounts, terminalNote } from "./logins.js";
 import { isBusy, renderBar, title } from "./conversations.js";
 import { COMPACT_PRESETS } from "./context.js";
 
@@ -335,7 +336,8 @@ function machineRow(machine) {
 		const provider = Object.hasOwn(models, account) ? "ChatGPT" : "Claude";
 		return account === provider ? account : `${provider} (${account})`;
 	});
-	summary.append(element("div", "card-note", online ? accounts.join(" · ") || t("connected") : t("disconnected")));
+	const missing = online ? missingAccounts(machine, (known) => addAccount(machine, known)) : [];
+	summary.append(element("div", "card-note", online ? accounts.join(" · ") || t("connected") : t("disconnected")), ...(online ? terminalNote(machine) : []), ...missing);
 	row.append(summary);
 	if (online) {
 		const add = element("button", "new", t("addAccount"));
@@ -359,15 +361,18 @@ const dialog = $("sign-in");
 /** @type {Protocol.FromClient.SignIn | null} */
 let login = null;
 
-function addAccount(runner) {
+/** @param {Protocol.ToClient.Elsewhere | null} known The account of another machine to sign in to, the user's pick without one */
+function addAccount(runner, known = null) {
 	dialog.dataset.runner = runner;
 	$("login-title").textContent = t("addOn", machineName(runner));
 	const name = element("input");
 	name.placeholder = name.ariaLabel = t("loginName");
 	name.maxLength = 48;
 	name.autocomplete = "off";
+	name.value = known?.name || "";
 	const choices = element("div", "providers");
 	for (const [engine, provider] of [["claude", "Claude"], ["codex", "ChatGPT"]]) {
+		if (known && known.engine !== engine) continue;
 		const button = element("button", "new", provider);
 		button.onclick = () => {
 			const account = name.value.trim() || provider;
@@ -376,7 +381,7 @@ function addAccount(runner) {
 				name.focus();
 				return;
 			}
-			login = { kind: "sign_in", engine, runner, name: account };
+			login = { kind: "sign_in", engine, runner, name: account, ...(known && { email: known.email }) };
 			if (!send(login)) return finishLogin(t("noConnection"));
 			$("login-steps").replaceChildren();
 			$("login-status").textContent = t("loginWait", provider);
@@ -384,7 +389,7 @@ function addAccount(runner) {
 		choices.append(button);
 	}
 	$("login-steps").replaceChildren(name, choices);
-	$("login-status").textContent = t("loginScope", machineName(runner));
+	$("login-status").textContent = known ? t("loginKnown", known.email) : t("loginScope", machineName(runner));
 	dialog.onclose = () => finishLogin("");
 	dialog.showModal();
 }

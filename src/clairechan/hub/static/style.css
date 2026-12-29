@@ -1122,6 +1122,8 @@ dialog button { width: 100%; padding: 13px; border: 0; border-radius: 12px; back
 .machine-heading code { font: 0.78rem var(--mono); color: var(--muted); }
 .machine-heading .icon svg { width: 16px; height: 16px; }
 .machine-summary .card-note { margin-left: 16px; }
+.missing-accounts { list-style: none; margin: 6px 0 0 16px; padding: 0; display: grid; gap: 8px; }
+.missing-accounts li { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; font-size: 0.85rem; }
 .machine-row .new { min-height: 44px; padding: 8px 12px; font-size: 0.85rem; }
 #sign-in h2 { margin: 0 0 18px; font: 650 1.35rem/1.2 var(--display); overflow-wrap: anywhere; }
 #sign-in .providers { display: flex; gap: 8px; }

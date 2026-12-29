@@ -186,6 +186,8 @@ class SignIn(ToRunner, tag="sign_in"):
 	engine: str
 	name: str
 	code: str = ""
+	email: str = ""
+	""" The address its login page is filled in with, when the account is known from another machine. """
 
 
 class Prefer(ToRunner, tag="prefer", omit_defaults=True):

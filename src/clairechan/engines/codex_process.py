@@ -12,6 +12,7 @@ from stouputils.typing import JsonDict
 from clairechan.claude_code import COMPACTED, catalog, environment, is_claude, partial, queued, stream, usage
 from clairechan.codex import protocol, rollout, settings
 from clairechan.conversations.accounts import Account, Pool
+from clairechan.conversations.logins import login_of
 from clairechan.engines.engine import PROMPT, Engine, Listener
 from clairechan.hub_protocol import to_hub
 from clairechan.hub_protocol.events import STOPPED, asked_of, context_of, place_of
@@ -283,5 +284,7 @@ def account_list(pool: Pool) -> to_hub.Accounts:
 		models=pool.catalogs,
 		versions=catalog.versions(),
 		in_use=pool.seat.account if pool.rotation.on else "",
+		logins={account.name: email for account in pool.accounts if (email := login_of(account).email)},
+		terminals={slot.email: slot.active for slot in pool.terminals},
 	)
 

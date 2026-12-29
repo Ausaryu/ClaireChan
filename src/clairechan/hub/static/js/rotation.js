@@ -6,7 +6,7 @@ import { t } from "./i18n.js";
 import { send } from "./hub.js";
 import { notice } from "./thread.js";
 
-const DEFAULTS = { on: true, at: 90, next: "room" };
+const DEFAULTS = { on: true, at: 90, next: "room", terminals: false };
 const LEAST = 40;
 const MOST = 99;
 
@@ -66,6 +66,14 @@ export function renderRotation() {
 	next.onchange = () => change({ next: next.value });
 	choice.append(element("span", "", t("rotationNext")), next);
 
+	const machine = element("label", "toggle");
+	const terminals = element("input");
+	terminals.type = "checkbox";
+	terminals.checked = current.terminals;
+	terminals.disabled = !current.on;
+	terminals.onchange = () => change({ terminals: terminals.checked });
+	machine.append(terminals, element("span", "", t("rotationTerminals")));
+
 	const hint = !current.on ? "rotationOffHint" : current.next === "weekly" ? "rotationWeeklyHint" : "rotationRoomHint";
-	box.replaceChildren(toggle, line, choice, element("p", "muted", t(hint, current.at)));
+	box.replaceChildren(toggle, line, choice, element("p", "muted", t(hint, current.at)), machine, element("p", "muted", t("rotationTerminalsHint")));
 }

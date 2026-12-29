@@ -133,6 +133,10 @@ class Accounts(ToHub, tag="accounts", omit_defaults=True):
 	""" The version each alias of Claude's models resolves to on that machine, such as 5.6 for `opus`. """
 	in_use: str = ""
 	""" The Claude account its turns go to, empty when they do not change accounts by themselves. """
+	logins: dict[str, str] = {}
+	""" The address each account is signed in with, where it is known. """
+	terminals: dict[str, bool] = {}
+	""" The addresses its terminals can go to, the one they are signed in with being true. None without claude-swap. """
 
 
 class Focus(ToHub, tag="focus"):

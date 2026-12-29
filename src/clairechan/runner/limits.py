@@ -1,6 +1,7 @@
 """ The plan limits of a runner's accounts, read for the hub and for the rotation, which moves the turns to another account. """
 # Imports
 import asyncio
+import contextlib
 import logging
 import time
 from pathlib import Path
@@ -59,6 +60,7 @@ def prefer(runner: Runner, message: to_runner.Prefer) -> None:
 	runner.pool.prefer(message.account, picked=message.picked)
 	runner.pool.rotate()
 	keep(runner, before)
+	runner.moved.set()
 	if account_list(runner.pool) != shown:
 		tell(runner)
 
@@ -80,6 +82,7 @@ def tell(runner: Runner) -> None:
 
 def keep(runner: Runner, before: Seat) -> None:
 	if runner.pool.seat != before:
+		runner.moved.set()
 		with stp.super_open(SEAT, "wb") as file:
 			file.write(msgspec.json.encode(runner.pool.seat))
 
@@ -90,7 +93,13 @@ async def follow(runner: Runner) -> None:
 		runner.pool.seat = msgspec.json.decode(SEAT.read_bytes(), type=Seat)
 	tried: dict[str, float] = {}
 	while True:
+		runner.moved.clear()
 		rotate(runner)
+		try:
+			if await runner.terminals.follow(runner):
+				tell(runner)
+		except Exception:
+			LOG.exception("The terminals did not follow the account in use")
 		# An account signed in by a token file alone tells no limits
 		claude = [account for account in runner.pool.accounts if account.engine == "claude" and (account.config or not account.token)]
 		if runner.pool.rotation.on and len(claude) > 1 and (account := due(runner, claude, tried)):
@@ -99,7 +108,8 @@ async def follow(runner: Runner) -> None:
 				await read(runner, account)
 			except Exception:
 				LOG.exception("The limits of %s were not read", account.name)
-		await asyncio.sleep(LOOK_S)
+		with contextlib.suppress(TimeoutError):
+			await asyncio.wait_for(runner.moved.wait(), LOOK_S)
 
 
 def due(runner: Runner, claude: list[Account], tried: dict[str, float]) -> Account | None:

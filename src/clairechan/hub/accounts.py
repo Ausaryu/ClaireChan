@@ -1,5 +1,6 @@
 """ The accounts the runners' new conversations may go to, and the one the user picked for them, which the hub keeps. """
 # Imports
+import re
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -34,6 +35,50 @@ def read_rotation(hub: Hub) -> Rotation:
 	return msgspec.json.decode(path.read_bytes(), type=Rotation) if path.exists() else Rotation()
 
 
+def logins_file(hub: Hub) -> Path:
+	return hub.store.path.with_name("logins.json")
+
+
+def read_logins(hub: Hub) -> dict[str, list[to_client.Elsewhere]]:
+	""" The accounts each machine was signed in to as it last told them, the ones only its terminals have last. """
+	path = logins_file(hub)
+	return msgspec.json.decode(path.read_bytes(), type=dict[str, list[to_client.Elsewhere]]) if path.exists() else {}
+
+
+def keep_logins(hub: Hub, runner: str, message: to_hub.Accounts) -> None:
+	signed_in = [
+		to_client.Elsewhere("codex" if name in message.models else "claude", name, email) for name, email in message.logins.items()
+	]
+	known = {login.email for login in signed_in if login.engine == "claude"}
+	signed_in += [
+		to_client.Elsewhere("claude", re.sub(r"[^A-Za-z0-9_.-]", "-", email.split("@")[0]).strip("-_.") or "Claude", email)
+		for email in message.terminals if email not in known
+	]
+	if (before := read_logins(hub)).get(runner) != signed_in:
+		logins_file(hub).write_bytes(msgspec.json.encode(before | {runner: signed_in}))
+
+
+def missing(hub: Hub) -> dict[str, list[to_client.Elsewhere]]:
+	""" The accounts each connected machine is not signed in to, though another one or its own terminals are. """
+	known, absent = read_logins(hub), dict[str, list[to_client.Elsewhere]]()
+	for runner, data in hub.accounts.items():
+		here = {("codex" if name in data.models else "claude", email) for name, email in data.logins.items()}
+		others = [login for name, logins in known.items() if name != runner for login in logins]
+		for login in [*others, *known.get(runner, [])]:
+			if (login.engine, login.email) not in here:
+				here.add((login.engine, login.email))
+				absent.setdefault(runner, []).append(login)
+	return absent
+
+
+async def name_machine(hub: Hub, machine: str, name: str) -> None:
+	""" Names a machine. One that is away and loses its name is forgotten, with its accounts. """
+	if not name.strip() and machine not in hub.runners and machine in (known := read_logins(hub)):
+		logins_file(hub).write_bytes(msgspec.json.encode({runner: logins for runner, logins in known.items() if runner != machine}))
+		await hub.broadcast(listed(hub))
+	await hub.name_machine(machine, name)
+
+
 def told(hub: Hub) -> Rotation | None:
 	return None if hub.rotation == Rotation() else hub.rotation
 
@@ -48,6 +93,8 @@ def listed(hub: Hub) -> to_client.Accounts:
 		versions={runner: data.versions for runner, data in hub.accounts.items() if data.versions},
 		labels={name: data.labels[name] for data in hub.accounts.values() for name in data.names if name in data.labels},
 		in_use={runner: data.in_use for runner, data in hub.accounts.items() if data.in_use}, rotation=told(hub),
+		logins={runner: data.logins for runner, data in hub.accounts.items() if data.logins},
+		terminals={runner: data.terminals for runner, data in hub.accounts.items() if data.terminals}, missing=missing(hub),
 	)
 
 
@@ -93,6 +140,7 @@ def changes_provider(hub: Hub, conversation: Conversation, runner: str) -> bool:
 async def on_accounts(hub: Hub, runner: str, message: to_hub.Accounts) -> None:
 	""" Keeps the accounts a runner told as it connected, and has it start its new conversations on the one picked. """
 	hub.accounts[runner] = message
+	keep_logins(hub, runner, message)
 	if hub.preferred or told(hub):
 		await hub.send_runner(runner, to_runner.Prefer(account=hub.preferred, rotation=told(hub)))
 	await hub.broadcast(listed(hub))

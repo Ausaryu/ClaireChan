@@ -17,6 +17,7 @@ from clairechan.engines.codex_process import CodexProcess, account_list
 from clairechan.hub_protocol import to_hub, to_runner
 
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_. -]{0,47}")
+EMAIL = re.compile(r"[A-Za-z0-9][^\s@]*@[^\s@]+")
 ANSI = re.compile(r"\x1b\[[0-9;?]*[a-zA-Z]")
 CODE = re.compile(r"\b[A-Z0-9]{4}-[A-Z0-9]{4,5}\b")
 LOGIN_S = 600
@@ -123,6 +124,8 @@ class SignIns:
 			env.pop(key, None)
 		env["CODEX_HOME" if engine == "codex" else "CLAUDE_CONFIG_DIR"] = str(home)
 		args = ["login", "--device-auth"] if engine == "codex" else ["auth", "login", "--claudeai"]
+		if engine == "claude" and EMAIL.fullmatch(request.email):
+			args += ["--email", request.email]
 		self.process = process = await asyncio.create_subprocess_exec(
 			shutil.which(engine) or engine, *args, cwd=home, env=env, creationflags=NO_WINDOW,
 			stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT,

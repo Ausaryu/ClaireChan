@@ -516,6 +516,10 @@
 					"on": {
 						"default": true,
 						"type": "boolean"
+					},
+					"terminals": {
+						"default": false,
+						"type": "boolean"
 					}
 				},
 				"required": [],
@@ -544,6 +548,10 @@
 			"SignIn": {
 				"properties": {
 					"code": {
+						"default": "",
+						"type": "string"
+					},
+					"email": {
 						"default": "",
 						"type": "string"
 					},
@@ -900,6 +908,26 @@
 						"default": {},
 						"type": "object"
 					},
+					"logins": {
+						"additionalProperties": {
+							"additionalProperties": {
+								"type": "string"
+							},
+							"type": "object"
+						},
+						"default": {},
+						"type": "object"
+					},
+					"missing": {
+						"additionalProperties": {
+							"items": {
+								"$ref": "#/$defs/Elsewhere"
+							},
+							"type": "array"
+						},
+						"default": {},
+						"type": "object"
+					},
 					"models": {
 						"additionalProperties": {
 							"additionalProperties": {
@@ -932,6 +960,16 @@
 							}
 						],
 						"default": null
+					},
+					"terminals": {
+						"additionalProperties": {
+							"additionalProperties": {
+								"type": "boolean"
+							},
+							"type": "object"
+						},
+						"default": {},
+						"type": "object"
 					},
 					"versions": {
 						"additionalProperties": {
@@ -1348,6 +1386,27 @@
 					"id"
 				],
 				"title": "Edit",
+				"type": "object"
+			},
+			"Elsewhere": {
+				"description": "An account of another machine, under the name it has there. ",
+				"properties": {
+					"email": {
+						"type": "string"
+					},
+					"engine": {
+						"type": "string"
+					},
+					"name": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"engine",
+					"name",
+					"email"
+				],
+				"title": "Elsewhere",
 				"type": "object"
 			},
 			"Error": {
@@ -2214,6 +2273,10 @@
 					"on": {
 						"default": true,
 						"type": "boolean"
+					},
+					"terminals": {
+						"default": false,
+						"type": "boolean"
 					}
 				},
 				"required": [],
@@ -2681,6 +2744,13 @@
 						"default": {},
 						"type": "object"
 					},
+					"logins": {
+						"additionalProperties": {
+							"type": "string"
+						},
+						"default": {},
+						"type": "object"
+					},
 					"models": {
 						"additionalProperties": {
 							"items": {
@@ -2696,6 +2766,13 @@
 							"type": "string"
 						},
 						"type": "array"
+					},
+					"terminals": {
+						"additionalProperties": {
+							"type": "boolean"
+						},
+						"default": {},
+						"type": "object"
 					},
 					"versions": {
 						"additionalProperties": {
@@ -5352,6 +5429,10 @@
 					"on": {
 						"default": true,
 						"type": "boolean"
+					},
+					"terminals": {
+						"default": false,
+						"type": "boolean"
 					}
 				},
 				"required": [],
@@ -5362,6 +5443,10 @@
 				"description": "The hub asks this machine to start a fresh provider login, or forwards its single-use code. ",
 				"properties": {
 					"code": {
+						"default": "",
+						"type": "string"
+					},
+					"email": {
 						"default": "",
 						"type": "string"
 					},

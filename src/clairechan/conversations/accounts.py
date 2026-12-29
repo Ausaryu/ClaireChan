@@ -10,6 +10,7 @@ import msgspec
 
 from clairechan.claude_code import EFFORTS, MODELS, environment, is_claude, transcripts
 from clairechan.conversations.account import Account
+from clairechan.conversations.logins import Login, Slot, login_of
 from clairechan.conversations.rotation import Reading, Rotation, Seat, moved
 from clairechan.paths import APP_DATA
 
@@ -67,6 +68,8 @@ class Pool:
 	rotation: Rotation = field(default_factory=Rotation)
 	seat: Seat = field(default_factory=Seat)
 	""" The Claude account a runner's turns go to. """
+	terminals: list[Slot] = field(default_factory=list[Slot])
+	""" The accounts the machine's own Claude Code can go to, as claude-swap last listed them. """
 	resting: dict[str, float] = field(default_factory=dict[str, float])
 	""" Until when, in Unix seconds, each account that hit its limits is left aside. """
 	refused: dict[str, str] = field(default_factory=dict[str, str])
@@ -204,16 +207,24 @@ class Pool:
 		""" Moves the seat to another Claude account when the rotation says so, and tells whether it did.
 		The first seat given is no move. """
 		now, before = time.time(), self.seat.account
-		names = [account.name for account in self.accounts if account.engine == "claude"]
+		names, twin = self.rotating()
 		if not names:
 			return False
 		if before not in names:
-			before = self.preferred if self.preferred in names else names[0]
+			before = next((name for name in (twin.get(before), self.preferred) if name in names), names[0])
 			self.seat = Seat(before, self.seat.preferred)
 
 		if self.rotation.on:
 			self.seat = moved({name: self.reading(name, now) for name in names}, self.seat, self.rotation, now)
 		return self.seat.account != before
+
+	def rotating(self) -> tuple[list[str], dict[str, str]]:
+		""" The Claude accounts the seat goes to, and for the machine's own login, left out when another account is signed in as
+		it, that account: a move between both would gain nothing, and claude-swap may change it. """
+		claude = [account for account in self.accounts if account.engine == "claude"]
+		by_login = {login: account.name for account in claude if account.config and (login := login_of(account)) != Login()}
+		twin = {account.name: by_login[login] for account in claude if not account.config and (login := login_of(account)) in by_login}
+		return [account.name for account in claude if account.name not in twin], twin
 
 	def reading(self, name: str, now: float) -> Reading:
 		windows = {window: (share * 100, end) for window, (share, end) in self.used.get(name, {}).items() if window in PLAN_WINDOWS}

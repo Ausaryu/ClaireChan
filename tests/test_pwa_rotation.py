@@ -39,7 +39,8 @@ def test_the_settings_say_when_and_where_the_turns_go_next_and_the_bars_color_th
 
 		page.run(PICK.format(field="input[type=number]", key="value", value="20"))
 		page.run(PICK.format(field="select", key="value", value="'weekly'"))
-		assert sent() == [{"on": True, "at": 40, "next": "room"}, {"on": True, "at": 90, "next": "weekly"}]
+		kept = {"on": True, "terminals": False}
+		assert sent() == [kept | {"at": 40, "next": "room"}, kept | {"at": 90, "next": "weekly"}]
 
 		tell(page, ACCOUNTS | {"preferred": "default", "rotation": {"on": False, "at": 75, "next": "weekly"}})
 		assert shown() == [False, "75", True, "weekly"]

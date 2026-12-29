@@ -109,7 +109,7 @@ async def on_message(hub: Hub, socket: WebSocket, message: from_client.Message) 
 		case from_client.Prefer() | from_client.Rotate():
 			await accounts.on_message(hub, message)
 		case from_client.NameMachine(machine=machine, name=name):
-			await hub.name_machine(machine, name)
+			await accounts.name_machine(hub, machine, name)
 		case (
 			from_client.Stop() | from_client.SendNow() | from_client.Delete() | from_client.Rename() | from_client.Move()
 			| from_client.Context() | from_client.Unclear() | from_client.Model() | from_client.Resume() | from_client.Background()

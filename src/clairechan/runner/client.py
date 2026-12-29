@@ -26,6 +26,7 @@ from clairechan.hub_protocol.mcp_relay import Relay
 from clairechan.hub_protocol.shell_tasks import Pulse
 from clairechan.paths import APP_DATA
 from clairechan.runner import carried, copying, limits, prompts, shell_tasks, sisters, writing
+from clairechan.runner.terminals import Terminals
 
 # Constants
 LOG: logging.Logger = logging.getLogger("clairechan.runner")
@@ -56,6 +57,7 @@ class Runner:
 		""" The events told while the hub was out of reach, in order. """
 		self.journal = receipts.Journal(receipts.FILE)
 		self.sign_ins = SignIns()
+		self.terminals, self.moved = Terminals(), asyncio.Event()
 		self.copier = Copier(rules or Rules())
 		self.carried = Copies(carried)
 		self.known: dict[str, to_runner.Listed] = {}

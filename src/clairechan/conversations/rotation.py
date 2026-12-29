@@ -46,6 +46,8 @@ class Rotation(msgspec.Struct, frozen=True, omit_defaults=True):
 	""" How full, in percent, a window of the account in use gets before its turns go to another. """
 	next: Literal["room", "weekly"] = "room"
 	""" The account they go to: the one with the most room, or first the one whose weekly window resets the soonest. """
+	terminals: bool = False
+	""" Whether the machine's own Claude Code, in its terminals, moves too, where claude-swap holds the account. """
 
 
 class Seat(msgspec.Struct, frozen=True):

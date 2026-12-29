@@ -13,6 +13,9 @@ declare namespace Protocol {
 			versions?: { [key: string]: { [key: string]: string } };
 			in_use?: { [key: string]: string };
 			rotation?: Rotation | null;
+			logins?: { [key: string]: { [key: string]: string } };
+			terminals?: { [key: string]: { [key: string]: boolean } };
+			missing?: { [key: string]: Elsewhere[] };
 		}
 		/** A new idea, at `index` among its siblings, last when it is -1 or past them. An empty id is given one by the hub. */
 		interface Add {
@@ -112,6 +115,12 @@ declare namespace Protocol {
 			theme?: string;
 			line?: string;
 			font?: string;
+		}
+		/** An account of another machine, under the name it has there. */
+		interface Elsewhere {
+			engine: string;
+			name: string;
+			email: string;
 		}
 		/** Something the user asked failed, as a line for the page, about a conversation when it has one. */
 		interface Error {
@@ -308,6 +317,7 @@ declare namespace Protocol {
 			on?: boolean;
 			at?: number;
 			next?: "room" | "weekly";
+			terminals?: boolean;
 		}
 		/** The runners that are connected. */
 		interface Runners {
@@ -525,6 +535,7 @@ declare namespace Protocol {
 			on?: boolean;
 			at?: number;
 			next?: "room" | "weekly";
+			terminals?: boolean;
 		}
 		/** The user had what waits for the running turn go at once, which interrupts it. */
 		interface SendNow {
@@ -537,6 +548,7 @@ declare namespace Protocol {
 			engine: string;
 			name: string;
 			code?: string;
+			email?: string;
 		}
 		/** The conversation whose replies the client says aloud, none when it is empty. */
 		interface Speak {
