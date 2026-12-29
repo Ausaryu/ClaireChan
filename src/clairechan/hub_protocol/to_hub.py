@@ -9,9 +9,11 @@ import msgspec
 
 from clairechan.conversations.permission import Detail
 from clairechan.conversations.usage_log import Agent
+from clairechan.hub_protocol.logins import Accounts, SignInStatus
 from clairechan.hub_protocol.matrix_tree import Theme
 from clairechan.hub_protocol.receipts import Taken, Untaken
 from clairechan.hub_protocol.shell_tasks import Live, Tasks
+from clairechan.hub_protocol.spent import Tokens
 from clairechan.hub_protocol.to_runner import Copy, McpAnswer, McpServer, Picture
 from clairechan.hub_protocol.writing import Writing
 
@@ -113,30 +115,6 @@ class Appearance(ToHub, tag="appearance"):
 class Agents(ToHub, tag="agents"):
 	""" What each background agent of the PC used, which the hub's consumption page shows with the turns. """
 	agents: list[Agent]
-
-
-class SignInStatus(ToHub, tag="sign_in_status"):
-	""" Transient instructions returned to the device which requested sign-in. """
-	request: str
-	status: str
-	url: str = ""
-	code: str = ""
-
-
-class Accounts(ToHub, tag="accounts", omit_defaults=True):
-	""" The accounts the runner's new conversations may go to, told as it connects. """
-	names: list[str]
-	labels: dict[str, str] = {}
-	models: dict[str, list[str]] = {}
-	""" The models its Codex account offers, which the hub offers in place of Claude's, none when it runs Claude. """
-	versions: dict[str, str] = {}
-	""" The version each alias of Claude's models resolves to on that machine, such as 5.6 for `opus`. """
-	in_use: str = ""
-	""" The Claude account its turns go to, empty when they do not change accounts by themselves. """
-	logins: dict[str, str] = {}
-	""" The address each account is signed in with, where it is known. """
-	terminals: dict[str, bool] = {}
-	""" The addresses its terminals can go to, the one they are signed in with being true. None without claude-swap. """
 
 
 class Focus(ToHub, tag="focus"):
@@ -299,7 +277,7 @@ Events = (
 	| Thought | Reply | Failed | Died
 )
 """ Every event an agent tells, which its runner passes on. """
-Frame = Message | McpAnswer | Tasks | VideoPiece | Transcribed | Taken | Untaken | Event
+Frame = Message | McpAnswer | Tasks | VideoPiece | Transcribed | Taken | Untaken | Tokens | Event
 """ Everything a runner sends, the `mcp_answer` being the PC's to a call of another machine. """
 DECODER: msgspec.json.Decoder[Frame] = msgspec.json.Decoder(Frame)
 ENCODER: msgspec.json.Encoder = msgspec.json.Encoder()

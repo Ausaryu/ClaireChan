@@ -5,7 +5,7 @@ from typing import Literal, dataclass_transform
 
 import msgspec
 
-from clairechan.conversations.rotation import Rotation
+from clairechan.hub_protocol.logins import Prefer, SignIn
 from clairechan.hub_protocol.round_tables import Concluded
 from clairechan.hub_protocol.session_messages import Wake
 from clairechan.hub_protocol.writing import Followed
@@ -178,25 +178,6 @@ class MatrixSet(ToRunner, tag="matrix_set"):
 	path: str
 	on: bool
 	revision: int = 0
-
-
-class SignIn(ToRunner, tag="sign_in"):
-	""" The hub asks this machine to start a fresh provider login, or forwards its single-use code. """
-	request: str
-	engine: str
-	name: str
-	code: str = ""
-	email: str = ""
-	""" The address its login page is filled in with, when the account is known from another machine. """
-
-
-class Prefer(ToRunner, tag="prefer", omit_defaults=True):
-	""" The account the user picked for new conversations, which leave it as the `rotation` says. Empty for the runner's first. """
-	account: str
-	picked: bool = False
-	""" Whether the user just picked it, rather than the hub telling it again. """
-	rotation: Rotation | None = None
-	""" None for the defaults. """
 
 
 class Limits(ToRunner, tag="limits"):

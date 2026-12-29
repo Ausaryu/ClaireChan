@@ -106,6 +106,8 @@ async def on_message(hub: Hub, name: str, message: to_hub.Frame) -> None:
 			await sign_in.on_status(hub, name, message)
 		case to_hub.Accounts():
 			await accounts.on_accounts(hub, name, message)
+		case to_hub.Tokens(spent=spent):
+			hub.store.add_tokens(name, spent)
 		case to_hub.Focus(conversation=conversation):
 			if name == "pc":
 				await focus(hub, conversation)

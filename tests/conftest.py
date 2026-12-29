@@ -33,7 +33,7 @@ from clairechan.hub.server import create_app
 from clairechan.hub.store import Store, database
 from clairechan.hub_protocol import events, receipts, sister_asks, sisters
 from clairechan.link import Link
-from clairechan.runner import limits
+from clairechan.runner import limits, tokens
 
 # Constants
 pytest_plugins: list[str] = ["pc_app"] if sys.platform == "win32" else []
@@ -148,6 +148,8 @@ def own_accounts(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
 	monkeypatch.setattr(limits, "SEAT", tmp_path / "seat.json")
 	monkeypatch.setattr(logins, "CONFIG", tmp_path / "nobody" / ".claude")
 	monkeypatch.setattr(logins, "swap", lambda *_: None)
+	monkeypatch.setattr(tokens, "SCAN_S", 3600.0)
+	monkeypatch.setattr(tokens, "counted", lambda *_, everything: [])
 
 
 @pytest.fixture(autouse=True)

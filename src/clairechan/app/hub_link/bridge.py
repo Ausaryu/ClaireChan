@@ -18,7 +18,6 @@ from clairechan.claude_code import NOTES_OPEN, PROJECTS, hooks, transcripts
 from clairechan.conversations import usage_log
 from clairechan.conversations.accounts import Account, Pool
 from clairechan.conversations.registry import Conversation, Registry, folder_of
-from clairechan.conversations.rotation import Rotation
 from clairechan.engines.codex_process import account_list
 from clairechan.engines.sign_in import SignIns
 from clairechan.hub_protocol import to_hub, to_runner
@@ -135,8 +134,8 @@ class HubBridge(QObject):
 				unqueue(self, conversation, key)
 			case to_runner.SignIn():
 				loop.submit(self.sign_ins.handle(message, self.core.pool, self.signed_in))
-			case to_runner.Prefer(account=account, rotation=rotation):
-				self.core.pool.preferred, self.core.pool.rotation = account, rotation or Rotation()
+			case to_runner.Prefer(account=account):
+				self.core.pool.preferred, self.core.pool.rotation = account, message.kept
 			case to_runner.Limits():
 				self.link.refresh_limits(self.core.pool)
 			case to_runner.Tasks():

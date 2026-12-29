@@ -10,7 +10,7 @@ from typing import dataclass_transform
 
 import msgspec
 
-from clairechan.conversations.rotation import Rotation
+from clairechan.hub.accounts_listed import Accounts
 from clairechan.hub.store import Conversation
 from clairechan.hub.store.maps import AnyChange, MapEntry
 from clairechan.hub.store.round_tables import TableEntry, TableList
@@ -163,35 +163,6 @@ class Received(ToClient, tag="received"):
 class Runners(ToClient, tag="runners"):
 	""" The runners that are connected. """
 	runners: list[str]
-
-
-class Accounts(ToClient, tag="accounts", omit_defaults=True):
-	""" The accounts the connected runners' new conversations may go to, and the one the user picked, empty for none. """
-	names: list[str]
-	preferred: str
-	by_runner: dict[str, list[str]] = {}
-	labels: dict[str, str] = {}
-	models: dict[str, dict[str, list[str]]] = {}
-	""" The models each runner of a Codex account offers, by runner. """
-	versions: dict[str, dict[str, str]] = {}
-	""" The version each alias of Claude's models resolves to, by runner. """
-	in_use: dict[str, str] = {}
-	""" The Claude account the turns of each runner go to, of those that change accounts by themselves. """
-	rotation: Rotation | None = None
-	""" When and how they do, None for the defaults. """
-	logins: dict[str, dict[str, str]] = {}
-	""" The address of each account, by runner. """
-	terminals: dict[str, dict[str, bool]] = {}
-	""" The addresses the terminals of each runner can go to, the one they are signed in with being true. """
-	missing: dict[str, list[Elsewhere]] = {}
-	""" The accounts other machines are signed in to and each connected one is not. """
-
-
-class Elsewhere(msgspec.Struct, frozen=True):
-	""" An account of another machine, under the name it has there. """
-	engine: str
-	name: str
-	email: str
 
 
 class Machines(ToClient, tag="machines"):

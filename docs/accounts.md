@@ -37,6 +37,18 @@ Switched off, a conversation changes accounts only when its own refuses a messag
 
 The rules are those of [claude-swap](https://github.com/realiti4/claude-swap), under its [MIT license](licenses/claude-swap.txt).
 
+### The terminals too
+
+**Terminals too** has the `claude` of each machine's terminals follow the account in use, its open sessions included. It is off by default and needs [claude-swap](https://github.com/realiti4/claude-swap) on the machine, holding that account: Claire asks it to switch and never touches a login herself. An account you switch to by hand in a terminal stays until the account in use changes again. Do not leave another program change it at the same time.
+
+## The same accounts on every machine
+
+A login is never copied from a machine to another, as two machines on one login sign each other out when it renews. Each machine signs in once to each account instead: **Settings**, **Machines and accounts** lists, for each connected one, the accounts another machine or its own terminals are signed in to and it is not, with a button to sign in. The page fills in the address, and the account takes the name it has elsewhere, which is what picks it on every machine at once.
+
+## The tokens of every machine
+
+**Consumption** adds up what every session of Claude Code and Codex used on every machine with a runner, terminals included. Each runner counts the answers of its transcripts every 10 minutes and tells the hub only sessions' ids, days, models and numbers. What was counted stays once Claude Code deletes a transcript, and a conversation that moved between machines counts once.
+
 ## Work with both engines
 
 On the PC, keep the parent on Opus at medium effort and ask it to start a Codex sister for a specific folder. The `child_session` tool takes `engine="codex"`, a model ID and an effort. The sister uses the restricted child tools, appears as a separate hub conversation and sends the result to the original parent. Both sessions share the working tree. Give each a separate set of files or wait for one to finish before the other starts editing.

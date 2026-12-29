@@ -74,6 +74,7 @@ function dayChart(rows, span) {
 // The totals first, then the days, then the detail, so that the longest cards never push the totals down
 function renderConsumption(data) {
 	const parts = [
+		data.tokens?.total.answers > 0 && tokenCards(data.tokens, data.days_shown),
 		data.total.turns > 0 && turnCards(data),
 		data.agents.total.agents > 0 && agentCards(data.agents, data.days_shown),
 	].filter(Boolean);
@@ -81,6 +82,25 @@ function renderConsumption(data) {
 		...["totals", "days", "details"].flatMap((kind) => parts.flatMap((part) => part[kind])),
 		...(parts.length ? [] : [element("div", "empty-note", t("noUsage"))]),
 	);
+}
+
+// Every session of every machine, terminals included, as their transcripts tell it: Claire's own are among them
+function tokenCards(tokens, span) {
+	const total = tokens.total;
+	const heads = [t("answers"), t("tokensRead"), t("readFromCache"), t("tokensWritten")];
+	const cached = (row) => `${Math.round((100 * row.cache_read) / Math.max(1, read(row)))} %`;
+	const columns = (row) => [compact.format(row.answers), compact.format(read(row)), cached(row), compact.format(row.output)];
+	return {
+		totals: [card(t("allSessions"),
+			figure(t("answers"), compact.format(total.answers)),
+			figure(t("tokensRead"), compact.format(read(total))),
+			figure(t("readFromCache"), cached(total)),
+			figure(t("tokensWritten"), compact.format(total.output)),
+			element("p", "card-note", t("allSessionsNote")),
+		), card(t("byMachine"), dataTable([t("machineOf"), ...heads], tokens.machines.map((row) => [machineName(row.runner), ...columns(row)])))],
+		days: [card(t("allByDay"), ...dayChart(tokens.days, span))],
+		details: [card(t("allByModel"), dataTable([t("modelName"), ...heads], tokens.models.map((row) => [row.model || "?", ...columns(row)])))],
+	};
 }
 
 function turnCards(data) {

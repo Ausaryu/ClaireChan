@@ -3983,6 +3983,51 @@
 				"title": "SignInStatus",
 				"type": "object"
 			},
+			"Spent": {
+				"description": "What a session used on a day with a model, as the hub is told it. ",
+				"properties": {
+					"answers": {
+						"type": "integer"
+					},
+					"cache_read": {
+						"type": "integer"
+					},
+					"cache_write": {
+						"type": "integer"
+					},
+					"day": {
+						"type": "string"
+					},
+					"engine": {
+						"type": "string"
+					},
+					"input": {
+						"type": "integer"
+					},
+					"model": {
+						"type": "string"
+					},
+					"output": {
+						"type": "integer"
+					},
+					"session": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"engine",
+					"session",
+					"day",
+					"model",
+					"answers",
+					"input",
+					"output",
+					"cache_read",
+					"cache_write"
+				],
+				"title": "Spent",
+				"type": "object"
+			},
 			"Taken": {
 				"description": "The `prompts` the machine has, which it gives their session whatever becomes of the connection. ",
 				"properties": {
@@ -4136,6 +4181,28 @@
 					"text"
 				],
 				"title": "Thought",
+				"type": "object"
+			},
+			"Tokens": {
+				"description": "What sessions of the machine used, terminals included, each in all for its day and model. ",
+				"properties": {
+					"kind": {
+						"enum": [
+							"tokens"
+						]
+					},
+					"spent": {
+						"items": {
+							"$ref": "#/$defs/Spent"
+						},
+						"type": "array"
+					}
+				},
+				"required": [
+					"kind",
+					"spent"
+				],
+				"title": "Tokens",
 				"type": "object"
 			},
 			"Tool": {
@@ -4437,6 +4504,9 @@
 					"$ref": "#/$defs/Untaken"
 				},
 				{
+					"$ref": "#/$defs/Tokens"
+				},
+				{
 					"$ref": "#/$defs/Event"
 				}
 			],
@@ -4458,6 +4528,7 @@
 					"sign_in_status": "#/$defs/SignInStatus",
 					"taken": "#/$defs/Taken",
 					"tasks": "#/$defs/Tasks",
+					"tokens": "#/$defs/Tokens",
 					"transcribed": "#/$defs/Transcribed",
 					"uncopy": "#/$defs/Uncopy",
 					"untaken": "#/$defs/Untaken",

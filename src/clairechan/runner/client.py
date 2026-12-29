@@ -25,7 +25,7 @@ from clairechan.hub_protocol.handoff import CONTINUE
 from clairechan.hub_protocol.mcp_relay import Relay
 from clairechan.hub_protocol.shell_tasks import Pulse
 from clairechan.paths import APP_DATA
-from clairechan.runner import carried, copying, limits, prompts, shell_tasks, sisters, writing
+from clairechan.runner import carried, copying, limits, prompts, shell_tasks, sisters, tokens, writing
 from clairechan.runner.terminals import Terminals
 
 # Constants
@@ -76,7 +76,7 @@ class Runner:
 	@stp.hook
 	async def started(self) -> None:
 		""" Called once on the runner's loop, before it first connects to the hub. """
-		self.rotating = asyncio.create_task(limits.follow(self))
+		self.following = [asyncio.create_task(limits.follow(self)), asyncio.create_task(tokens.follow(self))]
 
 	async def connected(self) -> None:
 		""" Sends the hub what it missed while it was out of reach. What it follows, it tells again. """

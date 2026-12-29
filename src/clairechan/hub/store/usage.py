@@ -2,10 +2,12 @@
 # Imports
 import sqlite3
 import time
+from datetime import datetime
 
 import msgspec
 from stouputils.typing import JsonDict
 
+from clairechan.conversations.token_log import Spent
 from clairechan.hub.store.database import Database
 from clairechan.hub_protocol import to_hub
 
@@ -37,6 +39,17 @@ AGENT_TOTALS: str = (
 	"SUM(agents.output) AS output, SUM(agents.cache_read) AS cache_read, SUM(agents.cache_write) AS cache_write"
 )
 AGENT_NAMES: tuple[str, ...] = ("agents", "turns", "peak_context", "input", "output", "cache_read", "cache_write")
+
+TOKEN_NAMES: tuple[str, ...] = ("answers", "input", "output", "cache_read", "cache_write")
+TOKEN_INSERT: str = (
+	f"INSERT INTO tokens (engine, session, day, model, runner, {', '.join(TOKEN_NAMES)}) "
+	f"VALUES (:engine, :session, :day, :model, :runner, {', '.join(f':{name}' for name in TOKEN_NAMES)}) "
+	"ON CONFLICT (engine, session, day, model) DO UPDATE SET runner = excluded.runner, "
+	f"{', '.join(f'{name} = excluded.{name}' for name in TOKEN_NAMES)} "
+	"WHERE excluded.answers > tokens.answers OR (excluded.answers = tokens.answers AND excluded.output > tokens.output)"
+)
+""" Keeps what a session used on a day. A conversation that moved is on two machines, of which the one that holds the most counts. """
+TOKEN_TOTALS: str = ", ".join(f"SUM(tokens.{name}) AS {name}" for name in TOKEN_NAMES)
 
 
 # Classes
@@ -82,6 +95,30 @@ class Usage(Database):
 				for row in models
 			],
 			"agents": self.agent_usage(since),
+			"tokens": self.token_usage(since),
+		}
+
+	def add_tokens(self, runner: str, spent: list[Spent]) -> None:
+		with self.db:
+			self.db.executemany(TOKEN_INSERT, [msgspec.structs.asdict(each) | {"runner": runner} for each in spent])
+
+	def token_usage(self, since: float) -> dict[str, object]:
+		""" What every session of every machine used after the day of `since`: in all, by day, machine and model. """
+		first = datetime.fromtimestamp(since).date().isoformat()
+
+		def grouped(*names: str) -> list[dict[str, object]]:
+			group = ", ".join(f"tokens.{name}" for name in names)
+			rows = self.db.execute(
+				f"SELECT {group}, {TOKEN_TOTALS} FROM tokens WHERE tokens.day > ? "
+				f"GROUP BY {group} ORDER BY SUM(tokens.output) DESC",
+				(first,),
+			).fetchall()
+			return [{**{name: row[name] for name in names}, **counted(TOKEN_NAMES, row)} for row in rows]
+
+		total = self.db.execute(f"SELECT {TOKEN_TOTALS} FROM tokens WHERE tokens.day > ?", (first,)).fetchone()
+		return {
+			"total": counted(TOKEN_NAMES, total), "days": sorted(grouped("day"), key=lambda row: str(row["day"])),
+			"machines": grouped("runner"), "models": grouped("engine", "model"),
 		}
 
 	def set_agents(self, agents: list[to_hub.Agent]) -> None:

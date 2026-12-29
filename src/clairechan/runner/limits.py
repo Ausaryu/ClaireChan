@@ -11,7 +11,7 @@ import msgspec
 import stouputils as stp
 
 from clairechan.conversations.accounts import Account
-from clairechan.conversations.rotation import Rotation, Seat
+from clairechan.conversations.rotation import Seat
 from clairechan.engines import claude_limits, codex_limits
 from clairechan.engines.codex_process import account_list
 from clairechan.hub_protocol import to_hub, to_runner
@@ -56,7 +56,7 @@ async def read(runner: Runner, account: Account) -> None:
 def prefer(runner: Runner, message: to_runner.Prefer) -> None:
 	""" Takes the account and the rotation the hub keeps. """
 	before, shown = runner.pool.seat, account_list(runner.pool)
-	runner.pool.rotation = message.rotation or Rotation()
+	runner.pool.rotation = message.kept
 	runner.pool.prefer(message.account, picked=message.picked)
 	runner.pool.rotate()
 	keep(runner, before)

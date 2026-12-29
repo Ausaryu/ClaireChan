@@ -9,6 +9,7 @@ import msgspec
 from clairechan.claude_code import is_claude
 from clairechan.conversations.rotation import Rotation
 from clairechan.hub import from_client, to_client
+from clairechan.hub.accounts_listed import Elsewhere
 from clairechan.hub.store import Conversation
 from clairechan.hub_protocol import to_hub, to_runner
 
@@ -39,28 +40,28 @@ def logins_file(hub: Hub) -> Path:
 	return hub.store.path.with_name("logins.json")
 
 
-def read_logins(hub: Hub) -> dict[str, list[to_client.Elsewhere]]:
+def read_logins(hub: Hub) -> dict[str, list[Elsewhere]]:
 	""" The accounts each machine was signed in to as it last told them, the ones only its terminals have last. """
 	path = logins_file(hub)
-	return msgspec.json.decode(path.read_bytes(), type=dict[str, list[to_client.Elsewhere]]) if path.exists() else {}
+	return msgspec.json.decode(path.read_bytes(), type=dict[str, list[Elsewhere]]) if path.exists() else {}
 
 
 def keep_logins(hub: Hub, runner: str, message: to_hub.Accounts) -> None:
 	signed_in = [
-		to_client.Elsewhere("codex" if name in message.models else "claude", name, email) for name, email in message.logins.items()
+		Elsewhere("codex" if name in message.models else "claude", name, email) for name, email in message.logins.items()
 	]
 	known = {login.email for login in signed_in if login.engine == "claude"}
 	signed_in += [
-		to_client.Elsewhere("claude", re.sub(r"[^A-Za-z0-9_.-]", "-", email.split("@")[0]).strip("-_.") or "Claude", email)
+		Elsewhere("claude", re.sub(r"[^A-Za-z0-9_.-]", "-", email.split("@")[0]).strip("-_.") or "Claude", email)
 		for email in message.terminals if email not in known
 	]
 	if (before := read_logins(hub)).get(runner) != signed_in:
 		logins_file(hub).write_bytes(msgspec.json.encode(before | {runner: signed_in}))
 
 
-def missing(hub: Hub) -> dict[str, list[to_client.Elsewhere]]:
+def missing(hub: Hub) -> dict[str, list[Elsewhere]]:
 	""" The accounts each connected machine is not signed in to, though another one or its own terminals are. """
-	known, absent = read_logins(hub), dict[str, list[to_client.Elsewhere]]()
+	known, absent = read_logins(hub), dict[str, list[Elsewhere]]()
 	for runner, data in hub.accounts.items():
 		here = {("codex" if name in data.models else "claude", email) for name, email in data.logins.items()}
 		others = [login for name, logins in known.items() if name != runner for login in logins]
