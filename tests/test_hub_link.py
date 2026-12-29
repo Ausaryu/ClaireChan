@@ -19,6 +19,7 @@ from hub_clients import copied, decoded
 from PySide6.QtCore import QObject
 from PySide6.QtWidgets import QApplication
 from stouputils.typing import JsonDict
+from test_runner import Hub as RunnerSocket
 from test_shell_tasks import launched, prompted, write
 from waiting import WAIT_S, eventually, eventually_async
 from websockets.exceptions import ConnectionClosedError
@@ -933,6 +934,19 @@ def test_a_copy_s_piece_sent_as_the_hub_closes_the_connection_is_told_as_not_sen
 	link = HubLink("token", "wss://hub.test/ws/runner", local=tmp_path)
 	link.socket = ClosedHub()
 	assert not link.send_now(to_hub.Uncopy(conversation="c1"))
+
+
+def test_the_pc_answers_what_a_rewind_of_one_of_its_conversations_would_change(app: QApplication, tmp_path: Path) -> None:
+	link, sent = HubLink("token", "wss://hub.test/ws/runner", local=tmp_path), RunnerSocket()
+	link.socket, link.pool = sent, Pool([Account("first", tmp_path / "config")])
+	asked = {"kind": "branch", "conversation": "c1", "request": "4", "session": "s1", "account": "first", "title": "Site"}
+
+	async def ask() -> None:
+		await link.handle(decoded(asked | {"text": "Add a footer", "at": 1.0}))
+		await eventually_async(lambda: sent.sent, "the answer to reach the hub")
+
+	asyncio.run(ask())
+	assert sent.sent == [{"kind": "branched", "request": "4", "session": "", "exact": False, "files": [], "backup": "", "error": ""}]
 
 
 def test_a_child_session_full_of_pictures_reaches_the_hub_in_messages_it_accepts(

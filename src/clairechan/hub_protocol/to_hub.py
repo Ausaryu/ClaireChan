@@ -1,7 +1,5 @@
 """ What a runner tells the hub, `clairechan-runner` or the PC app's core as one: the conversations it holds and what they do.
-
-One frozen `Struct` per message, tagged with its `kind`, as is what an `event` carries. The hub decodes a frame once.
-"""
+One frozen `Struct` per message, tagged with its `kind`, as is what an `event` carries. The hub decodes a frame once. """
 # Imports
 from typing import dataclass_transform
 
@@ -9,6 +7,7 @@ import msgspec
 
 from clairechan.conversations.permission import Detail
 from clairechan.conversations.usage_log import Agent
+from clairechan.hub_protocol.branch import Branched
 from clairechan.hub_protocol.matrix_tree import Theme
 from clairechan.hub_protocol.receipts import Taken, Untaken
 from clairechan.hub_protocol.shell_tasks import Live, Tasks
@@ -293,7 +292,7 @@ Events = (
 	| Thought | Reply | Failed | Died
 )
 """ Every event an agent tells, which its runner passes on. """
-Frame = Message | McpAnswer | Tasks | VideoPiece | Transcribed | Taken | Untaken | Event
+Frame = Message | McpAnswer | Tasks | VideoPiece | Transcribed | Taken | Untaken | Event | Branched
 """ Everything a runner sends, the `mcp_answer` being the PC's to a call of another machine. """
 DECODER: msgspec.json.Decoder[Frame] = msgspec.json.Decoder(Frame)
 ENCODER: msgspec.json.Encoder = msgspec.json.Encoder()

@@ -1,5 +1,6 @@
 """ One probe per surface of Claude Code the app reads, run when `claude --version` changes, naming what broke. """
 # Imports
+import json
 import shutil
 import subprocess
 import uuid
@@ -12,6 +13,7 @@ from clairechan.claude_code import (
 	PROBE_FLAGS,
 	PROJECTS,
 	background,
+	branch,
 	catalog,
 	environment,
 	hooks,
@@ -140,6 +142,29 @@ def measure_copy(session: str) -> str:
 	return done.stdout
 
 
+def probe_branch() -> str | None:
+	""" Whether the hub can still fork and rewind: a transcript tells the files changed,
+	and a copy of its session is cut at an entry. """
+	if not (newest := newest_transcript()):
+		return None
+	rows = list(transcripts.read_rows(newest))
+	changes = [row for row in rows if '"filePath"' in json.dumps(row.get("toolUseResult"))]
+	if changes and not any(map(branch.edit_of, changes)):
+		return "the results of Write and Edit no longer give the file they changed"
+
+	prompts = list(branch.prompted(rows))
+	if not (kept := next((index for index, prompt in enumerate(prompts) if index and prompt.before), 0)):
+		return None
+	forked = branch.fork(newest, str(prompts[kept].before), "probe", None, None)
+	copies = transcripts.sessions(forked) if forked else []
+	held = [len(list(branch.prompted(transcripts.read_rows(copy)))) for copy in copies]
+	for copy in copies:
+		copy.unlink()
+		# Claude Code gives a session a folder beside its transcript
+		shutil.rmtree(copy.with_suffix(""), ignore_errors=True)
+	return None if held == [kept] else "--resume-session-at no longer cuts a copied session"
+
+
 def probe_models() -> str | None:
 	return None if catalog.refresh() else "initialize does not list the models"
 
@@ -160,7 +185,7 @@ PROBES: dict[str, Callable[[], str | None]] = {
 	"usage": probe_usage, "context": probe_context, "stream": probe_stream, "terminal": probe_terminal,
 	"background": probe_background, "transcripts": probe_transcripts,
 	"resume_elsewhere": probe_resume_elsewhere, "config": probe_config, "hooks": probe_hooks, "models": probe_models,
-	"task_list": probe_task_list,
+	"task_list": probe_task_list, "branch": probe_branch,
 }
 """ What each surface's probe returns: why it is broken, None when it works. """
 

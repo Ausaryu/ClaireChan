@@ -24,7 +24,7 @@ from clairechan.claude_code import PROJECTS, transcripts
 from clairechan.conversations.accounts import Account, Pool
 from clairechan.conversations.copies import Copies, Rules
 from clairechan.conversations.disk import lower_priority
-from clairechan.engines import codex_limits
+from clairechan.engines import branch, codex_limits
 from clairechan.hub_protocol import to_hub, to_runner
 from clairechan.hub_protocol.connection import Socket, serve
 from clairechan.hub_protocol.copier import Copier, Sent
@@ -84,6 +84,8 @@ class HubLink(QObject):
 		""" Her actions for the conversations of the other machines, set once her tools are served. """
 		self.listener: Listener | None = None
 		""" Her ears, whose Whisper writes the hub's dictations, set once made. """
+		self.pool: Pool | None = None
+		""" The accounts whose sessions the hub forks and rewinds, set once the core is made. """
 		self.writer = Writer()
 		""" The texts her conversations and the sister sessions are writing, which the Qt thread owns. """
 		self.followed.connect(self.on_followed)
@@ -122,8 +124,14 @@ class HubLink(QObject):
 				self.remote_tools.answer(message)
 			case to_runner.Transcribe() if self.listener and self.socket:
 				dictations.write_soon(message, self.listener, self.socket)
+			case to_runner.Branch() if self.pool:
+				# It starts Claude Code or Codex, which holds back nothing the hub asks meanwhile
+				loop.submit(self.branched(message, self.pool))
 			case _:
 				self.received.emit(message)
+
+	async def branched(self, asked: to_runner.Branch, pool: Pool) -> None:
+		self.send(await branch.answer(asked, pool, MACHINE))
 
 	@functools.cached_property
 	def relay(self) -> Relay:

@@ -13,6 +13,7 @@ from clairechan.claude_code import Choice, environment, instructions, stream, tr
 from clairechan.conversations.accounts import Account, Pool
 from clairechan.conversations.copies import Copies, Rules
 from clairechan.conversations.permission import ACTING_TOOLS
+from clairechan.engines import branch
 from clairechan.engines.codex_process import CodexProcess, account_list
 from clairechan.engines.engine import PROMPT, Engine, Told
 from clairechan.engines.process import Process
@@ -137,6 +138,11 @@ class Runner:
 				self.relay.answered(message)
 			case to_runner.Tasks():
 				await shell_tasks.answer(self, message)
+			case to_runner.Branch():
+				# It starts Claude Code or Codex, which holds back nothing the hub asks meanwhile
+				branching = asyncio.ensure_future(branch.tell(message, self.pool, self.machine, self.send))
+				self.telling.add(branching)
+				branching.add_done_callback(self.telling.discard)
 			case to_runner.Model(conversation=conversation, account=account) if account and not sisters.held(self, conversation):
 				self.pool.pick(account, conversation)
 				self.picked[conversation] = account

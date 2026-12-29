@@ -27,9 +27,8 @@ from clairechan.i18n import tr
 from clairechan.link import PEER, to_core, to_face
 
 if TYPE_CHECKING:
+	# Imported at run time, the audio libraries of `Listener` set COM's thread mode before `voice.mixer` can, which fails the start
 	from clairechan.app.sessions.cut import CutTurns
-
-	# Imported at run time, its audio libraries set COM's thread mode before `voice.mixer` can, and the app fails to start
 	from clairechan.voice.listener import Listener
 
 
@@ -148,6 +147,7 @@ class HubBridge(QObject):
 				to_runner.Rename() | to_runner.Focus() | to_runner.Unqueue() | to_runner.Locate() | to_runner.Reveal()
 				| to_runner.Copied() | to_runner.Copy() | to_runner.Uncopy() | to_runner.Carry() | to_runner.McpAnswer()
 				| to_runner.McpCall() | to_runner.Video() | to_runner.Transcribe() | to_runner.Followed() | to_runner.Concluded()
+				| to_runner.Branch()
 			):
 				pass  # Of a conversation the PC does not hold, or kept and answered by the link before it reaches the Qt thread
 			case _:

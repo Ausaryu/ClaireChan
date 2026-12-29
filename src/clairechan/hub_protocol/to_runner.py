@@ -1,10 +1,10 @@
-""" What the hub tells a runner, `clairechan-runner` or the PC app's core as one: the conversations to run and what became of them.
-One frozen `Struct` per message, tagged with its `kind`: each end decodes a frame once, in `connection.py`, and matches its class. """
+""" What the hub tells a runner or the PC app: one frozen `Struct` per kind, decoded once by `connection.py` and matched by class. """
 # Imports
 from typing import Literal, dataclass_transform
 
 import msgspec
 
+from clairechan.hub_protocol.branch import Branch
 from clairechan.hub_protocol.round_tables import Concluded
 from clairechan.hub_protocol.session_messages import Wake
 from clairechan.hub_protocol.writing import Followed
@@ -293,7 +293,7 @@ class Carried(About, tag="carried"):
 Message = (
 	Prompt | ChildPrompt | Verdict | Stop | Context | Model | Rename | Focus | Forget | Unqueue | MatrixSet | Prefer | Locate | Reveal
 	| SignIn | Limits | McpAnswer | Conversations | Conversation | Deleted | Held | Copied | Copy | Uncopy | CopyWanted
-	| Carry | Carried | Tasks | McpCall | Video | Transcribe | Background | Promote | Followed | Wake | Concluded
+	| Carry | Carried | Tasks | McpCall | Video | Transcribe | Background | Promote | Followed | Wake | Concluded | Branch
 )
 DECODER: msgspec.json.Decoder[Message] = msgspec.json.Decoder(Message)
 ENCODER: msgspec.json.Encoder = msgspec.json.Encoder()

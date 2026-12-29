@@ -15,6 +15,7 @@ from starlette.requests import HTTPConnection
 from clairechan.hub import (
 	accounts,
 	appearance,
+	branches,
 	children,
 	deliveries,
 	from_client,
@@ -224,6 +225,8 @@ async def verdict(hub: Hub, message: from_client.Verdict) -> None:
 
 def add_clients(app: FastAPI, authorize: Callable[[HTTPConnection, str], Device | None], hub: Hub) -> None:
 	""" Where a client connects, and what it reads of the conversations: the history of each and its pictures. """
+	branches.add_branches(app, authorize, hub)
+
 	@app.get("/api/images/{name}")
 	async def image(name: str, connection: HTTPConnection) -> Response:
 		if not authorize(connection, "client"):

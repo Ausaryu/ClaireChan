@@ -218,6 +218,8 @@ def run() -> None:
 		hub.remote_tools = RemoteTools(tools, ask_first, rules, hub.send)
 		hub.listener = listener
 	core = parts.part("core", Core)(face, hooks, tools, listener, voice, hub, sessions)
+	if hub:
+		hub.pool = core.pool
 
 	instance.newConnection.connect(partial(shut_down, core))
 	face.gave_up.connect(partial(app.exit, 1))

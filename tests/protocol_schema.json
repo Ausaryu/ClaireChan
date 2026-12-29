@@ -2808,6 +2808,48 @@
 				"title": "Asked",
 				"type": "object"
 			},
+			"Branched": {
+				"description": "The answer to the `branch` request of the same `request`. ",
+				"properties": {
+					"backup": {
+						"default": "",
+						"type": "string"
+					},
+					"error": {
+						"default": "",
+						"type": "string"
+					},
+					"exact": {
+						"default": false,
+						"type": "boolean"
+					},
+					"files": {
+						"default": [],
+						"items": {
+							"$ref": "#/$defs/FileChange"
+						},
+						"type": "array"
+					},
+					"kind": {
+						"enum": [
+							"branched"
+						]
+					},
+					"request": {
+						"type": "string"
+					},
+					"session": {
+						"default": "",
+						"type": "string"
+					}
+				},
+				"required": [
+					"kind",
+					"request"
+				],
+				"title": "Branched",
+				"type": "object"
+			},
 			"Category": {
 				"description": "A part of what fills a context. ",
 				"properties": {
@@ -3260,6 +3302,27 @@
 					"skipped"
 				],
 				"title": "File",
+				"type": "object"
+			},
+			"FileChange": {
+				"properties": {
+					"action": {
+						"enum": [
+							"create",
+							"delete",
+							"kept",
+							"restore"
+						]
+					},
+					"path": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"path",
+					"action"
+				],
+				"title": "FileChange",
 				"type": "object"
 			},
 			"Focus": {
@@ -4266,6 +4329,9 @@
 				},
 				{
 					"$ref": "#/$defs/Event"
+				},
+				{
+					"$ref": "#/$defs/Branched"
 				}
 			],
 			"discriminator": {
@@ -4274,6 +4340,7 @@
 					"adopt": "#/$defs/Adopt",
 					"agents": "#/$defs/Agents",
 					"appearance": "#/$defs/Appearance",
+					"branched": "#/$defs/Branched",
 					"child": "#/$defs/Child",
 					"copy": "#/$defs/Copy",
 					"event": "#/$defs/Event",
@@ -4314,6 +4381,57 @@
 					"conversation"
 				],
 				"title": "Background",
+				"type": "object"
+			},
+			"Branch": {
+				"description": "Cut the session of a conversation before the prompt `text`, which the hub sent it `at`: the files changed since are listed,\nand with `cut` a new session is made of what came before, `restore` putting those files back. ",
+				"properties": {
+					"account": {
+						"type": "string"
+					},
+					"at": {
+						"type": "number"
+					},
+					"conversation": {
+						"type": "string"
+					},
+					"cut": {
+						"default": false,
+						"type": "boolean"
+					},
+					"kind": {
+						"enum": [
+							"branch"
+						]
+					},
+					"request": {
+						"type": "string"
+					},
+					"restore": {
+						"default": false,
+						"type": "boolean"
+					},
+					"session": {
+						"type": "string"
+					},
+					"text": {
+						"type": "string"
+					},
+					"title": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"kind",
+					"conversation",
+					"request",
+					"session",
+					"account",
+					"title",
+					"text",
+					"at"
+				],
+				"title": "Branch",
 				"type": "object"
 			},
 			"Carried": {
@@ -5577,11 +5695,15 @@
 				},
 				{
 					"$ref": "#/$defs/Concluded"
+				},
+				{
+					"$ref": "#/$defs/Branch"
 				}
 			],
 			"discriminator": {
 				"mapping": {
 					"background": "#/$defs/Background",
+					"branch": "#/$defs/Branch",
 					"carried": "#/$defs/Carried",
 					"carry": "#/$defs/Carry",
 					"child_prompt": "#/$defs/ChildPrompt",

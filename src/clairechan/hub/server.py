@@ -134,8 +134,8 @@ class Hub:
 		""" What the sessions wrote to one another, as the live view last read it: None once a step that may hold a message came. """
 		self.to_wake: set[str] = set()
 		""" The names and addresses of the sessions written to while the PC, which opens their conversations, was away. """
-		self.asked: dict[str, asyncio.Future[to_hub.Tasks | to_hub.Transcribed]] = {}
-		""" The answers waited for of the runners asked for background commands or for the words of a dictation, by request. """
+		self.asked: dict[str, asyncio.Future[to_hub.Tasks | to_hub.Transcribed | to_hub.Branched]] = {}
+		""" The answers waited for of the runners asked for background commands, the words of a dictation or a fork, by request. """
 		self.videos: weakref.WeakValueDictionary[str, asyncio.Queue[to_hub.VideoPiece]] = weakref.WeakValueDictionary()
 		""" The pieces of the videos the runners send, by request, kept while a client's answer reads them. """
 		self.matrix = appearance.read(appearance.matrix_file(self), to_client.Switches)
