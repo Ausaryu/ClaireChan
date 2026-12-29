@@ -79,7 +79,9 @@ def rotate(runner: Runner) -> None:
 
 def changed(runner: Runner) -> None:
 	""" The accounts of the machine changed: the seat goes to one of them, and the hub is told. """
+	before = runner.pool.seat
 	runner.pool.rotate()
+	keep(runner, before)
 	tell(runner)
 
 

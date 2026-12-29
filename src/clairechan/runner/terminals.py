@@ -57,7 +57,7 @@ class Terminals:
 				# Before the first listing, which leaves out those of the people claude-swap already holds
 				signed_in = [account for account in runner.pool.accounts if account.engine == "claude" and account.config]
 				await self.look(runner)
-				await self.take_in(runner, signed_in)
+				await self.take_in(signed_in)
 				await self.look(runner)
 			if not self.listed_at or time.monotonic() - self.listed_at >= LIST_S:
 				await self.look(runner)
@@ -96,13 +96,12 @@ class Terminals:
 		if changed:
 			runner.changed()
 
-	async def take_in(self, runner: Runner, signed_in: list[Account]) -> None:
+	async def take_in(self, signed_in: list[Account]) -> None:
 		""" Has claude-swap hold the logins Claire signed in, which no agent runs on yet. """
-		pool, own = runner.pool, accounts.FILE.parent / "logins"
+		own = accounts.FILE.parent / "logins"
 		for account in signed_in:
 			if account.config and account.config.is_relative_to(own) and await asyncio.to_thread(logins.take_in, account.config):
 				sign_in.forget(account, accounts.FILE)
-				pool.accounts[:] = [each for each in pool.accounts if each != account]
 				LOG.warning("claude-swap now holds the account %s", account.name)
 
 	async def move(self, runner: Runner) -> None:

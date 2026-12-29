@@ -119,6 +119,10 @@ class Pool:
 			return bool(account.login) or (signed_in and (login_of(account) in people or (active and not account.config)))
 
 		kept = [account for account in self.accounts if not is_held(account)]
+		# The turns stay with the person they were on, whose account may have another name here
+		names = {account.login: account.name for account in held}
+		if name := next((names.get(login_of(account)) for account in self.accounts if account.name == self.seat.account), None):
+			self.seat = msgspec.structs.replace(self.seat, account=name)
 		before, self.accounts[:] = list(self.accounts), [*held, *kept] or [Account(DEFAULT)]
 		told, self.terminals = self.terminals, slots
 		return before != self.accounts or [slot.plan for slot in told] != [slot.plan for slot in slots]

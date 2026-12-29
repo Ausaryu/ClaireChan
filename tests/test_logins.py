@@ -7,7 +7,6 @@ from pathlib import Path
 
 import msgspec
 import pytest
-from claude_swap.session import STALE_MARKER
 from fastapi.testclient import TestClient
 from hub_clients import receive_until, runner
 
@@ -131,7 +130,9 @@ def test_a_runner_hands_its_logins_over_once_and_keeps_no_copy_of_those_taken(
 
 	held.fails = False
 	runner = machine(*added)
+	runner.pool.prefer("Work", picked=True)
 	asyncio.run(runner.terminals.follow(runner))
+	assert runner.pool.seat.account == "work"
 	assert [account.name for account in runner.pool.accounts] == ["pro", "max", "work", "Mine"]
 	assert not any((folder / ".credentials.json").exists() for folder in folders.values())
 	assert (mine / ".credentials.json").exists()
@@ -253,6 +254,6 @@ def test_an_account_is_lent_once_its_folder_holds_its_login_as_last_renewed(held
 	most.config.mkdir(parents=True)
 	(most.config / ".credentials.json").write_text("{}")
 	assert logins.is_ready(most)
-	(most.config / STALE_MARKER).touch()
+	(most.config / ".cswap-stale-credentials").touch()
 	assert not logins.is_ready(most)
 
