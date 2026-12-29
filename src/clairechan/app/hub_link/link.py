@@ -19,12 +19,11 @@ from clairechan.app import loop
 from clairechan.app.hub_link import dictations
 from clairechan.app.hub_link.explorer import locate_shown, reveal
 from clairechan.app.hub_link.remote_tools import RemoteTools
-from clairechan.app.sessions.remote import turns
 from clairechan.claude_code import PROJECTS, transcripts
 from clairechan.conversations.accounts import Account, Pool
 from clairechan.conversations.copies import Copies, Rules
 from clairechan.conversations.disk import lower_priority
-from clairechan.engines import codex_limits
+from clairechan.engines import claude_limits, codex_limits
 from clairechan.hub_protocol import to_hub, to_runner
 from clairechan.hub_protocol.connection import Socket, serve
 from clairechan.hub_protocol.copier import Copier, Sent
@@ -208,8 +207,8 @@ class HubLink(QObject):
 
 	def refresh_limits(self, pool: Pool) -> None:
 		def tell_limits(account: Account) -> None:
-			if plan := turns.plan_usage(account):
-				self.tell("", turns.plan_limits(plan, account.name))
+			if plan := claude_limits.plan_usage(account):
+				self.tell("", claude_limits.plan_limits(plan, account.name))
 
 		async def tell_codex_limits(account: Account) -> None:
 			if limits := await codex_limits.plan_limits(account):

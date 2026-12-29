@@ -47,3 +47,5 @@ voice: overridable to_say(self, text: str) -> str
 translator: inheritable Translator
 hub_link: inheritable HubLink
 hub_bridge: inheritable HubBridge
+runner: hook started(self) -> None
+runner: inheritable Runner

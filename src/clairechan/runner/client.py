@@ -7,6 +7,7 @@ import logging
 from pathlib import Path
 from typing import Any, assert_never
 
+import stouputils as stp
 from websockets.exceptions import WebSocketException
 
 from clairechan.claude_code import Choice, environment, instructions, stream, transcripts
@@ -24,7 +25,7 @@ from clairechan.hub_protocol.handoff import CONTINUE
 from clairechan.hub_protocol.mcp_relay import Relay
 from clairechan.hub_protocol.shell_tasks import Pulse
 from clairechan.paths import APP_DATA
-from clairechan.runner import carried, copying, prompts, shell_tasks, sisters, writing
+from clairechan.runner import carried, copying, limits, prompts, shell_tasks, sisters, writing
 
 # Constants
 LOG: logging.Logger = logging.getLogger("clairechan.runner")
@@ -35,8 +36,10 @@ type Agent = Engine[Any]  # either engine, whose listener takes its own kind of 
 
 
 # Classes
+@stp.inheritable
 class Runner:
-	""" The conversations this machine runs, and the accounts they run on, of either engine. """
+	""" The conversations this machine runs, and the accounts they run on, of either engine.
+	A package that replaces it may read and change `pool`, on the runner's loop only. """
 
 	def __init__(
 		self, machine: str, model: str, pool: Pool, rules: Rules | None = None, carried: Path = APP_DATA / "carried",
@@ -65,6 +68,12 @@ class Runner:
 		self.telling: set[asyncio.Future[None]] = set()
 		""" What tells the hub how far the turns are and the sister sessions, kept until done. """
 		self.texts = writing.Texts(self)
+		self.reading_limits: dict[str, asyncio.Task[None]] = {}
+		""" The last reading of each account's plan limits, by its name. """
+
+	@stp.hook
+	async def started(self) -> None:
+		""" Called once on the runner's loop, before it first connects to the hub. """
 
 	async def connected(self) -> None:
 		""" Sends the hub what it missed while it was out of reach. What it follows, it tells again. """
@@ -133,6 +142,8 @@ class Runner:
 				await self.sign_ins.handle(message, self.pool, self.send)
 			case to_runner.Prefer(account=account):
 				self.pool.preferred = account
+			case to_runner.Limits():
+				limits.refresh(self)
 			case to_runner.McpAnswer():
 				self.relay.answered(message)
 			case to_runner.Tasks():
@@ -149,7 +160,7 @@ class Runner:
 				sisters.ask(self, message)
 			case (
 				to_runner.Rename() | to_runner.Focus() | to_runner.Unqueue() | to_runner.Context() | to_runner.Uncopy()
-				| to_runner.Copy() | to_runner.MatrixSet() | to_runner.Locate() | to_runner.Reveal() | to_runner.Limits()
+				| to_runner.Copy() | to_runner.MatrixSet() | to_runner.Locate() | to_runner.Reveal()
 				| to_runner.McpCall() | to_runner.Video() | to_runner.Transcribe() | to_runner.Wake() | to_runner.Concluded()
 			):
 				pass  # Asked of a conversation this runner has no agent for, or of the PC's app only

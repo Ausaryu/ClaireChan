@@ -32,8 +32,8 @@ RUNNER_SERVICE: str = "clairechan-runner"
 RUNNER: str = "server"
 """ The machine that runner connects to the hub as. """
 DAY_S: int = 86400
-HUB_SYNC: tuple[str, ...] = ("uv", "sync", "--no-default-groups", "--group", "hub")
-""" The dependencies a hub installs: those of the hub group only. """
+HUB_SYNC: tuple[str, ...] = ("uv", "sync", "--no-default-groups", "--group", "hub", "--inexact")
+""" The dependencies a hub installs: those of the hub group only, the packages installed beside her being kept. """
 SYNCHRONIZE: int = 0x00100000
 """ The right to wait for a Windows process to end. """
 INFINITE: int = 0xFFFFFFFF

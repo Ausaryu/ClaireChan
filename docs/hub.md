@@ -61,6 +61,7 @@ cp deploy/*.service ~/.config/systemd/user/ && systemctl --user enable --now cla
 - The units in `deploy/` run the hub, the server's runner, and an optional AivisSpeech Engine.
 - A server nobody signs in to takes each Claude account through a token of `claude setup-token`, named by `token_file` in `accounts.toml`.
 - On the PC, `uv run clairechan-setup --mode both` then asks for the hub's URL and the PC's token.
+- A [package](../CONTRIBUTING.md#packages) installed there with `uv pip install --python .venv <folder>` extends the server's runner. Updates keep it, but `uv sync` run by hand removes it without `--inexact`.
 
 ### Dictation from the phone
 

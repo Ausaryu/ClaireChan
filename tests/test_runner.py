@@ -4,6 +4,7 @@ import asyncio
 import json
 import os
 import sys
+import threading
 from pathlib import Path
 
 import pytest
@@ -16,7 +17,7 @@ from websockets.exceptions import ConnectionClosedError
 import clairechan.engines.codex_process as codex_module
 import clairechan.engines.engine as engine_module
 import clairechan.engines.process as process_module
-from clairechan.claude_code import Choice
+from clairechan.claude_code import Choice, panels
 from clairechan.conversations.accounts import Account, Pool
 from clairechan.conversations.permission import CHAT_ABOUT_IT
 from clairechan.hub_protocol import to_hub, to_runner
@@ -103,6 +104,33 @@ def test_a_conversation_whose_agent_died_and_was_prompted_while_the_hub_was_told
 		new = runner.processes["c1"].process
 		assert new and new is not old and new.returncode is None
 		await runner.close()
+
+	asyncio.run(scenario())
+
+
+def test_a_runner_asked_for_the_plan_limits_reads_each_account_once_for_the_hub_and_its_pool(
+	tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+	read: list[str] = []
+	answered = threading.Event()
+
+	def usage(_flags: int, *, env: dict[str, str]) -> panels.PlanUsage:
+		read.append(env["CLAUDE_CONFIG_DIR"])
+		answered.wait(WAIT_S)
+		return panels.PlanUsage(panels.Limit(95), panels.Limit(10))
+
+	monkeypatch.setattr(panels, "plan_usage", usage)
+
+	async def scenario() -> None:
+		hub = Hub()
+		runner = Runner("server", "sonnet", Pool([Account("pro", tmp_path / "pro"), Account("keyed", token=tmp_path / "token")]))
+		runner.socket = hub
+		await runner.handle(to_runner.Limits())
+		await runner.handle(to_runner.Limits())
+		answered.set()
+		assert (await wait_for(hub, "limits"))["used"] == {"five_hour": 0.95, "seven_day": 0.1}
+		assert read == [str(tmp_path / "pro")]
+		assert runner.pool.choose("pro").name == "keyed"
 
 	asyncio.run(scenario())
 

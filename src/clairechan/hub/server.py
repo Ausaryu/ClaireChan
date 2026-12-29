@@ -66,7 +66,7 @@ GRACE: float = 45.0
 Its prompts still wait there until it comes back, the conversation is moved by hand, or they are cancelled.
 A restart of the PC's app takes 10 to 20 s, and its link tries again within 10 s: 45 s leaves room for a slow start. """
 LIMITS_EVERY_S: float = 60.0
-""" How long the plan limits the PC last read stay current for a client that connects: each read starts a program there. """
+""" How long the plan limits the machines last read stay current for a client that connects: each read starts a program there. """
 
 
 # Classes
@@ -88,7 +88,7 @@ class Hub:
 		self.limits: dict[str, to_client.Limit] = {}
 		""" What each account last told of its limits, by its name. """
 		self.limits_asked = -math.inf
-		""" When a client's connection last had the PC read the limits again, in `time.monotonic` seconds. """
+		""" When a client's connection last had the machines read the limits again, in `time.monotonic` seconds. """
 		self.accounts: dict[str, to_hub.Accounts] = {}
 		""" The accounts each connected runner's new conversations may go to, by runner. """
 		self.preferred = accounts.read_preferred(self)
@@ -166,7 +166,7 @@ class Hub:
 		)
 
 	def limits_due(self) -> bool:
-		""" Whether the PC is to read the plan limits again for a client that connects, at most each `LIMITS_EVERY_S`. """
+		""" Whether the machines are to read the plan limits again for a client that connects, at most each `LIMITS_EVERY_S`. """
 		if time.monotonic() - self.limits_asked < LIMITS_EVERY_S:
 			return False
 		self.limits_asked = time.monotonic()

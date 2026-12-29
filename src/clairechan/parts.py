@@ -50,8 +50,10 @@ ROLES: dict[str, str] = {
 	"translator": "clairechan.api.core:Translator",
 	"hub_link": "clairechan.api.core:HubLink",
 	"hub_bridge": "clairechan.api.core:HubBridge",
+	"runner": "clairechan.runner.client:Runner",
 }
-""" Each role, with the class that plays it by default, in `clairechan.api.face` (her face) or `clairechan.api.core`. """
+""" Each role, with the class that plays it by default, in `clairechan.api.face` (her face) or `clairechan.api.core`,
+and that of `clairechan-runner`, which loads neither. """
 ORDER: list[str] = []
 """ The `modules` setting: the names of the packages, in the order their parts apply, the last one winning. """
 

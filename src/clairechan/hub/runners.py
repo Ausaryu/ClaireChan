@@ -132,7 +132,7 @@ async def focus(hub: Hub, conversation_id: str) -> None:
 
 async def on_event(hub: Hub, runner: str, conversation_id: str, event: to_hub.Events | to_hub.Live | to_hub.Writing) -> None:
 	""" Keeps what a runner tells of a conversation it holds, or of the turn it runs, and passes it on to the clients. """
-	if isinstance(event, to_hub.Limits) and runner == "pc" and not conversation_id:
+	if isinstance(event, to_hub.Limits) and not conversation_id:
 		hub.limits[event.account] = to_client.Limit.of(event)
 		await hub.broadcast(to_client.frame("", *to_client.fields_of(event)))
 		return

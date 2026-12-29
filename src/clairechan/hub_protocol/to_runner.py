@@ -193,7 +193,7 @@ class Prefer(ToRunner, tag="prefer"):
 
 
 class Limits(ToRunner, tag="limits"):
-	""" A client asks for the plan limits now, which the PC reads again and tells. """
+	""" A client asks for the plan limits now, which each machine reads again and tells. """
 
 
 class Locate(ToRunner, tag="locate"):

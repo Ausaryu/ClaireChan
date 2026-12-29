@@ -65,6 +65,9 @@
 		"hub runner>hub event/session: {conversation: str, event: {account: str, kind: str, session: str}, kind: str}",
 		"hub runner>hub event/tool: {conversation: str, event: {input: {file_path: str}, kind: str, tool: str, use: str}, kind: str}"
 	],
+	"test_a_runner_asked_for_the_plan_limits_reads_each_account_once_for_the_hub_and_its_pool": [
+		"hub runner>hub event/limits: {conversation: str, event: {account: str, allowed: bool, kind: str, used: {five_hour: number, seven_day: number}}, kind: str}"
+	],
 	"test_a_runner_tells_the_hub_what_its_conversation_does_and_relays_the_users_answer": [
 		"hub runner>hub event/answered: {conversation: str, event: {kind: str, request: str}, kind: str}",
 		"hub runner>hub event/asked: {conversation: str, event: {detail: {fields: [{code: bool, full: str, key: str, label: str, preview: str}], hidden: number, name: str, questions: [], server: str, subtitle: str, tool: str}, input: {file_path: str}, kind: str, request: str, tool: str}, kind: str}",

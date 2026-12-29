@@ -4,15 +4,15 @@ That thread only reads: the Qt thread, which owns the session, applies what it p
 # Imports
 import logging
 import math
-import subprocess
 import time
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from clairechan.claude_code import COMPACTED, PROBE_FLAGS, displayed, environment, hooks, panels, transcripts
+from clairechan.claude_code import COMPACTED, displayed, hooks, panels, transcripts
 from clairechan.claude_code.usage import Spent, spent_in_transcript
 from clairechan.conversations.accounts import Account
+from clairechan.engines import claude_limits
 from clairechan.engines.engine import Told
 from clairechan.hub_protocol import to_hub
 from clairechan.hub_protocol.events import branch_of, outcome_of, place_of, tool_of, usage_of
@@ -78,18 +78,6 @@ def limits_due(account: Account) -> Account | None:
 	return account
 
 
-def plan_usage(account: Account) -> panels.PlanUsage | None:
-	""" The limits of a Claude account, read with the login of its config folder.
-	None for an account signed in by a token file alone, which would read the default account's, and when it takes too long. """
-	if account.token and not account.config:
-		return None
-	try:
-		return panels.plan_usage(PROBE_FLAGS, env=environment(account.config))
-	except subprocess.TimeoutExpired as error:
-		LOG.warning("The limits of %s were not read: %s", account.name, error)
-		return None
-
-
 def read(folder: Path, transcript: Path, *, limits_of: Account | None) -> Read:
 	""" What a turn that ended in `folder` left: its use, read in the `transcript` once it holds the turn's end,
 	and the plan's limits of the account `limits_of`, if any. """
@@ -100,14 +88,7 @@ def read(folder: Path, transcript: Path, *, limits_of: Account | None) -> Read:
 			break
 		time.sleep(TRANSCRIPT_POLL_S)
 
-	return Read(folder, branch_of(folder), spent, context, model, effort, plan_usage(limits_of) if limits_of else None)
-
-
-def plan_limits(plan: panels.PlanUsage, account: str) -> to_hub.Limits:
-	windows = {"five_hour": plan.window, "seven_day": plan.week}
-	used = {name: limit.percent / 100 for name, limit in windows.items()}
-	resets = {name: int(limit.resets_at.timestamp()) for name, limit in windows.items() if limit.resets_at}
-	return to_hub.Limits(used=used, allowed=max(used.values()) < 1, account=account, resets=resets)
+	return Read(folder, branch_of(folder), spent, context, model, effort, claude_limits.plan_usage(limits_of) if limits_of else None)
 
 
 def told_after(read: Read, context: int, model: str, level: str, account: str) -> list[Told]:
@@ -115,6 +96,6 @@ def told_after(read: Read, context: int, model: str, level: str, account: str) -
 	`context` is what the conversation holds now, `model` and `level` what the session runs with. """
 	told: list[Told] = [usage_of(read.spent, context, model, account), place_of(read.folder, read.branch, model, level)]
 	if read.limits:
-		told.append(plan_limits(read.limits, account))
+		told.append(claude_limits.plan_limits(read.limits, account))
 	return told
 

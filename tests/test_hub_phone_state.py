@@ -55,6 +55,15 @@ def test_a_phone_that_connects_has_the_pc_read_the_plan_limits_again_at_most_onc
 			assert "limits" not in told
 
 
+def test_a_server_alone_reads_its_plan_limits_again_for_a_phone_and_tells_them(store: Store, client: TestClient) -> None:
+	phone, server = store.pair("phone", "client"), store.pair("server", "runner")
+	limits = {"kind": "limits", "account": "pro", "used": {"five_hour": 0.4}, "allowed": True}
+	with runner(client, server) as on_server, client.websocket_connect(f"/ws/client?token={phone}") as user:
+		assert receive_until(on_server, "limits") == {"kind": "limits"}
+		on_server.send_json({"kind": "event", "conversation": "", "event": limits})
+		assert receive_until(user, "event")["event"]["used"] == {"five_hour": 0.4}
+
+
 def test_the_phone_sees_which_conversation_the_pcs_voice_talks_to_while_the_pc_is_on(store: Store, client: TestClient) -> None:
 	phone, pc = store.pair("phone", "client"), store.pair("pc", "runner")
 	with client.websocket_connect(f"/ws/client?token={phone}") as user:

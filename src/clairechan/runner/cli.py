@@ -12,6 +12,7 @@ from clairechan.engines.codex_process import account_list
 from clairechan.hub_protocol import sister_texts
 from clairechan.hub_protocol.connection import serve
 from clairechan.hub_protocol.settings import RUNNER_TOKEN, SETTINGS, HubSettings, read_token
+from clairechan.parts import part
 from clairechan.runner.client import Runner
 
 
@@ -32,7 +33,7 @@ def main() -> None:
 		raise SystemExit(f"No hub URL in {SETTINGS}: run clairechan-setup --mode hub")
 	rules = Rules(settings.own_remotes, settings.never_copied, settings.private_tools)
 	pool = Pool.load().share_config()
-	runner = Runner(arguments.machine, arguments.model, pool, rules, permission_wait_s=settings.permission_wait_s)
+	runner = part("runner", Runner)(arguments.machine, arguments.model, pool, rules, permission_wait_s=settings.permission_wait_s)
 
 	def tell_models() -> None:
 		if runner.loop:
@@ -40,5 +41,10 @@ def main() -> None:
 
 	threading.Thread(target=updates.follow, args=(tell_models,), daemon=True).start()
 	sister_texts.serve(runner.texts.hear)
-	asyncio.run(serve(runner, settings.runners, token))
+
+	async def run() -> None:
+		await runner.started()
+		await serve(runner, settings.runners, token)
+
+	asyncio.run(run())
 
