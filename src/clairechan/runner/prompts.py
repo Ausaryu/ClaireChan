@@ -43,6 +43,7 @@ async def give(runner: Runner, message: to_runner.Prompt) -> None:
 	elif runner.picked.get(conversation) == message.account:
 		del runner.picked[conversation]  # The user let go of it
 	# The hub changes them between turns only: the agent starts again with the new ones, resuming its session
+	await runner.terminals.catch_up(runner)
 	moves = await leaves(runner, message)
 	live = runner.processes.get(conversation)
 	if live and (moves or live.choice != choice or runner.picked.get(conversation, live.account.name) != live.account.name):
@@ -70,7 +71,11 @@ async def leaves(runner: Runner, message: to_runner.Prompt) -> bool:
 	and once its background commands ended. """
 	conversation = message.conversation
 	live = runner.processes.get(conversation)
-	if not live or conversation in runner.picked or runner.pool.seated(live.account.name) == live.account.name:
+	if not live:
+		return False
+	# The terminals took its account over or left it, whose login then moved to another folder
+	displaced = live.account != runner.pool.find(live.account.name)
+	if not displaced and (conversation in runner.picked or runner.pool.seated(live.account.name) == live.account.name):
 		return False
 	if any(held == conversation and prompt != message.id for prompt, held in runner.journal.saved.running.items()):
 		return False

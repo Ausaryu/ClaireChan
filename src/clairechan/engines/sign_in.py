@@ -10,8 +10,9 @@ from urllib.parse import urlsplit
 
 import msgspec
 
-from clairechan.claude_code import NO_WINDOW, environment
+from clairechan.claude_code import NO_WINDOW, environment, swap
 from clairechan.conversations.accounts import DEFAULT, FILE, Account, AccountsFile, Pool
+from clairechan.conversations.logins import take_in
 from clairechan.engines.codex_limits import ignore
 from clairechan.engines.codex_process import CodexProcess, account_list
 from clairechan.hub_protocol import to_hub, to_runner
@@ -35,6 +36,23 @@ def challenge(output: str, engine: str) -> tuple[str, str]:
 		if engine == "claude" and parsed.netloc in ("claude.ai", "console.anthropic.com", "platform.claude.com"):
 			return url, ""
 	return "", ""
+
+
+async def hand_over(home: Path, pool: Pool) -> bool:
+	""" Has claude-swap hold a login just made, whose account the pool then has. """
+	taken = await asyncio.to_thread(take_in, home)
+	pool.hold(await asyncio.to_thread(swap.slots) or pool.terminals)
+	return taken
+
+
+def forget(account: Account, file: Path = FILE) -> None:
+	""" Takes an account out of the file, whose other tables and comments stay as they are. """
+	assert account.config
+	head, *tables = file.read_text(encoding="utf-8").split("[[account]]")
+	kept = [table for table in tables if json.dumps(account.config.as_posix()) not in table]
+	temp = file.with_suffix(f".{uuid.uuid4().hex}.tmp")
+	temp.write_text("[[account]]".join([head, *kept]), encoding="utf-8")
+	temp.replace(file)
 
 
 def register(pool: Pool, account: Account, file: Path = FILE) -> None:
@@ -113,7 +131,8 @@ class SignIns:
 		name, engine = request.name, request.engine
 		if engine not in ("codex", "claude") or not NAME.fullmatch(name) or name != name.strip():
 			return False
-		if any(account.name == name for account in pool.accounts):
+		held = pool.swaps and engine == "claude"
+		if not held and any(account.name == name for account in pool.accounts):
 			return False
 
 		home = FILE.parent / "logins" / uuid.uuid4().hex
@@ -134,6 +153,8 @@ class SignIns:
 		await self.send_challenge(process, request, notify)
 		if await process.wait():
 			return False
+		if held:
+			return await hand_over(home, pool)
 		if account.engine == "codex" and not account.codex_models:
 			await warm_catalog(account)
 		account.share_config()

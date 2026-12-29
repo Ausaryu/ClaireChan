@@ -21,15 +21,9 @@ export function missingAccounts(machine, signIn) {
 	return [element("div", "card-note", t("missingAccounts")), list];
 }
 
-// The account the terminals of the machine are signed in with, and those of its accounts claude-swap cannot move them to
+// The account the terminals of the machine are signed in with
 export function terminalNote(machine) {
-	const held = state.accounts.terminals?.[machine];
-	if (!held) return state.accounts.rotation?.terminals ? [element("div", "card-note", t("terminalsAlone"))] : [];
+	const held = state.accounts.terminals?.[machine] || {};
 	const active = Object.keys(held).find((email) => held[email]);
-	const notes = active ? [element("div", "card-note", t("terminalsOn", active))] : [];
-	const codex = state.accounts.models?.[machine] || {};
-	const logins = Object.entries(state.accounts.logins?.[machine] || {});
-	const left = [...new Set(logins.filter(([name, email]) => !Object.hasOwn(codex, name) && !Object.hasOwn(held, email)).map(([, email]) => email))];
-	if (left.length) notes.push(element("div", "card-note", t("terminalsLack", left.join(", "))));
-	return notes;
+	return active ? [element("div", "card-note", t("terminalsOn", active))] : [];
 }

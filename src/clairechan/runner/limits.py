@@ -35,7 +35,10 @@ IDLE_S: float = 600.0
 def refresh(runner: Runner) -> None:
 	""" Starts a reading of each account's limits, but of those being read. Called on the runner's loop. """
 	for account in runner.pool.accounts:
-		if not (reading := runner.reading_limits.get(account.name)) or reading.done():
+		if account.login:
+			runner.terminals.listed_at = 0.0
+			runner.moved.set()
+		elif not (reading := runner.reading_limits.get(account.name)) or reading.done():
 			runner.reading_limits[account.name] = asyncio.create_task(read(runner, account))
 
 
@@ -74,6 +77,12 @@ def rotate(runner: Runner) -> None:
 	keep(runner, before)
 
 
+def changed(runner: Runner) -> None:
+	""" The accounts of the machine changed: the seat goes to one of them, and the hub is told. """
+	runner.pool.rotate()
+	tell(runner)
+
+
 def tell(runner: Runner) -> None:
 	telling = asyncio.ensure_future(runner.send(account_list(runner.pool)))
 	runner.telling.add(telling)
@@ -96,13 +105,15 @@ async def follow(runner: Runner) -> None:
 		runner.moved.clear()
 		rotate(runner)
 		try:
-			if await runner.terminals.follow(runner):
-				tell(runner)
+			await runner.terminals.follow(runner)
 		except Exception:
 			LOG.exception("The terminals did not follow the account in use")
 		# An account signed in by a token file alone tells no limits
-		claude = [account for account in runner.pool.accounts if account.engine == "claude" and (account.config or not account.token)]
-		if runner.pool.rotation.on and len(claude) > 1 and (account := due(runner, claude, tried)):
+		claude = [
+			account for account in runner.pool.accounts
+			if account.engine == "claude" and not account.login and (account.config or not account.token)
+		]
+		if runner.pool.rotation.on and claude and len(runner.pool.accounts) > 1 and (account := due(runner, claude, tried)):
 			tried[account.name] = time.time()
 			try:
 				await read(runner, account)

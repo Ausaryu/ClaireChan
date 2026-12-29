@@ -23,7 +23,7 @@ import clairechan.config
 from clairechan import i18n, loopback, matrix, modules
 from clairechan.app.sessions import session
 from clairechan.app.sessions.stream import StreamSession
-from clairechan.claude_code import catalog, hooks, mcp_servers, stream, trust, typist, updates
+from clairechan.claude_code import catalog, hooks, mcp_servers, stream, swap, trust, typist, updates
 from clairechan.config import DEFAULTS, Config
 from clairechan.conversations import accounts, logins, registry, usage_log
 from clairechan.conversations.accounts import Account
@@ -147,7 +147,7 @@ def own_accounts(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
 	monkeypatch.setattr(accounts, "FILE", tmp_path / "accounts.toml")
 	monkeypatch.setattr(limits, "SEAT", tmp_path / "seat.json")
 	monkeypatch.setattr(logins, "CONFIG", tmp_path / "nobody" / ".claude")
-	monkeypatch.setattr(logins, "swap", lambda *_: None)
+	monkeypatch.setattr(swap, "call", lambda *_: None)
 	monkeypatch.setattr(tokens, "SCAN_S", 3600.0)
 	monkeypatch.setattr(tokens, "counted", lambda *_, everything: [])
 

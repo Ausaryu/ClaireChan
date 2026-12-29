@@ -7,6 +7,7 @@ from datetime import datetime
 
 from clairechan.claude_code import effort, panels, partial, peers, queued, resume, stream, usage
 from clairechan.claude_code.thinking import Thought
+from clairechan.conversations import logins
 from clairechan.conversations.accounts import Account
 from clairechan.engines.engine import Engine, Listener
 from clairechan.hub_protocol import to_hub
@@ -36,6 +37,7 @@ class Process(Engine[stream.Event]):
 		""" The tokens the model read for its last step. """
 
 	async def start(self) -> None:
+		await asyncio.to_thread(logins.prepare, self.account)
 		pick = resume.pick(self.session, self.conversation, self.account.projects)
 		self.resumed = pick[0] == "--resume"
 		argv = [*COMMAND, *stream.OPTIONS, partial.FLAG, peers.REPLAY, *self.options, *pick]

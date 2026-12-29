@@ -65,6 +65,7 @@ pc = [
 # The hub on the server, which installs it alone: uv sync --no-default-groups --group hub
 # Its runner reads the terminal of a sister session with pyte
 hub = [
+	"claude-swap==1.9.0",
 	"fastapi",
 	"numpy",
 	"pyte>=0.8.2",

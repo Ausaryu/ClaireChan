@@ -1,12 +1,12 @@
 """ The accounts the runners' new conversations may go to, and the one the user picked for them, which the hub keeps. """
 # Imports
-import re
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 import msgspec
 
 from clairechan.claude_code import is_claude
+from clairechan.conversations.logins import name_of
 from clairechan.conversations.rotation import Rotation
 from clairechan.hub import from_client, to_client
 from clairechan.hub.accounts_listed import Elsewhere
@@ -52,7 +52,7 @@ def keep_logins(hub: Hub, runner: str, message: to_hub.Accounts) -> None:
 	]
 	known = {login.email for login in signed_in if login.engine == "claude"}
 	signed_in += [
-		Elsewhere("claude", re.sub(r"[^A-Za-z0-9_.-]", "-", email.split("@")[0]).strip("-_.") or "Claude", email)
+		Elsewhere("claude", name_of(email), email)
 		for email in message.terminals if email not in known
 	]
 	if (before := read_logins(hub)).get(runner) != signed_in:

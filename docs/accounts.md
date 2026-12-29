@@ -39,7 +39,13 @@ The rules are those of [claude-swap](https://github.com/realiti4/claude-swap), u
 
 ### The terminals too
 
-**Terminals too** has the `claude` of each machine's terminals follow the account in use, its open sessions included. It is off by default and needs [claude-swap](https://github.com/realiti4/claude-swap) on the machine, holding that account: Claire asks it to switch and never touches a login herself. An account you switch to by hand in a terminal stays until the account in use changes again. Do not leave another program change it at the same time.
+**Terminals too** has the `claude` of each machine's terminals follow the account in use, its open sessions included. It is off by default. An account you switch to by hand in a terminal stays until the account in use changes again. Do not leave another program change it at the same time.
+
+### One login per account
+
+A machine with a runner signs in once to each Claude account, for its terminals and for Claire alike. Claire includes [claude-swap](https://github.com/realiti4/claude-swap), which holds these logins in its own store: nothing else to install, and one already installed shares the same accounts, whose `cswap` commands go on working. The account of the terminals is the one of `~/.claude`, each other one runs on a folder of its own with your settings, skills and history.
+
+As it starts, the runner hands over the login of `~/.claude` and those Claire had signed in to before, without signing in again: the one that lasts longest is kept, then Claire's copy is deleted, as two copies of a login sign each other out. An account is then called by what comes before the `@` of its address, the same on every machine. The accounts of `accounts.toml` with a folder of yours or a token stay as they are, unless claude-swap holds the same one.
 
 ## The same accounts on every machine
 

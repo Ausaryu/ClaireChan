@@ -7,10 +7,12 @@ import re
 import shutil
 import subprocess
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
-from clairechan.claude_code import CONFIG
+import msgspec
+
+from clairechan.claude_code import CONFIG, PROJECTS
 
 # Constants
 LOG: logging.Logger = logging.getLogger("clairechan")
@@ -19,6 +21,12 @@ SHARED: tuple[str, ...] = ("rules", "skills", "memory", "hooks", "agents", "plug
 
 
 # Classes
+class Login(msgspec.Struct, frozen=True, omit_defaults=True):
+	""" The address an account is signed in with, and its organization, as one address may belong to several. """
+	email: str = ""
+	organization: str = ""
+
+
 @dataclass(frozen=True)
 class Account:
 	name: str
@@ -30,6 +38,10 @@ class Account:
 	""" What runs its conversations: `claude` (Claude Code) or `codex` (Codex, whose `config` is its `CODEX_HOME`). """
 	reviewer: str = ""
 	effort: str = ""
+	login: Login | None = None
+	""" Who is signed in to it when claude-swap holds it, in its `slot`: its `config` is then None while the terminals are on it. """
+	slot: int = 0
+	plan: str = field(default="", compare=False)
 
 	@property
 	def codex_models(self) -> list[str]:
@@ -54,12 +66,14 @@ class Account:
 
 	@property
 	def projects(self) -> Path:
-		return (self.config or CONFIG) / "projects"
+		return PROJECTS if self.login else (self.config or CONFIG) / "projects"
 
 	@property
 	def plan_label(self) -> str:
 		if self.token:
 			return ""
+		if self.plan:
+			return f"Claude {self.plan}"
 
 		try:
 			if self.engine == "codex":
@@ -97,6 +111,7 @@ class Account:
 
 		if not (instructions := self.config / "CLAUDE.md").exists():
 			instructions.write_text(f"@{(CONFIG / 'CLAUDE.md').as_posix()}\n", encoding="utf-8")
-		if (settings := CONFIG / "settings.json").exists():
+		# claude-swap links those of the folders it makes
+		if (settings := CONFIG / "settings.json").exists() and not (self.config / "settings.json").is_symlink():
 			shutil.copyfile(settings, self.config / "settings.json")
 

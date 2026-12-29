@@ -27,7 +27,7 @@ def test_a_machine_lists_the_accounts_of_the_others_and_signs_in_to_one_under_it
 		assert text(".missing-accounts li > span") == ["Claude \u00b7 work@x.org"]
 		notes = " ".join(text(".machine-summary .card-note"))
 		assert "pro@x.org" in notes
-		assert "max@x.org" in notes  # Which claude-swap lacks
+		assert "max@x.org" not in notes
 		page.run("document.querySelector('.missing-accounts button').click()")
 		assert text("#login-steps .providers button") == ["Claude"]
 		page.run("document.querySelector('#login-steps .providers button').click()")

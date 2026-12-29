@@ -78,6 +78,9 @@ class Runner:
 		""" Called once on the runner's loop, before it first connects to the hub. """
 		self.following = [asyncio.create_task(limits.follow(self)), asyncio.create_task(tokens.follow(self))]
 
+	def changed(self) -> None:
+		limits.changed(self)
+
 	async def connected(self) -> None:
 		""" Sends the hub what it missed while it was out of reach. What it follows, it tells again. """
 		self.loop = asyncio.get_running_loop()

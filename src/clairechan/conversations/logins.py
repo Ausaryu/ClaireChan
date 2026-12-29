@@ -1,50 +1,28 @@
-""" Who is signed in to each account, and to the Claude Code of the machine's terminals, which claude-swap changes. """
+""" Who is signed in to each account, and the accounts of the machine that claude-swap holds. """
 # Imports
 import base64
 import json
 import logging
+import re
 import shutil
-import subprocess
+from collections import Counter
+from collections.abc import Iterable
 from functools import lru_cache
 from pathlib import Path
 
-import msgspec
-
-from clairechan.claude_code import CONFIG, NO_WINDOW
-from clairechan.conversations.account import Account
+from clairechan.claude_code import CONFIG, PROJECTS, swap
+from clairechan.claude_code.swap import Slot
+from clairechan.conversations.account import Account, Login
 
 # Constants
 LOG: logging.Logger = logging.getLogger("clairechan")
-SWAP_S: float = 60.0
-""" How long claude-swap may take, which reads limits as it lists its accounts and waits for a login being renewed. """
-
-
-# Classes
-class Login(msgspec.Struct, frozen=True, omit_defaults=True):
-	""" The address an account is signed in with, and its organization, as one address may belong to several. """
-	email: str = ""
-	organization: str = ""
-
-
-class Slot(msgspec.Struct, frozen=True, rename="camel"):
-	""" An account claude-swap holds, as `cswap list --json` tells it. """
-	number: int
-	email: str
-	organization_uuid: str = ""
-	active: bool = False
-
-	@property
-	def login(self) -> Login:
-		return Login(self.email, self.organization_uuid)
-
-
-class Listed(msgspec.Struct, frozen=True):
-	accounts: list[Slot] = []
 
 
 # Functions
 def login_of(account: Account) -> Login:
 	""" Who is signed in to the account, empty when nothing tells it, as for one signed in by a token file alone. """
+	if account.login:
+		return account.login
 	if account.token and not account.config:
 		return Login()
 	if account.engine == "codex":
@@ -70,43 +48,58 @@ def read(path: Path, engine: str, _modified: int) -> Login:
 	return Login(str(account["emailAddress"]), str(account.get("organizationUuid") or ""))
 
 
-def swap(*arguments: str) -> bytes | None:
-	""" What claude-swap answers in JSON, None without it or when it fails. """
-	if not (program := shutil.which("cswap")):
-		return None
-	try:
-		done = subprocess.run(
-			[program, *arguments, "--json"], capture_output=True, check=False, timeout=SWAP_S, stdin=subprocess.DEVNULL,
-			creationflags=NO_WINDOW,
+def name_of(email: str) -> str:
+	""" What an account is called on every machine, so that a pick on one is the same account on all.
+
+	>>> name_of("jo.b+c@x.org"), name_of("@")
+	('jo.b-c', 'Claude')
+	"""
+	return re.sub(r"[^A-Za-z0-9_.-]", "-", email.split("@")[0])[:48].strip("-_.") or "Claude"
+
+
+def accounts_of(slots: Iterable[Slot]) -> list[Account]:
+	""" The accounts claude-swap holds, the active one running on the machine's own folder and the others on theirs. """
+	slots = list(slots)
+	shared = Counter(name_of(slot.email) for slot in slots)
+	return [
+		Account(
+			name if shared[name := name_of(slot.email)] == 1 else f"{name}-{slot.organization_uuid[:4] or slot.number}",
+			None if slot.active else swap.folder_of(slot), login=Login(slot.email, slot.organization_uuid), slot=slot.number,
+			plan=slot.plan.label if slot.plan else "",
 		)
-	except (OSError, subprocess.TimeoutExpired) as error:
-		LOG.warning("claude-swap did not answer: %s", error)
-		return None
-	if done.returncode:
-		LOG.warning("claude-swap failed (%s), code %d", arguments[0], done.returncode)
-		return None
-	return done.stdout
+		for slot in slots
+	]
 
 
-def slots() -> list[Slot]:
-	""" The accounts the machine's terminals can go to, none without claude-swap. """
-	if (told := swap("list")) is None:
-		return []
-	try:
-		return msgspec.json.decode(told, type=Listed).accounts
-	except msgspec.DecodeError as error:
-		LOG.warning("claude-swap answered something else: %s", error)
-		return []
+def is_ready(account: Account) -> bool:
+	""" Whether a Claude account can be lent as it is, by its folder. """
+	if account.login and account.config:
+		return swap.is_ready(account.config)
+	return ((account.config or CONFIG) / ".credentials.json").is_file()
 
 
-def move_terminals(login: Login) -> list[Slot]:
-	""" Signs the machine's Claude Code in as `login`, open sessions included, and returns the accounts it can go to. """
-	held = slots()
-	slot = next((slot for slot in held if slot.login == login), None)
-	if slot is None or slot.active:
-		return held
-	if swap("switch", str(slot.number)) is None:
-		return held
-	LOG.warning("The terminals of this machine move to the account %d of claude-swap", slot.number)
-	return [msgspec.structs.replace(each, active=each.number == slot.number) for each in held]
+def prepare(account: Account) -> None:
+	""" Makes an account of claude-swap ready for Claude Code to start on. """
+	if not account.login or not account.config:
+		return
+	if not swap.prepare(account.slot):
+		raise ValueError(f"The account {account.name} cannot be used now: claude-swap refused it, sign in to it again")
+	account.share_config()
+
+
+def take_in(folder: Path) -> bool:
+	""" Has claude-swap hold the login of a folder Claire signed in, then deletes that copy, its transcripts joining the machine's. """
+	login = login_of(Account("", folder))
+	if not login.email or not swap.take_in(folder):
+		return False
+	if not any(Login(slot.email, slot.organization_uuid) == login for slot in swap.slots() or []):
+		return False
+
+	for transcript in (folder / "projects").rglob("*"):
+		target = PROJECTS / transcript.relative_to(folder / "projects")
+		if transcript.is_file() and not (target.exists() and target.stat().st_mtime >= transcript.stat().st_mtime):
+			target.parent.mkdir(parents=True, exist_ok=True)
+			shutil.copy2(transcript, target)
+	(folder / ".credentials.json").unlink(missing_ok=True)
+	return True
 

@@ -9,8 +9,9 @@ from pathlib import Path
 import msgspec
 
 from clairechan.claude_code import EFFORTS, MODELS, environment, is_claude, transcripts
-from clairechan.conversations.account import Account
-from clairechan.conversations.logins import Login, Slot, login_of
+from clairechan.claude_code.swap import Slot
+from clairechan.conversations.account import Account, Login
+from clairechan.conversations.logins import accounts_of, login_of
 from clairechan.conversations.rotation import Reading, Rotation, Seat, moved
 from clairechan.paths import APP_DATA
 
@@ -68,8 +69,10 @@ class Pool:
 	rotation: Rotation = field(default_factory=Rotation)
 	seat: Seat = field(default_factory=Seat)
 	""" The Claude account a runner's turns go to. """
+	swaps: bool = False
+	""" Whether claude-swap holds the Claude accounts of the machine, as on a runner. """
 	terminals: list[Slot] = field(default_factory=list[Slot])
-	""" The accounts the machine's own Claude Code can go to, as claude-swap last listed them. """
+	""" Those it holds, as it last listed them. """
 	resting: dict[str, float] = field(default_factory=dict[str, float])
 	""" Until when, in Unix seconds, each account that hit its limits is left aside. """
 	refused: dict[str, str] = field(default_factory=dict[str, str])
@@ -105,6 +108,21 @@ class Pool:
 			account.share_config()
 		return self
 
+	def hold(self, slots: list[Slot]) -> bool:
+		""" Takes the accounts claude-swap holds, in place of the logins of the same people, and tells whether any changed. """
+		held = accounts_of(slots)
+		people = {account.login for account in held}
+		active = any(slot.active for slot in slots)
+
+		def is_held(account: Account) -> bool:
+			signed_in = account.engine == "claude" and not account.token
+			return bool(account.login) or (signed_in and (login_of(account) in people or (active and not account.config)))
+
+		kept = [account for account in self.accounts if not is_held(account)]
+		before, self.accounts[:] = list(self.accounts), [*held, *kept] or [Account(DEFAULT)]
+		told, self.terminals = self.terminals, slots
+		return before != self.accounts or [slot.plan for slot in told] != [slot.plan for slot in slots]
+
 	def find(self, name: str) -> Account:
 		""" The account called `name`, or the first one when there is none of that name any more. """
 		return next((account for account in self.accounts if account.name == name), self.accounts[0])
@@ -139,11 +157,12 @@ class Pool:
 	@property
 	def own_projects(self) -> list[Path]:
 		""" The transcript folders of the Claude accounts that have their own, the default login's left out. """
-		return list(dict.fromkeys(account.projects for account in self.accounts if account.engine == "claude" and account.config))
+		own = [account for account in self.accounts if account.engine == "claude" and account.config and not account.login]
+		return list(dict.fromkeys(account.projects for account in own))
 
 	def holder_of(self, session: str) -> Account:
 		""" The Claude account whose folder holds the transcript of the session, the default login when none has it. """
-		own = (account for account in self.accounts if account.engine == "claude" and account.config)
+		own = (account for account in self.accounts if account.engine == "claude" and account.config and not account.login)
 		return next((account for account in own if transcripts.sessions(session, account.projects)), Account(DEFAULT))
 
 	def environment_of(self, session: str) -> dict[str, str]:
@@ -173,10 +192,10 @@ class Pool:
 			raise ValueError(f"No {engine} account is available")
 		return self.choose(current, engines=(engine,))
 
-	def update(self, name: str, used: dict[str, float], resets: dict[str, int], *, allowed: bool) -> None:
+	def update(self, name: str, used: dict[str, float], resets: dict[str, int], *, allowed: bool, at: float = 0.0) -> None:
 		""" Records what a session of the account told of its limits, by window. """
 		self.used[name] = {window: (share, resets.get(window, float("inf"))) for window, share in used.items()}
-		self.read_at[name], self.failures[name] = time.time(), 0
+		self.read_at[name], self.failures[name] = at or time.time(), 0
 		if not allowed:
 			self.exhaust(name)
 
