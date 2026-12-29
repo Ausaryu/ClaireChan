@@ -478,6 +478,50 @@
 				"title": "Reveal",
 				"type": "object"
 			},
+			"Rotate": {
+				"description": "The user set when and how the runners change accounts by themselves. ",
+				"properties": {
+					"kind": {
+						"enum": [
+							"rotate"
+						]
+					},
+					"rotation": {
+						"$ref": "#/$defs/Rotation"
+					}
+				},
+				"required": [
+					"kind",
+					"rotation"
+				],
+				"title": "Rotate",
+				"type": "object"
+			},
+			"Rotation": {
+				"description": "What the user set of the changes of account, which the hub keeps. ",
+				"properties": {
+					"at": {
+						"default": 90,
+						"maximum": 99,
+						"minimum": 40,
+						"type": "integer"
+					},
+					"next": {
+						"default": "room",
+						"enum": [
+							"room",
+							"weekly"
+						]
+					},
+					"on": {
+						"default": true,
+						"type": "boolean"
+					}
+				},
+				"required": [],
+				"title": "Rotation",
+				"type": "object"
+			},
 			"SendNow": {
 				"description": "The user had what waits for the running turn go at once, which interrupts it. ",
 				"properties": {
@@ -738,6 +782,9 @@
 					"$ref": "#/$defs/Prefer"
 				},
 				{
+					"$ref": "#/$defs/Rotate"
+				},
+				{
 					"$ref": "#/$defs/NameMachine"
 				},
 				{
@@ -803,6 +850,7 @@
 					"rename": "#/$defs/Rename",
 					"resume": "#/$defs/Resume",
 					"reveal": "#/$defs/Reveal",
+					"rotate": "#/$defs/Rotate",
 					"send_now": "#/$defs/SendNow",
 					"sign_in": "#/$defs/SignIn",
 					"speak": "#/$defs/Speak",
@@ -829,6 +877,13 @@
 								"type": "string"
 							},
 							"type": "array"
+						},
+						"default": {},
+						"type": "object"
+					},
+					"in_use": {
+						"additionalProperties": {
+							"type": "string"
 						},
 						"default": {},
 						"type": "object"
@@ -866,6 +921,17 @@
 					},
 					"preferred": {
 						"type": "string"
+					},
+					"rotation": {
+						"anyOf": [
+							{
+								"$ref": "#/$defs/Rotation"
+							},
+							{
+								"type": "null"
+							}
+						],
+						"default": null
 					},
 					"versions": {
 						"additionalProperties": {
@@ -2129,6 +2195,31 @@
 				"title": "Remove",
 				"type": "object"
 			},
+			"Rotation": {
+				"description": "What the user set of the changes of account, which the hub keeps. ",
+				"properties": {
+					"at": {
+						"default": 90,
+						"maximum": 99,
+						"minimum": 40,
+						"type": "integer"
+					},
+					"next": {
+						"default": "room",
+						"enum": [
+							"room",
+							"weekly"
+						]
+					},
+					"on": {
+						"default": true,
+						"type": "boolean"
+					}
+				},
+				"required": [],
+				"title": "Rotation",
+				"type": "object"
+			},
 			"Runners": {
 				"description": "The runners that are connected. ",
 				"properties": {
@@ -2574,6 +2665,10 @@
 			"Accounts": {
 				"description": "The accounts the runner's new conversations may go to, told as it connects. ",
 				"properties": {
+					"in_use": {
+						"default": "",
+						"type": "string"
+					},
 					"kind": {
 						"enum": [
 							"accounts"
@@ -5064,7 +5159,7 @@
 				"type": "object"
 			},
 			"Prefer": {
-				"description": "The account the user picked for new conversations, which leave it as it nears its limits. Empty for the runner's first. ",
+				"description": "The account the user picked for new conversations, which leave it as the `rotation` says. Empty for the runner's first. ",
 				"properties": {
 					"account": {
 						"type": "string"
@@ -5073,6 +5168,21 @@
 						"enum": [
 							"prefer"
 						]
+					},
+					"picked": {
+						"default": false,
+						"type": "boolean"
+					},
+					"rotation": {
+						"anyOf": [
+							{
+								"$ref": "#/$defs/Rotation"
+							},
+							{
+								"type": "null"
+							}
+						],
+						"default": null
 					}
 				},
 				"required": [
@@ -5221,6 +5331,31 @@
 					"path"
 				],
 				"title": "Reveal",
+				"type": "object"
+			},
+			"Rotation": {
+				"description": "What the user set of the changes of account, which the hub keeps. ",
+				"properties": {
+					"at": {
+						"default": 90,
+						"maximum": 99,
+						"minimum": 40,
+						"type": "integer"
+					},
+					"next": {
+						"default": "room",
+						"enum": [
+							"room",
+							"weekly"
+						]
+					},
+					"on": {
+						"default": true,
+						"type": "boolean"
+					}
+				},
+				"required": [],
+				"title": "Rotation",
 				"type": "object"
 			},
 			"SignIn": {

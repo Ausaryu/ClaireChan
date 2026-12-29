@@ -8,6 +8,7 @@ from clairechan.engines.engine import Told
 from clairechan.hub_protocol import to_hub, to_runner
 from clairechan.hub_protocol.connection import images_of
 from clairechan.hub_protocol.receipts import Journal, Taken, Untaken
+from clairechan.runner import shell_tasks
 
 if TYPE_CHECKING:
 	from clairechan.runner.client import Agent, Runner
@@ -42,8 +43,9 @@ async def give(runner: Runner, message: to_runner.Prompt) -> None:
 	elif runner.picked.get(conversation) == message.account:
 		del runner.picked[conversation]  # The user let go of it
 	# The hub changes them between turns only: the agent starts again with the new ones, resuming its session
+	moves = await leaves(runner, message)
 	live = runner.processes.get(conversation)
-	if live and (live.choice != choice or runner.picked.get(conversation, live.account.name) != live.account.name):
+	if live and (moves or live.choice != choice or runner.picked.get(conversation, live.account.name) != live.account.name):
 		await live.close()
 		del runner.processes[conversation]
 	process = runner.process_of(conversation, message.session, message.account, choice, message.cwd)
@@ -61,6 +63,18 @@ async def give(runner: Runner, message: to_runner.Prompt) -> None:
 		text = notice + text
 	runner.told.add(conversation)
 	await process.send(text, images_of(message.images), message.id)
+
+
+async def leaves(runner: Runner, message: to_runner.Prompt) -> bool:
+	""" Whether the rotation moved the turns off the account the conversation's agent runs on, which it leaves between two turns only,
+	and once its background commands ended. """
+	conversation = message.conversation
+	live = runner.processes.get(conversation)
+	if not live or conversation in runner.picked or runner.pool.seated(live.account.name) == live.account.name:
+		return False
+	if any(held == conversation and prompt != message.id for prompt, held in runner.journal.saved.running.items()):
+		return False
+	return not await shell_tasks.running(runner, conversation)
 
 
 def receipts(journal: Journal, agent: Agent, told: Told) -> list[Taken]:

@@ -131,6 +131,8 @@ class Accounts(ToHub, tag="accounts", omit_defaults=True):
 	""" The models its Codex account offers, which the hub offers in place of Claude's, none when it runs Claude. """
 	versions: dict[str, str] = {}
 	""" The version each alias of Claude's models resolves to on that machine, such as 5.6 for `opus`. """
+	in_use: str = ""
+	""" The Claude account its turns go to, empty when they do not change accounts by themselves. """
 
 
 class Focus(ToHub, tag="focus"):

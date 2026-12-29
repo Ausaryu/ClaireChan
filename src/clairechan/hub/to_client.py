@@ -10,6 +10,7 @@ from typing import dataclass_transform
 
 import msgspec
 
+from clairechan.conversations.rotation import Rotation
 from clairechan.hub.store import Conversation
 from clairechan.hub.store.maps import AnyChange, MapEntry
 from clairechan.hub.store.round_tables import TableEntry, TableList
@@ -174,6 +175,10 @@ class Accounts(ToClient, tag="accounts", omit_defaults=True):
 	""" The models each runner of a Codex account offers, by runner. """
 	versions: dict[str, dict[str, str]] = {}
 	""" The version each alias of Claude's models resolves to, by runner. """
+	in_use: dict[str, str] = {}
+	""" The Claude account the turns of each runner go to, of those that change accounts by themselves. """
+	rotation: Rotation | None = None
+	""" When and how they do, None for the defaults. """
 
 
 class Machines(ToClient, tag="machines"):

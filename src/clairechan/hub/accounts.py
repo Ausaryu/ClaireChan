@@ -3,7 +3,10 @@
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+import msgspec
+
 from clairechan.claude_code import is_claude
+from clairechan.conversations.rotation import Rotation
 from clairechan.hub import from_client, to_client
 from clairechan.hub.store import Conversation
 from clairechan.hub_protocol import to_hub, to_runner
@@ -22,6 +25,19 @@ def read_preferred(hub: Hub) -> str:
 	return path.read_text(encoding="utf-8").strip() if path.exists() else ""
 
 
+def rotation_file(hub: Hub) -> Path:
+	return hub.store.path.with_name("rotation.json")
+
+
+def read_rotation(hub: Hub) -> Rotation:
+	path = rotation_file(hub)
+	return msgspec.json.decode(path.read_bytes(), type=Rotation) if path.exists() else Rotation()
+
+
+def told(hub: Hub) -> Rotation | None:
+	return None if hub.rotation == Rotation() else hub.rotation
+
+
 def listed(hub: Hub) -> to_client.Accounts:
 	""" The accounts of the connected runners, each once, with the one the user picked. """
 	catalogs = {runner: data for runner, data in hub.accounts.items() if data.models}
@@ -31,6 +47,7 @@ def listed(hub: Hub) -> to_client.Accounts:
 		models={runner: data.models for runner, data in catalogs.items()},
 		versions={runner: data.versions for runner, data in hub.accounts.items() if data.versions},
 		labels={name: data.labels[name] for data in hub.accounts.values() for name in data.names if name in data.labels},
+		in_use={runner: data.in_use for runner, data in hub.accounts.items() if data.in_use}, rotation=told(hub),
 	)
 
 
@@ -76,9 +93,17 @@ def changes_provider(hub: Hub, conversation: Conversation, runner: str) -> bool:
 async def on_accounts(hub: Hub, runner: str, message: to_hub.Accounts) -> None:
 	""" Keeps the accounts a runner told as it connected, and has it start its new conversations on the one picked. """
 	hub.accounts[runner] = message
-	if hub.preferred:
-		await hub.send_runner(runner, to_runner.Prefer(account=hub.preferred))
+	if hub.preferred or told(hub):
+		await hub.send_runner(runner, to_runner.Prefer(account=hub.preferred, rotation=told(hub)))
 	await hub.broadcast(listed(hub))
+
+
+async def on_message(hub: Hub, message: from_client.Prefer | from_client.Rotate) -> None:
+	match message:
+		case from_client.Prefer(account=account):
+			await prefer(hub, account)
+		case from_client.Rotate(rotation=rotation):
+			await rotate(hub, rotation)
 
 
 async def prefer(hub: Hub, account: str) -> None:
@@ -86,6 +111,15 @@ async def prefer(hub: Hub, account: str) -> None:
 	hub.preferred = account
 	preferred_file(hub).write_text(account, encoding="utf-8")
 	for runner in list(hub.runners):
-		await hub.send_runner(runner, to_runner.Prefer(account=account))
+		await hub.send_runner(runner, to_runner.Prefer(account=account, picked=True, rotation=told(hub)))
+	await hub.broadcast(listed(hub))
+
+
+async def rotate(hub: Hub, rotation: Rotation) -> None:
+	""" Keeps when and how the runners change accounts by themselves, and tells every runner and client. """
+	hub.rotation = rotation
+	rotation_file(hub).write_bytes(msgspec.json.encode(rotation))
+	for runner in list(hub.runners):
+		await hub.send_runner(runner, to_runner.Prefer(account=hub.preferred, rotation=told(hub)))
 	await hub.broadcast(listed(hub))
 

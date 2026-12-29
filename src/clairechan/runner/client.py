@@ -74,6 +74,7 @@ class Runner:
 	@stp.hook
 	async def started(self) -> None:
 		""" Called once on the runner's loop, before it first connects to the hub. """
+		self.rotating = asyncio.create_task(limits.follow(self))
 
 	async def connected(self) -> None:
 		""" Sends the hub what it missed while it was out of reach. What it follows, it tells again. """
@@ -140,8 +141,8 @@ class Runner:
 				await carried.take(self, message)
 			case to_runner.SignIn():
 				await self.sign_ins.handle(message, self.pool, self.send)
-			case to_runner.Prefer(account=account):
-				self.pool.preferred = account
+			case to_runner.Prefer():
+				limits.prefer(self, message)
 			case to_runner.Limits():
 				limits.refresh(self)
 			case to_runner.McpAnswer():
@@ -179,7 +180,8 @@ class Runner:
 		""" The conversation's agent, on the account the pool chooses, started on its first prompt. """
 		if live := self.processes.get(conversation):
 			return live
-		wanted, picked = account or self.pool.preferred or self.pool.accounts[0].name, self.picked.pop(conversation, "")
+		wanted = self.pool.seated(account or self.pool.preferred or self.pool.accounts[0].name)
+		picked = self.picked.pop(conversation, "")
 		if (chosen := self.pool.for_model(wanted, choice.model, picked)).name == picked:
 			self.picked[conversation] = picked
 		session = self.resumable(session, self.pool.find(account) if account else chosen, chosen)
@@ -233,6 +235,7 @@ class Runner:
 				await self.send(account_list(self.pool))
 			case to_hub.Limits(used=used, allowed=allowed, resets=resets):
 				self.pool.update(engine.account.name, used, resets, allowed=allowed)
+				limits.rotate(self)
 			case _:
 				pass
 
@@ -249,6 +252,7 @@ class Runner:
 	async def switch_account(self, process: Agent, reset: int) -> None:
 		conversation, name = process.conversation, process.account.name
 		self.pool.exhaust(name, conversation, reset)
+		limits.rotate(self)
 		self.picked = {key: account for key, account in self.picked.items() if (key, account) != (conversation, name)}
 		if self.pool.for_model(name, "", self.picked.get(conversation, "")) == process.account:
 			return

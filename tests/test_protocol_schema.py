@@ -19,7 +19,7 @@ DECLARATIONS: Path = Path(__file__).parent.parent / "tools" / "pwa" / "protocol.
 """ The TypeScript declarations of the messages the page exchanges with the hub, which `tsc` checks the page against. """
 SCALARS: dict[str, str] = {"string": "string", "integer": "number", "number": "number", "boolean": "boolean", "null": "null"}
 KNOWN: set[str] = {
-	"type", "enum", "$ref", "items", "properties", "required", "additionalProperties", "anyOf",
+	"type", "minimum", "maximum", "enum", "$ref", "items", "properties", "required", "additionalProperties", "anyOf",
 	"discriminator", "description", "title", "default", "prefixItems", "minItems", "maxItems",
 }
 STATE: Path = Path(__file__).parent.parent / "src" / "clairechan" / "hub" / "static" / "js" / "state.js"

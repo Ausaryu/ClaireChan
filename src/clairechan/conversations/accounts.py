@@ -1,12 +1,6 @@
 """ The accounts her conversations run on, and the one a turn goes to: another one once an account nears its plan's limits. """
 # Imports
-import base64
-import json
 import logging
-import re
-import shutil
-import subprocess
-import sys
 import time
 from dataclasses import dataclass, field
 from itertools import chain
@@ -14,7 +8,9 @@ from pathlib import Path
 
 import msgspec
 
-from clairechan.claude_code import CONFIG, EFFORTS, MODELS, environment, is_claude, transcripts
+from clairechan.claude_code import EFFORTS, MODELS, environment, is_claude, transcripts
+from clairechan.conversations.account import Account
+from clairechan.conversations.rotation import Reading, Rotation, Seat, moved
 from clairechan.paths import APP_DATA
 
 # Constants
@@ -24,12 +20,12 @@ FILE: Path = APP_DATA / "accounts.toml"
 it is logged in from and its `token_file`. Absent, the default account alone. """
 DEFAULT: str = "default"
 """ The account Claude Code uses without `CLAUDE_CONFIG_DIR`. """
-SWITCH_AT: float = 0.9
-""" How much of a window of its limits an account may use before the next conversation goes to another. """
+NEARLY_FULL: float = 0.9
+""" From which share of a window its reset may be the one a refused account waits for. """
+PLAN_WINDOWS: tuple[str, ...] = ("five_hour", "seven_day")
+""" The windows the rotation goes by, the limits of a single model left out. """
 REST_S: float = 3600.0
 """ How long an account that hit its limits is left aside, since the limit's reset time is not always known. """
-SHARED: tuple[str, ...] = ("rules", "skills", "memory", "hooks", "agents", "plugins")
-""" The folders of `CONFIG` that each Claude account of its own folder links to, so all run with the same tools and memory. """
 ENGINES: tuple[str, ...] = ("claude", "codex")
 """ What can run a conversation. Remote control requires Claude Code. """
 
@@ -56,88 +52,6 @@ class AccountsFile(msgspec.Struct, frozen=True):
 	account: list[Entry] = []
 
 
-@dataclass(frozen=True)
-class Account:
-	name: str
-	config: Path | None = None
-	""" The folder Claude Code keeps this account's login and transcripts in, None for `CONFIG`. """
-	token: Path | None = None
-	""" The file of its `claude setup-token` login, which outlasts the one of `config`: needed on a server nobody signs in to. """
-	engine: str = "claude"
-	""" What runs its conversations: `claude` (Claude Code) or `codex` (Codex, whose `config` is its `CODEX_HOME`). """
-	reviewer: str = ""
-	effort: str = ""
-
-	@property
-	def codex_models(self) -> list[str]:
-		cache = (self.config or Path.home() / ".codex") / "models_cache.json"
-		try:
-			models: list[dict[str, str]] = json.loads(cache.read_text(encoding="utf-8")).get("models", [])
-			return [model["slug"] for model in models if model.get("visibility") == "list" and model.get("slug")]
-		except (OSError, ValueError, AttributeError, TypeError):
-			return []
-
-	def sister_model(self, requested: str) -> str:
-		if requested != "astra":
-			return requested
-
-		versions = {
-			tuple(map(int, match[1].split("."))): model for model in self.codex_models
-			if (match := re.fullmatch(r"gpt-(\d+(?:\.\d+)*)-astra", model))
-		}
-		if not versions:
-			raise ValueError("No Astra model in this account's Codex catalog. Specify an exact model ID.")
-		return versions[max(versions)]
-
-	@property
-	def projects(self) -> Path:
-		return (self.config or CONFIG) / "projects"
-
-	@property
-	def plan_label(self) -> str:
-		if self.token:
-			return ""
-
-		try:
-			if self.engine == "codex":
-				path = (self.config or Path.home() / ".codex") / "auth.json"
-				payload = json.loads(path.read_bytes())["tokens"]["id_token"].split(".")[1]
-				claims = json.loads(base64.urlsafe_b64decode(payload + "==="))
-				plan = claims["https://api.openai.com/auth"]["chatgpt_plan_type"]
-				provider = "ChatGPT"
-			else:
-				path = (self.config or CONFIG) / ".credentials.json"
-				plan = json.loads(path.read_bytes())["claudeAiOauth"]["subscriptionType"]
-				provider = "Claude"
-		except (OSError, ValueError, KeyError, IndexError, AttributeError, TypeError):
-			return ""
-
-		if not isinstance(plan, str) or not re.fullmatch(r"[a-zA-Z0-9 _-]{1,40}", plan):
-			return ""
-		return f"{provider} {plan.replace('_', ' ').title()}"
-
-	def share_config(self) -> None:
-		""" Gives a Claude account of its own folder the user's rules, skills, memory, hooks, agents and plugins as links, their
-		CLAUDE.md as an import and a copy of their settings, refreshed at each start. Its login and transcripts stay its own. """
-		if not self.config or self.engine != "claude" or self.config.resolve() == CONFIG.resolve():
-			return
-		self.config.mkdir(parents=True, exist_ok=True)
-		for name in SHARED:
-			link, target = self.config / name, CONFIG / name
-			if not target.is_dir() or link.exists():
-				continue
-			# A symbolic link to a folder needs the developer mode on Windows, a junction does not
-			if sys.platform != "win32":
-				link.symlink_to(target, target_is_directory=True)
-			elif subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(target)], capture_output=True, check=False).returncode:
-				LOG.warning("Cannot link %s to %s: the account %s runs without it", link, target, self.name)
-
-		if not (instructions := self.config / "CLAUDE.md").exists():
-			instructions.write_text(f"@{(CONFIG / 'CLAUDE.md').as_posix()}\n", encoding="utf-8")
-		if (settings := CONFIG / "settings.json").exists():
-			shutil.copyfile(settings, self.config / "settings.json")
-
-
 # The hub sets `preferred`, and what the sessions tell of their limits fills `used` and `resting`
 @dataclass
 class Pool:
@@ -145,8 +59,14 @@ class Pool:
 	accounts: list[Account]
 	preferred: str = ""
 	""" The account the hub picked for new conversations, which still leave it once it nears its limits. Empty for the first. """
-	used: dict[str, list[tuple[float, float]]] = field(default_factory=dict[str, list[tuple[float, float]]])
+	used: dict[str, dict[str, tuple[float, float]]] = field(default_factory=dict[str, dict[str, tuple[float, float]]])
 	""" How full each window of each account's limits is, from 0 to 1, and when it resets, in Unix seconds, by the account's name. """
+	read_at: dict[str, float] = field(default_factory=dict[str, float])
+	failures: dict[str, int] = field(default_factory=dict[str, int])
+	""" How many readings of each account's limits failed in a row. """
+	rotation: Rotation = field(default_factory=Rotation)
+	seat: Seat = field(default_factory=Seat)
+	""" The Claude account a runner's turns go to. """
 	resting: dict[str, float] = field(default_factory=dict[str, float])
 	""" Until when, in Unix seconds, each account that hit its limits is left aside. """
 	refused: dict[str, str] = field(default_factory=dict[str, str])
@@ -252,7 +172,8 @@ class Pool:
 
 	def update(self, name: str, used: dict[str, float], resets: dict[str, int], *, allowed: bool) -> None:
 		""" Records what a session of the account told of its limits, by window. """
-		self.used[name] = [(share, resets.get(window, float("inf"))) for window, share in used.items()]
+		self.used[name] = {window: (share, resets.get(window, float("inf"))) for window, share in used.items()}
+		self.read_at[name], self.failures[name] = time.time(), 0
 		if not allowed:
 			self.exhaust(name)
 
@@ -260,15 +181,51 @@ class Pool:
 		""" Leaves the account aside until its limits reset, for `REST_S` at most: it is at them, or refused a turn of the
 		`conversation` when one is given. `reset` is what the refusal told of it, 0 to go by the windows nearly full. """
 		now = time.time()
-		ends = [reset] if reset else [end for share, end in self.used.get(name, []) if share > SWITCH_AT]
+		ends = [reset] if reset else [end for share, end in self.used.get(name, {}).values() if share > NEARLY_FULL]
 		self.resting[name] = min([now + REST_S, *(end for end in ends if end > now)])
 		if conversation:
 			self.refused[conversation] = name
 
 	def room(self, name: str) -> float:
 		""" What is left of the account's fullest window, 0 while it rests. A window counts until it resets. """
-		windows = [(1.0, self.resting.get(name, 0.0)), *self.used.get(name, [])]
+		windows = [(1.0, self.resting.get(name, 0.0)), *self.used.get(name, {}).values()]
 		return 1.0 - max((share for share, end in windows if end > time.time()), default=0.0)
+
+	def prefer(self, account: str, *, picked: bool) -> None:
+		""" Takes the account the hub keeps for new conversations, as the one in use when the user just `picked` it or did while
+		this machine was away. """
+		self.preferred = account
+		if not picked and account == self.seat.preferred:
+			return
+		held = account if self.find(account).engine == "claude" and account else self.seat.account
+		self.seat = Seat(held, account, by_hand=True, moved_at=self.seat.moved_at)
+
+	def rotate(self) -> bool:
+		""" Moves the seat to another Claude account when the rotation says so, and tells whether it did.
+		The first seat given is no move. """
+		now, before = time.time(), self.seat.account
+		names = [account.name for account in self.accounts if account.engine == "claude"]
+		if not names:
+			return False
+		if before not in names:
+			before = self.preferred if self.preferred in names else names[0]
+			self.seat = Seat(before, self.seat.preferred)
+
+		if self.rotation.on:
+			self.seat = moved({name: self.reading(name, now) for name in names}, self.seat, self.rotation, now)
+		return self.seat.account != before
+
+	def reading(self, name: str, now: float) -> Reading:
+		windows = {window: (share * 100, end) for window, (share, end) in self.used.get(name, {}).items() if window in PLAN_WINDOWS}
+		if (end := self.resting.get(name, 0.0)) > now:
+			windows["resting"] = (100.0, end)
+		account = self.find(name)
+		silent = account.token is not None and account.config is None
+		return Reading(windows, self.read_at.get(name, 0.0), self.failures.get(name, 0), silent=silent)
+
+	def seated(self, name: str) -> str:
+		""" The account in use when `name` is a Claude one and the rotation is on, else `name`. """
+		return self.seat.account if self.rotation.on and self.seat.account and self.find(name).engine == "claude" else name
 
 	def choose(self, current: str, engines: tuple[str, ...] = ENGINES) -> Account:
 		""" Where the next turn on `current` goes, of `engines`: there with room left, else its engine's roomiest, else the roomiest.
@@ -289,10 +246,12 @@ class Pool:
 		# Without an account of these engines, Claude Code's own login, never another engine's folder
 		candidates = [account for account in self.accounts if account.engine in engines] or [Account(DEFAULT)]
 		own = next((account for account in candidates if account.name == current), None)
-		if own and self.room(own.name) > 1.0 - SWITCH_AT:
+		line = self.rotation.at / 100 if self.rotation.on else 1.0
+		# The account in use past the line had no better one to go to
+		if own and self.room(own.name) > (0.0 if own.name == self.seat.account else 1.0 - line):
 			return own
 		engine = own.engine if own else self.find(current).engine
-		roomy = [account for account in candidates if self.room(account.name) > 1.0 - SWITCH_AT]
+		roomy = [account for account in candidates if self.room(account.name) > 1.0 - line]
 		if same := [account for account in roomy if account.engine == engine]:
 			return max(same, key=lambda account: self.room(account.name))
 		best = max(candidates, key=lambda account: self.room(account.name))

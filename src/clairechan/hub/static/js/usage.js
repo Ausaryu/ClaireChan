@@ -6,6 +6,7 @@ import { LOCALE, t } from "./i18n.js";
 import { api, reason, send } from "./hub.js";
 import { notice } from "./thread.js";
 import { machineName } from "./machines.js";
+import { inUse } from "./rotation.js";
 import { open, showPage } from "./conversations.js";
 
 // Consumption
@@ -260,12 +261,12 @@ document.addEventListener("visibilitychange", updateCountdowns);
 
 export function renderUsage() {
 	const box = $("usage");
-	const { names, preferred, by_runner = {} } = state.accounts;
+	const { names, by_runner = {} } = state.accounts;
 	const labels = { ...state.accounts.labels };
 	const grouped = new Map();
 	for (const name of names) {
 		const key = quotaKey(name);
-		if (!grouped.has(key) || name === preferred) grouped.set(key, name);
+		if (!grouped.has(key) || inUse(name)) grouped.set(key, name);
 	}
 	const online = grouped.size;
 	for (const [key, name] of grouped) {
@@ -297,14 +298,14 @@ export function renderUsage() {
 		send({ kind: "limits" }) || notice(t("noConnection"));
 	};
 	box.replaceChildren(...accounts.map((name) => {
-		const block = element("div", name === preferred ? "account preferred" : "account");
+		const block = element("div", inUse(name) ? "account preferred" : "account");
 		// With several accounts, a click on one sends the next new conversations there
 		const plan = Object.hasOwn(labels, name) && labels[name];
 		const label = accountLabel(name, accounts, labels) || t("account");
 		const selectable = online > 1 && names.includes(name);
 		const title = element(selectable ? "button" : "div", "account-name", label);
 		if (selectable) {
-			title.title = t(name === preferred ? "preferredAccount" : "preferAccount");
+			title.title = t(inUse(name) ? "preferredAccount" : "preferAccount");
 			title.onclick = () => send({ kind: "prefer", account: name }) || notice(t("noConnection"));
 		}
 		block.append(title);

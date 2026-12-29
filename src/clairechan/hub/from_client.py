@@ -8,6 +8,7 @@ from typing import dataclass_transform
 
 import msgspec
 
+from clairechan.conversations.rotation import Rotation
 from clairechan.hub_protocol.to_runner import Dropped, Picture
 
 
@@ -101,6 +102,11 @@ class Prefer(FromClient, tag="prefer"):
 	account: str
 
 
+class Rotate(FromClient, tag="rotate"):
+	""" The user set when and how the runners change accounts by themselves. """
+	rotation: Rotation
+
+
 class Limits(FromClient, tag="limits"):
 	""" The user asked for the plan limits now. """
 
@@ -178,7 +184,8 @@ class Dismiss(About, tag="dismiss"):
 Known = Stop | SendNow | Background | Delete | Rename | Pin | Move | Context | Unclear | Model | Resume | Promote | Work | Dismiss
 """ The messages about a conversation the hub must have, and ignores otherwise. """
 Message = (
-	SignIn | Prompt | Speak | Follow | Unqueue | Verdict | Voice | Limits | Locate | Reveal | MatrixSet | Prefer | NameMachine | Known
+	SignIn | Prompt | Speak | Follow | Unqueue | Verdict | Voice | Limits | Locate | Reveal | MatrixSet | Prefer | Rotate | NameMachine
+	| Known
 )
 """ Every message of a client. """
 DECODER: msgspec.json.Decoder[Message] = msgspec.json.Decoder(Message)

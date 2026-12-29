@@ -386,6 +386,7 @@
 		"hub hub>client runners: {kind: str, runners: [str]}",
 		"hub hub>runner conversations: {conversations: [], kind: str}",
 		"hub hub>runner copies: {held: {}, kind: str}",
+		"hub hub>runner prefer: {account: str, kind: str, picked: bool}",
 		"hub hub>runner prefer: {account: str, kind: str}",
 		"hub runner>hub accounts: {kind: str, labels: {perso: str, pro: str}, names: [str], versions: {opus: str}}",
 		"hub runner>hub accounts: {kind: str, names: [str]}",

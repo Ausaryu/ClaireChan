@@ -282,5 +282,6 @@ def account_list(pool: Pool) -> to_hub.Accounts:
 		labels={account.name: label for account in pool.accounts if (label := account.plan_label)},
 		models=pool.catalogs,
 		versions=catalog.versions(),
+		in_use=pool.seat.account if pool.rotation.on else "",
 	)
 

@@ -33,6 +33,7 @@ from clairechan.hub.server import create_app
 from clairechan.hub.store import Store, database
 from clairechan.hub_protocol import events, receipts, sister_asks, sisters
 from clairechan.link import Link
+from clairechan.runner import limits
 
 # Constants
 pytest_plugins: list[str] = ["pc_app"] if sys.platform == "win32" else []
@@ -144,6 +145,7 @@ def own_folder(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
 def own_accounts(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
 	""" The accounts in a file of the test, so that no test reads or writes the folder of one of the user's logins. """
 	monkeypatch.setattr(accounts, "FILE", tmp_path / "accounts.toml")
+	monkeypatch.setattr(limits, "SEAT", tmp_path / "seat.json")
 
 
 @pytest.fixture(autouse=True)

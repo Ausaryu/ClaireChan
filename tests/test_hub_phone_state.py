@@ -139,7 +139,7 @@ def test_the_phone_picks_the_account_of_new_conversations_for_every_runner_and_t
 				"by_runner": {"pc": ["perso", "pro"]}, "versions": {"pc": versions},
 			}
 			user.send_json({"kind": "prefer", "account": "pro"})
-			assert receive_until(on_pc, "prefer") == {"kind": "prefer", "account": "pro"}
+			assert receive_until(on_pc, "prefer") == {"kind": "prefer", "account": "pro", "picked": True}
 			assert receive_until(user, "accounts")["preferred"] == "pro"
 			with runner(client, server) as on_server:
 				on_server.send_json({"kind": "accounts", "names": ["pro", "openai"]})

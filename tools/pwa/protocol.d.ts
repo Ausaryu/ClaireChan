@@ -11,6 +11,8 @@ declare namespace Protocol {
 			labels?: { [key: string]: string };
 			models?: { [key: string]: { [key: string]: string[] } };
 			versions?: { [key: string]: { [key: string]: string } };
+			in_use?: { [key: string]: string };
+			rotation?: Rotation | null;
 		}
 		/** A new idea, at `index` among its siblings, last when it is -1 or past them. An empty id is given one by the hub. */
 		interface Add {
@@ -301,6 +303,12 @@ declare namespace Protocol {
 			op: "remove";
 			id: string;
 		}
+		/** What the user set of the changes of account, which the hub keeps. */
+		interface Rotation {
+			on?: boolean;
+			at?: number;
+			next?: "room" | "weekly";
+		}
 		/** The runners that are connected. */
 		interface Runners {
 			kind: "runners";
@@ -507,6 +515,17 @@ declare namespace Protocol {
 			kind: "reveal";
 			path: string;
 		}
+		/** The user set when and how the runners change accounts by themselves. */
+		interface Rotate {
+			kind: "rotate";
+			rotation: Rotation;
+		}
+		/** What the user set of the changes of account, which the hub keeps. */
+		interface Rotation {
+			on?: boolean;
+			at?: number;
+			next?: "room" | "weekly";
+		}
 		/** The user had what waits for the running turn go at once, which interrupts it. */
 		interface SendNow {
 			kind: "send_now";
@@ -561,7 +580,7 @@ declare namespace Protocol {
 			map?: string;
 			idea?: string;
 		}
-		type Message = SignIn | Prompt | Speak | Follow | Unqueue | Verdict | Voice | Limits | Locate | Reveal | MatrixSet | Prefer | NameMachine | Stop | SendNow | Background | Delete | Rename | Pin | Move | Context | Unclear | Model | Resume | Promote | Work | Dismiss;
+		type Message = SignIn | Prompt | Speak | Follow | Unqueue | Verdict | Voice | Limits | Locate | Reveal | MatrixSet | Prefer | Rotate | NameMachine | Stop | SendNow | Background | Delete | Rename | Pin | Move | Context | Unclear | Model | Resume | Promote | Work | Dismiss;
 	}
 	namespace RoundTables {
 		interface Act {

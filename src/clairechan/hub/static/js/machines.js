@@ -7,6 +7,7 @@ import { ask, confirmAction } from "./dialog.js";
 import { t } from "./i18n.js";
 import { send } from "./hub.js";
 import { notice, renderThread } from "./thread.js";
+import { renderRotation } from "./rotation.js";
 import { isBusy, renderBar, title } from "./conversations.js";
 import { COMPACT_PRESETS } from "./context.js";
 
@@ -118,7 +119,8 @@ export function chosen(conversation) {
 	const runner = conversation.runner || state.picked;
 	const catalogs = state.accounts.models?.[runner] || {};
 	const names = state.accounts.by_runner?.[runner] || [];
-	const preferred = names.includes(state.accounts.preferred) ? state.accounts.preferred : names[0];
+	const picked = names.includes(state.accounts.preferred) ? state.accounts.preferred : names[0];
+	const preferred = Object.hasOwn(catalogs, picked) ? picked : state.accounts.in_use?.[runner] || picked;
 	const account = names.includes(conversation.account) ? conversation.account : preferred;
 	const chatgpt = Object.hasOwn(catalogs, account);
 	const claude = !names.length || names.some((name) => !Object.hasOwn(catalogs, name));
@@ -305,6 +307,7 @@ export function renderRunners() {
 	const machines = [...new Set(["pc", "server", ...state.runners, ...Object.keys(state.machines)])];
 	$("runners").replaceChildren(...machines.map((machine) =>
 		element("span", state.runners.includes(machine) ? "chip on" : "chip", machineName(machine))));
+	renderRotation();
 	$("machines").replaceChildren(...machines.map(machineRow));
 	if (dialog.open && !state.runners.includes(dialog.dataset.runner)) finishLogin(t("disconnected"));
 }

@@ -23,6 +23,20 @@ The header shows the selected model, effort and, for Codex, the approval setting
 
 The usage bars show the plan reported by the local login, such as **ChatGPT Plus** or **Claude Pro**. Accounts with the same plan also show their names. If the plan is unavailable, the account name stays visible.
 
+## Change accounts automatically
+
+With several Claude accounts on a machine, its runner spends them in turn. **Settings**, **Machines and accounts** holds what it goes by, for all the machines:
+
+- **From (% used)**: once the 5-hour or the weekly window of the account in use is that full, from 40 to 99 %, what follows goes to another account.
+- **Next account**, **Most room left**: the account whose fullest window is the least used. It must be 10 points better, and two moves are 5 minutes apart, unless the account in use is at its limits or cannot be read any more.
+- **Next account**, **Soonest weekly reset**: uses first the account whose week resets the soonest, within 4 days, since what is left of it is lost then. Without one, the most room decides.
+
+The usage bars color the account in use. Pressing the name of another one uses it from then on, until it is that full. An open conversation follows at its next message, once its background commands ended, unless you held it on an account. An account signed in by a `claude setup-token` alone does not tell its limits, so it comes last.
+
+Switched off, a conversation changes accounts only when its own refuses a message. The PC app goes by the same percentage, but each of its conversations stays on its account until then.
+
+The rules are those of [claude-swap](https://github.com/realiti4/claude-swap), under its [MIT license](licenses/claude-swap.txt).
+
 ## Work with both engines
 
 On the PC, keep the parent on Opus at medium effort and ask it to start a Codex sister for a specific folder. The `child_session` tool takes `engine="codex"`, a model ID and an effort. The sister uses the restricted child tools, appears as a separate hub conversation and sends the result to the original parent. Both sessions share the working tree. Give each a separate set of files or wait for one to finish before the other starts editing.

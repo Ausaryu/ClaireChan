@@ -1,6 +1,6 @@
 {
 	"test_a_conversation_of_the_server_goes_on_with_the_account_picked_resumed_on_claude_and_told_its_history_on_chatgpt": [
-		"hub runner>hub accounts: {kind: str, models: {plus: []}, names: [str]}",
+		"hub runner>hub accounts: {in_use: str, kind: str, models: {plus: []}, names: [str]}",
 		"hub runner>hub event/context: {conversation: str, event: {agents: [], categories: [{id: str, kind: str, name: str, tokens: number}], kind: str, mcp_deferred: [], mcp_tools: [], model: str, used: number, window: number}, kind: str}",
 		"hub runner>hub event/context: {conversation: str, event: {agents: [], categories: [{id: str, kind: str, name: str, tokens: number}], kind: str, mcp_deferred: [str], mcp_tools: [], model: str, used: number, window: number}, kind: str}",
 		"hub runner>hub event/limits: {conversation: str, event: {account: str, allowed: bool, kind: str, used: {five_hour: number, seven_day: number}}, kind: str}",

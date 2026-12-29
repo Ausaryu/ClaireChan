@@ -91,7 +91,7 @@ class Hub:
 		""" When a client's connection last had the machines read the limits again, in `time.monotonic` seconds. """
 		self.accounts: dict[str, to_hub.Accounts] = {}
 		""" The accounts each connected runner's new conversations may go to, by runner. """
-		self.preferred = accounts.read_preferred(self)
+		self.preferred, self.rotation = accounts.read_preferred(self), accounts.read_rotation(self)
 		""" The account the user picked for new conversations, empty for each runner's first. """
 		self.voice = ""
 		""" The conversation the PC's voice talks to, which its push to talk goes to, while the PC is connected. """

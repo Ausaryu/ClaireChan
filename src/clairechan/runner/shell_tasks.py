@@ -43,3 +43,10 @@ async def tell_live(runner: Runner, conversation: str) -> None:
 		told = await asyncio.to_thread(shell_tasks.live, found[0], running_since(runner, conversation))
 		await runner.send(to_hub.Event(conversation=conversation, event=told))
 
+
+async def running(runner: Runner, conversation: str) -> bool:
+	""" Whether a background command of the conversation runs, which would end with its agent. """
+	if not (found := transcript_of(runner, conversation)):
+		return False
+	return (await asyncio.to_thread(shell_tasks.live, found[0], running_since(runner, conversation))).tasks > 0
+

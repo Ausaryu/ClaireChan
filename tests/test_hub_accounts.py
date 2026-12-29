@@ -18,6 +18,7 @@ import clairechan.engines.codex_process as codex_module
 import clairechan.engines.engine as engine_module
 import clairechan.engines.process as process_module
 from clairechan.conversations.accounts import Account, Pool
+from clairechan.conversations.rotation import Rotation
 from clairechan.hub.store import Conversation, Store
 from clairechan.hub_protocol import to_hub
 from clairechan.runner.client import Runner
@@ -188,7 +189,8 @@ def test_the_server_holds_the_account_a_conversation_runs_on_and_forgets_what_wa
 
 	async def scenario() -> None:
 		hub = Hub()
-		runner = Runner("server", "", Pool([Account("pro", tmp_path / "pro"), Account("max", tmp_path / "max")]))
+		accounts = [Account("pro", tmp_path / "pro"), Account("max", tmp_path / "max")]
+		runner = Runner("server", "", Pool(accounts, rotation=Rotation(on=False)))
 		runner.socket = hub
 		prompt = {"kind": "prompt", "conversation": "c1", "account": "max", "history": "User: Menu\n", "text": "Encore."}
 		await runner.handle(decoded(prompt))
