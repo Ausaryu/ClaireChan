@@ -14,6 +14,7 @@ from typing import override
 import psutil
 import pytest
 from stouputils.typing import JsonDict
+from waiting import eventually
 
 from clairechan import hidden_desktop, minecraft_slots
 from clairechan.config import Config
@@ -150,7 +151,9 @@ def test_a_client_is_free_again_once_its_process_ended_and_a_place_nobody_waits_
 		game.communicate(b"\n")
 
 	os.utime(next((tmp_path / "slots").glob("place*")), (0, 0))
-	assert (minecraft_slots.free_client(), minecraft_slots.waiting()) == (1, [])
+	# Windows may list an ended process a moment longer
+	eventually(lambda: minecraft_slots.free_client() == 1, "the first client to be free")
+	assert minecraft_slots.waiting() == []
 
 
 def test_a_minecraft_test_client_loads_the_resource_pack_of_its_project(
