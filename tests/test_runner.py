@@ -20,6 +20,7 @@ import clairechan.engines.process as process_module
 from clairechan.claude_code import Choice, panels
 from clairechan.conversations.accounts import Account, Pool
 from clairechan.conversations.permission import CHAT_ABOUT_IT
+from clairechan.engines import claude_limits
 from clairechan.hub_protocol import to_hub, to_runner
 from clairechan.hub_protocol.connection import Socket, carry_out
 from clairechan.runner.client import Runner
@@ -116,10 +117,12 @@ def test_a_runner_asked_for_the_plan_limits_reads_each_account_once_for_the_hub_
 
 	def usage(_flags: int, *, env: dict[str, str]) -> panels.PlanUsage:
 		read.append(env["CLAUDE_CONFIG_DIR"])
+		assert (tmp_path / "home").is_dir()
 		answered.wait(WAIT_S)
 		return panels.PlanUsage(panels.Limit(95), panels.Limit(10))
 
 	monkeypatch.setattr(panels, "plan_usage", usage)
+	monkeypatch.setattr(claude_limits, "HOME", tmp_path / "home")
 
 	async def scenario() -> None:
 		hub = Hub()

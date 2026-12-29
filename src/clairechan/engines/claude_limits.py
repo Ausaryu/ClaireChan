@@ -3,7 +3,7 @@
 import logging
 import subprocess
 
-from clairechan.claude_code import PROBE_FLAGS, environment, panels
+from clairechan.claude_code import HOME, PROBE_FLAGS, environment, panels
 from clairechan.conversations.accounts import Account
 from clairechan.hub_protocol import to_hub
 
@@ -17,6 +17,7 @@ def plan_usage(account: Account) -> panels.PlanUsage | None:
 	None for an account signed in by a token file alone, which would read the default account's, and when it takes too long. """
 	if account.token and not account.config:
 		return None
+	HOME.mkdir(parents=True, exist_ok=True)
 	try:
 		return panels.plan_usage(PROBE_FLAGS, env=environment(account.config))
 	except subprocess.TimeoutExpired as error:
