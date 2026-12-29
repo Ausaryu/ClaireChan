@@ -5,7 +5,7 @@
 	format = 1
 	name = "Claire"
 	author = "Stoupy51"
-	license = "All rights reserved by Stoupy51"   # required, shown in the menu
+	license = "MIT, as ClaireChan's code"        # required, shown in the menu
 	canvas = [850, 608]                          # every sprite's size in pixels, the only one format 1 takes
 	face = [300, 160, 240, 240]                  # x, y, width and height of the square around her face, for her pill and icons
 

@@ -43,7 +43,7 @@ For your phone, run `uv run clairechan-setup --mode both`, then scan the QR code
 
 ## License
 
-The code is under the [MIT license](LICENSE). The character's images in `src/clairechan/content/skins/claire/` are not covered by it: all rights to them are reserved by Stoupy51, as their `skin.toml` says.
+The code and the character, the images of Claire included, are under the [MIT license](LICENSE).
 
 Its dependencies, installed unmodified, keep their own licences, mostly MIT, BSD or Apache-2.0. The others are weak copyleft, which applies to their own code only:
 PySide6 (LGPL-3.0), and in the PC app pyte (LGPL-3.0) and py7zr (LGPL-2.1 or later); in the hub, pywebpush and its py-vapid (MPL-2.0, copyleft per file).

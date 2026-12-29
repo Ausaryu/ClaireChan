@@ -2,6 +2,6 @@
 format = 1
 name = "Claire"
 author = "Stoupy51"
-license = "All rights reserved by Stoupy51, apart from the MIT license of ClaireChan's code"
+license = "MIT, as ClaireChan's code"
 canvas = [850, 608]
 face = [300, 160, 240, 240]
