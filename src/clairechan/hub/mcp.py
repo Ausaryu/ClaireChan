@@ -19,6 +19,7 @@ from clairechan.claude_code import hooks
 from clairechan.hub.maps import tools
 from clairechan.hub.round_table import tools as table_tools
 from clairechan.hub_protocol import to_hub, to_runner
+from clairechan.hub_protocol.mcp_relay import Rpc
 
 if TYPE_CHECKING:
 	from clairechan.hub.server import Hub
@@ -29,19 +30,6 @@ PC_NOTE: str = "These tools act on the user's PC, not on the machine you run on:
 
 
 # Classes
-class Params(msgspec.Struct, frozen=True, rename="camel"):
-	protocol_version: str = ""
-	name: str = ""
-	arguments: dict[str, object] = {}
-
-
-class Rpc(msgspec.Struct, frozen=True):
-	method: str
-	id: int | str | None = None
-	""" None for a notification, which gets no answer. """
-	params: Params = Params()
-
-
 @dataclass(frozen=True)
 class Server:
 	""" An MCP server as its sessions see it. """

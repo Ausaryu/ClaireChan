@@ -3,15 +3,20 @@ over the machine's own connection to the hub, so that a session needs no token a
 
 The hub answers for its mind maps, and has the PC answer for its actions, which the sessions of any other machine take.
 A hook has the PC asked first whether a call that acts in one of its applications needs the user's permission.
+
+A session asks for its tools once, as it starts, and does without them if that fails. The relay therefore keeps what the hub
+last said of them, and says it again while the hub is out of reach, as it is for a while after the machine boots.
 """
 # Imports
 import asyncio
 import json
 import uuid
 from http.server import BaseHTTPRequestHandler
+from pathlib import Path
 from typing import override
 
 import msgspec
+import stouputils as stp
 from websockets.exceptions import WebSocketException
 
 from clairechan import loopback
@@ -27,15 +32,35 @@ HOOK_TIMEOUT_S: float = CALL_TIMEOUT_S + 20.0
 """ How long Claude Code waits for the hook, which always answers sooner: it lets the call through once it stops waiting. """
 PATHS: dict[str, to_runner.McpServer] = {"": "maps", "clairechan": "clairechan", "ask_first": "ask_first"}
 """ What a request is for, by the end of the address it is posted to. """
+STARTING: dict[str, str] = {"initialize": "server", "tools/list": "tools"}
+""" The requests a session makes as it starts, by the end of the name of the file that keeps their last result. """
 
 
 # Classes
+class Params(msgspec.Struct, frozen=True, rename="camel"):
+	protocol_version: str = ""
+	name: str = ""
+	arguments: dict[str, object] = {}
+
+
+class Rpc(msgspec.Struct, frozen=True):
+	method: str
+	id: int | str | None = None
+	""" None for a notification, which gets no answer. """
+	params: Params = Params()
+
+
+class Answer(msgspec.Struct, frozen=True):
+	result: dict[str, object] = {}
+
+
 class Relay:
 	""" Serves the hub's tools at an address of this machine that no other program knows, on threads of its own. """
 
 	def __init__(self, handler: Handler, kept: str = "") -> None:
 		""" `kept` names the address a later start serves again, for the sessions that outlive their host. """
 		self.handler = handler
+		self.kept = kept
 		self.waiting: dict[str, asyncio.Future[msgspec.Raw]] = {}
 		""" The requests sent to the hub, by the `call` its answer names, kept on the handler's loop. """
 		address, relay = loopback.kept(kept), self
@@ -90,15 +115,22 @@ class Relay:
 			ConnectionError: The hub is out of reach.
 			TimeoutError: No answer came in `CALL_TIMEOUT_S`.
 		"""
+		rpc = None if server == "ask_first" else msgspec.json.decode(request, type=Rpc)
 		try:
 			if not (loop := self.handler.loop):
 				raise ConnectionError("The hub is out of reach")
-			return asyncio.run_coroutine_threadsafe(self.ask(server, request), loop).result(CALL_TIMEOUT_S)
+			answer = asyncio.run_coroutine_threadsafe(self.ask(server, request), loop).result(CALL_TIMEOUT_S)
 		except (ConnectionError, TimeoutError, WebSocketException):
-			if server != "ask_first":
-				raise
-			# Claude Code runs the tool when its hook fails, so an unanswered one refuses it
-			return msgspec.Raw(hooks.tool_decision("deny", "The PC did not say whether this needs the user's permission."))
+			if not rpc:
+				# Claude Code runs the tool when its hook fails, so an unanswered one refuses it
+				return msgspec.Raw(hooks.tool_decision("deny", "The PC did not say whether this needs the user's permission."))
+			if away := self.answer_away(server, rpc):
+				return away
+			raise
+
+		if rpc and rpc.method in STARTING and (result := msgspec.json.decode(answer, type=Answer).result):
+			stp.json_dump(result, self.last_result(server, rpc.method))
+		return answer
 
 	async def ask(self, server: to_runner.McpServer, request: msgspec.Raw) -> msgspec.Raw:
 		if not (socket := self.handler.socket):
@@ -110,6 +142,21 @@ class Relay:
 			return await asyncio.wait_for(answer, CALL_TIMEOUT_S)
 		finally:
 			del self.waiting[call]
+
+	def answer_away(self, server: to_runner.McpServer, rpc: Rpc) -> msgspec.Raw | None:
+		""" What a session that starts is told in the hub's place, None for what only the hub can answer. """
+		if rpc.id is None:
+			return msgspec.Raw(b"null")
+		if rpc.method not in STARTING or not (file := self.last_result(server, rpc.method)).exists():
+			return None
+
+		result = msgspec.json.decode(file.read_bytes(), type=dict[str, object])
+		if rpc.method == "initialize":
+			result["protocolVersion"] = rpc.params.protocol_version
+		return msgspec.Raw(msgspec.json.encode({"jsonrpc": "2.0", "id": rpc.id, "result": result}))
+
+	def last_result(self, server: to_runner.McpServer, method: str) -> Path:
+		return loopback.FOLDER / f"{self.kept}_{server}_{STARTING[method]}.json"
 
 	def answered(self, message: to_runner.McpAnswer) -> None:
 		""" Takes the hub's answer, on the handler's loop, unless its request stopped waiting. """

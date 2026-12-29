@@ -288,7 +288,7 @@ class Machine:
 
 
 class Hub:
-	""" The hub at the other end of the connection, answering each request with the request it got. """
+	""" The hub at the other end of the connection, whose result for each request is the request it got. """
 
 	def __init__(self, relay: Relay) -> None:
 		self.relay = relay
@@ -296,29 +296,52 @@ class Hub:
 	async def send(self, message: str) -> None:
 		frame = to_hub.DECODER.decode(message)
 		assert isinstance(frame, to_hub.Mcp)
-		self.relay.answered(to_runner.McpAnswer(call=frame.call, answer=msgspec.Raw(b'{"echo": ' + bytes(frame.request) + b"}")))
+		self.relay.answered(to_runner.McpAnswer(call=frame.call, answer=msgspec.Raw(b'{"result": ' + bytes(frame.request) + b"}")))
+
+
+def post(url: str, body: bytes) -> tuple[int, bytes]:
+	try:
+		with urllib.request.urlopen(urllib.request.Request(url, data=body, method="POST")) as answer:
+			return answer.status, answer.read()
+	except urllib.error.HTTPError as error:
+		error.close()
+		return error.code, b""
 
 
 def test_the_relay_hands_a_sessions_request_to_the_hub_and_its_answer_back() -> None:
 	machine = Machine()
 	relay = Relay(machine)
+	call, hook = b'{"method": "tools/call", "id": 1}', f"{relay.url}/ask_first"
 
-	def post(body: bytes, url: str = relay.servers["maps"]["url"]) -> tuple[int, bytes]:
-		try:
-			with urllib.request.urlopen(urllib.request.Request(url, data=body, method="POST")) as answer:
-				return answer.status, answer.read()
-		except urllib.error.HTTPError as error:
-			error.close()
-			return error.code, b""
-
-	hook = f"{relay.url}/ask_first"
-	away, unasked = post(b'{"id": 1}'), post(b"{}", hook)
+	away, unasked = post(relay.url, call), post(hook, b"{}")
 	machine.socket = Hub(relay)
-	assert (away, post(b'{"id": 1}')) == ((503, b""), (200, b'{"echo": {"id": 1}}'))
+	assert (away, post(relay.url, call)) == ((503, b""), (200, b'{"result": ' + call + b"}"))
 	# Claude Code lets the call through when its hook fails
 	assert unasked[0] == 200 and json.loads(unasked[1])["hookSpecificOutput"]["permissionDecision"] == "deny"
-	assert post(b"{}", hook) == (200, b'{"echo": {}}')
-	assert post(b"{}", f"{relay.url}/other")[0] == 403
+	assert post(hook, b"{}") == (200, b'{"result": {}}')
+	assert post(f"{relay.url}/other", b"{}")[0] == 403
+	machine.loop.call_soon_threadsafe(machine.loop.stop)
+
+
+def test_a_session_that_starts_before_the_hub_is_reached_gets_the_tools_it_last_gave() -> None:
+	def request(method: str, number: int, version: str) -> bytes:
+		return json.dumps({"method": method, "id": number, "params": {"protocolVersion": version}}).encode()
+
+	machine = Machine()
+	relay = Relay(machine, "maps")
+	assert post(relay.url, request("tools/list", 1, "old"))[0] == 503
+	machine.socket = Hub(relay)
+	for method in ("initialize", "tools/list"):
+		post(relay.url, request(method, 1, "old"))
+
+	# As the machine boots again, its connection to the hub not open yet
+	machine.socket = None
+	booted = Relay(machine, "maps")
+	server, tools = (json.loads(post(booted.url, request(method, 2, "new"))[1]) for method in ("initialize", "tools/list"))
+	assert (server["id"], server["result"]["method"], server["result"]["protocolVersion"]) == (2, "initialize", "new")
+	assert (tools["id"], tools["result"]["method"]) == (2, "tools/list")
+	assert post(booted.url, b'{"method": "notifications/initialized"}') == (202, b"")
+	assert post(f"{booted.url}/clairechan", request("tools/list", 3, "new"))[0] == 503
 	machine.loop.call_soon_threadsafe(machine.loop.stop)
 
 
