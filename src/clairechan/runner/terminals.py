@@ -78,6 +78,8 @@ class Terminals:
 			if await asyncio.to_thread(swap.add):
 				slots = await asyncio.to_thread(swap.slots)
 		if slots is None:
+			# Without it, the accounts of the file go on by themselves
+			runner.pool.unlisted = False
 			return
 		self.listed_at = time.monotonic()
 		await self.take(runner, slots)
@@ -85,7 +87,8 @@ class Terminals:
 	async def take(self, runner: Runner, slots: list[Slot]) -> None:
 		""" Takes what claude-swap told of its accounts, and tells the hub what changed. """
 		pool = runner.pool
-		changed = pool.hold(slots)
+		before = pool.seat
+		changed, pool.unlisted = pool.hold(slots) or pool.unlisted, False
 		for slot, account in zip(slots, accounts_of(slots), strict=True):
 			at = slot.usage_fetched_at.timestamp() if slot.usage_fetched_at else 0.0
 			if (told := limits_of(slot, account.name)) is None:
@@ -94,7 +97,7 @@ class Terminals:
 				pool.update(account.name, told.used, told.resets, allowed=told.allowed, at=at)
 				await runner.send(to_hub.Event(conversation="", event=told))
 		if changed:
-			runner.changed()
+			runner.changed(before)
 
 	async def take_in(self, signed_in: list[Account]) -> None:
 		""" Has claude-swap hold the logins Claire signed in, which no agent runs on yet. """

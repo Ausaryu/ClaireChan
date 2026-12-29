@@ -71,6 +71,8 @@ class Pool:
 	""" The Claude account a runner's turns go to. """
 	swaps: bool = False
 	""" Whether claude-swap holds the Claude accounts of the machine, as on a runner. """
+	unlisted: bool = False
+	""" Whether it has yet to list them, as a runner starts: the seat waits, as its account is not known yet. """
 	terminals: list[Slot] = field(default_factory=list[Slot])
 	""" Those it holds, as it last listed them. """
 	resting: dict[str, float] = field(default_factory=dict[str, float])
@@ -231,7 +233,7 @@ class Pool:
 		The first seat given is no move. """
 		now, before = time.time(), self.seat.account
 		names, twin = self.rotating()
-		if not names:
+		if not names or self.unlisted:
 			return False
 		if before not in names:
 			before = next((name for name in (twin.get(before), self.preferred) if name in names), names[0])

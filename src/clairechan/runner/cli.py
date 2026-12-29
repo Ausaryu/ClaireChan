@@ -33,7 +33,7 @@ def main() -> None:
 		raise SystemExit(f"No hub URL in {SETTINGS}: run clairechan-setup --mode hub")
 	rules = Rules(settings.own_remotes, settings.never_copied, settings.private_tools)
 	pool = Pool.load().share_config()
-	pool.swaps = True
+	pool.swaps = pool.unlisted = True
 	runner = part("runner", Runner)(arguments.machine, arguments.model, pool, rules, permission_wait_s=settings.permission_wait_s)
 
 	def tell_models() -> None:

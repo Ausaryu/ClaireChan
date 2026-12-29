@@ -15,9 +15,10 @@ from clairechan.claude_code.swap import Slot, Used, Window
 from clairechan.conversations import accounts, logins
 from clairechan.conversations.accounts import Account, Pool
 from clairechan.conversations.logins import Login
-from clairechan.conversations.rotation import Rotation
+from clairechan.conversations.rotation import Rotation, Seat
 from clairechan.engines.codex_process import account_list
 from clairechan.hub.store import Store
+from clairechan.runner import limits
 from clairechan.runner.client import Runner
 from clairechan.runner.terminals import limits_of
 
@@ -139,6 +140,30 @@ def test_a_runner_hands_its_logins_over_once_and_keeps_no_copy_of_those_taken(
 	assert (tmp_path / "projects" / "site" / "a.jsonl").exists()
 	assert [account.name for account in Pool.load(accounts.FILE).accounts] == ["Mine"]
 	assert accounts.FILE.read_text().startswith("# Kept")
+
+
+def test_a_runner_that_starts_goes_on_with_the_account_it_was_on_which_only_claude_swap_tells(held: Swap) -> None:
+	async def started(runner: Runner) -> None:
+		following = asyncio.create_task(limits.follow(runner))
+		async with asyncio.timeout(5):
+			while runner.pool.unlisted:
+				await asyncio.sleep(0.01)
+		following.cancel()
+
+	limits.SEAT.write_bytes(msgspec.json.encode(Seat("max")))
+	runner = machine()
+	runner.pool.unlisted = True
+	limits.rotate(runner)
+	asyncio.run(started(runner))
+	assert runner.pool.seat.account == "max"
+	assert msgspec.json.decode(limits.SEAT.read_bytes(), type=Seat).account == "max"
+
+	held.active = 2
+	limits.SEAT.write_bytes(msgspec.json.encode(Seat("default")))
+	runner = machine()
+	runner.pool.unlisted = True
+	asyncio.run(started(runner))
+	assert msgspec.json.decode(limits.SEAT.read_bytes(), type=Seat).account in ("pro", "max")
 
 
 def test_an_agent_starts_on_the_folder_its_account_has_since_the_terminals_were_moved_by_hand(

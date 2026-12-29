@@ -14,6 +14,7 @@ from clairechan.claude_code import Choice, environment, instructions, stream, tr
 from clairechan.conversations.accounts import Account, Pool
 from clairechan.conversations.copies import Copies, Rules
 from clairechan.conversations.permission import ACTING_TOOLS
+from clairechan.conversations.rotation import Seat
 from clairechan.engines.codex_process import CodexProcess, account_list
 from clairechan.engines.engine import PROMPT, Engine, Told
 from clairechan.engines.process import Process
@@ -78,8 +79,8 @@ class Runner:
 		""" Called once on the runner's loop, before it first connects to the hub. """
 		self.following = [asyncio.create_task(limits.follow(self)), asyncio.create_task(tokens.follow(self))]
 
-	def changed(self) -> None:
-		limits.changed(self)
+	def changed(self, before: Seat) -> None:
+		limits.changed(self, before)
 
 	async def connected(self) -> None:
 		""" Sends the hub what it missed while it was out of reach. What it follows, it tells again. """
