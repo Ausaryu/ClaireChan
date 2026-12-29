@@ -89,6 +89,7 @@ def test_a_prompt_sent_after_an_account_was_picked_during_a_turn_waits_for_its_e
 	store.save(Conversation(id="c1", title="Menu", runner="pc", session="s1", account="pro"))
 	with client.websocket_connect(f"/ws/client?token={phone}") as user, runner(client, pc) as on_pc:
 		on_pc.send_json({"kind": "accounts", "names": ["pro", "max"]})
+		receive_until(user, "accounts")
 		user.send_json({"kind": "prompt", "conversation": "c1", "text": "Range."})
 		receive_until(on_pc, "prompt")
 		user.send_json({"kind": "model", "conversation": "c1", "account": "max"})
