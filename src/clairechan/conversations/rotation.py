@@ -133,13 +133,12 @@ def weekly_choice(readings: Mapping[str, Reading], seat: Seat, rotation: Rotatio
 def roomiest(readings: Mapping[str, Reading], seat: Seat, rotation: Rotation, now: float) -> str:
 	""" The account with the most room once the one in use is past the line, empty to stay. """
 	own = readings[seat.account]
-	unread = own.failures >= FAILURES
-	room = None if unread else own.room(now)
-	if (room is None and not unread) or (room is not None and 100.0 - room < rotation.at):
+	if not is_past(own, rotation, now):
 		return ""
 	# At its limits or not to be read, the account is left for any other that has room
-	escape = room is None or room <= 0
-	if not escape and now - seat.moved_at < COOLDOWN_S:
+	room = own.room(now) or 0.0
+	kept = room if room > 0 and own.failures < FAILURES else None
+	if kept is not None and now - seat.moved_at < COOLDOWN_S:
 		return ""
 
 	others = {
@@ -147,26 +146,27 @@ def roomiest(readings: Mapping[str, Reading], seat: Seat, rotation: Rotation, no
 		if name != seat.account and reading.failures < FAILURES and (left := reading.room(now)) is not None
 	}
 	spent = bool(others) and all(100.0 - left >= rotation.at for left in others.values())
-
-	def fits(left: float) -> bool:
-		if left <= 0:
-			return False
-		if escape or room is None:
-			return True
-		if spent:
-			return leads(left, room)
-		return 100.0 - left < rotation.at and left - room >= LEAD
-
-	fitting = {name: left for name, left in others.items() if fits(left)}
-	back = seat.left if seat.left in others and not escape and room is not None else ""
-	if back and room is not None:
-		recovered = has_recovered(readings[back], own, seat, rotation, now)
-		barred = not (recovered and leads(others[back], room))
-		if barred and not (recovered and fitting.keys() == {back}):
-			fitting.pop(back, None)
+	fitting = {name: left for name, left in others.items() if fits(left, kept, rotation.at, spent=spent)}
+	if kept is not None and seat.left in fitting and not (
+		(leads(others[seat.left], kept) or len(fitting) == 1) and has_recovered(readings[seat.left], own, seat, rotation, now)
+	):
+		del fitting[seat.left]
 	# Nothing tells how much room these have: the last resort
 	silent = next((name for name, reading in readings.items() if reading.silent and not reading.windows and name != seat.account), "")
 	return min(fitting, key=lambda name: (-fitting[name], readings[name].reset(now) if spent else 0.0), default=silent)
+
+
+def is_past(own: Reading, rotation: Rotation, now: float) -> bool:
+	""" Whether the account in use is past the line, or cannot be read. """
+	room = own.room(now)
+	return own.failures >= FAILURES or (room is not None and 100.0 - room >= rotation.at)
+
+
+def fits(left: float, room: float | None, at: int, *, spent: bool) -> bool:
+	""" Whether an account with `left` is worth leaving one with `room` for, None when that one must be left. """
+	if left <= 0 or room is None:
+		return left > 0
+	return leads(left, room) if spent else 100.0 - left < at and left - room >= LEAD
 
 
 def leads(left: float, room: float) -> bool:

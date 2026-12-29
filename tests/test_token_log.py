@@ -2,6 +2,7 @@
 # Imports
 import json
 import time
+from contextlib import closing
 from pathlib import Path
 from typing import Any
 
@@ -12,6 +13,7 @@ from waiting import eventually
 
 from clairechan.conversations.token_log import Spent, TokenLog
 from clairechan.hub.store import Store
+from clairechan.hub.store.database import STEPS
 
 
 # Functions
@@ -92,4 +94,15 @@ def test_the_hub_adds_up_the_machines_and_counts_a_conversation_that_moved_once(
 	assert page["total"] == {"answers": 4, "input": 0, "output": 35, "cache_read": 0, "cache_write": 0}
 	assert [(row["runner"], row["output"]) for row in page["machines"]] == [("server", 30), ("laptop", 5)]
 	assert [(row["day"], row["output"]) for row in page["days"]] == [(today, 35)]
+
+
+def test_a_hub_of_before_the_tokens_gains_their_table(tmp_path: Path) -> None:
+	path = tmp_path / "hub.db"
+	with closing(Store(path).db) as old, old:
+		old.execute("DROP TABLE tokens")
+		old.execute(f"PRAGMA user_version = {len(STEPS) - 1}")
+	store = Store(path)
+	with closing(store.db):
+		store.add_tokens("server", [Spent("codex", "c1", "2999-01-01", "gpt", 1, 2, 3, 4, 5)])
+		assert store.token_usage(0)["total"] == {"answers": 1, "input": 2, "output": 3, "cache_read": 4, "cache_write": 5}
 

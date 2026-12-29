@@ -31,12 +31,6 @@ CREATE TABLE IF NOT EXISTS agents (
 	cache_write INTEGER NOT NULL, at REAL NOT NULL
 );
 CREATE INDEX IF NOT EXISTS agents_by_time ON agents (at);
-CREATE TABLE IF NOT EXISTS tokens (
-	engine TEXT NOT NULL, session TEXT NOT NULL, day TEXT NOT NULL, model TEXT NOT NULL, runner TEXT NOT NULL,
-	answers INTEGER NOT NULL, input INTEGER NOT NULL, output INTEGER NOT NULL, cache_read INTEGER NOT NULL,
-	cache_write INTEGER NOT NULL, PRIMARY KEY (engine, session, day, model)
-) WITHOUT ROWID;
-CREATE INDEX IF NOT EXISTS tokens_by_day ON tokens (day);
 """
 IDEA_COLUMNS: str = (
 	"'id', id, 'parent', parent, 'title', title, 'collapsed', json(iif(collapsed, 'true', 'false')), 'color', color, "
@@ -107,6 +101,12 @@ STEPS: list[tuple[str, ...]] = [
 		"UPDATE round_tables SET data = json_set(data, '$.conclusion.settled', json('true')) "
 		"WHERE json_extract(data, '$.conclusion.word') <> '' "
 		"OR EXISTS (SELECT 1 FROM json_each(data, '$.conclusion.disagreements') WHERE json_extract(value, '$.decided') <> '')",
+	),
+	(
+		"CREATE TABLE IF NOT EXISTS tokens (engine TEXT NOT NULL, session TEXT NOT NULL, day TEXT NOT NULL, model TEXT NOT NULL, "
+		"runner TEXT NOT NULL, answers INTEGER NOT NULL, input INTEGER NOT NULL, output INTEGER NOT NULL, "
+		"cache_read INTEGER NOT NULL, cache_write INTEGER NOT NULL, PRIMARY KEY (engine, session, day, model)) WITHOUT ROWID",
+		"CREATE INDEX IF NOT EXISTS tokens_by_day ON tokens (day)",
 	),
 ]
 """ The statements that bring the schema from a version to the next, one transaction each, `PRAGMA user_version` being the number
