@@ -4,9 +4,18 @@ import sys
 from collections.abc import Callable
 from functools import partial
 
-from PySide6.QtCore import QPoint, QRect, QSize
+from PySide6.QtCore import QPoint, QRect, QSize, QTimer
 from PySide6.QtGui import QCursor, QGuiApplication
 from PySide6.QtWidgets import QMenu, QSystemTrayIcon
+
+if sys.platform != "win32":
+	from clairechan.linux import tray_clicks
+
+# Constants
+ICON_PX: int = 24
+""" The side of an icon in the panel, about. """
+TOLD_MS: int = 50
+""" How long the watch of the session bus may take to tell where a click was, after Qt told of the click. """
 
 
 # Functions
@@ -16,7 +25,10 @@ def wire(tray: QSystemTrayIcon, toggle_by: Callable[[QRect], None], quit_app: Ca
 
 	def on_activated(reason: QSystemTrayIcon.ActivationReason) -> None:
 		if reason in (QSystemTrayIcon.ActivationReason.Trigger, QSystemTrayIcon.ActivationReason.Context):
-			toggle()
+			if sys.platform == "win32":
+				toggle()
+			else:
+				QTimer.singleShot(TOLD_MS, tray, toggle)
 
 	tray.activated.connect(on_activated)
 	if sys.platform != "win32":
@@ -26,13 +38,19 @@ def wire(tray: QSystemTrayIcon, toggle_by: Callable[[QRect], None], quit_app: Ca
 		menu.addAction("Quit", quit_app)
 		tray.setContextMenu(menu)
 		tray.destroyed.connect(menu.deleteLater)
+		tray_clicks.watch()
 
 
 def toggle_menu(tray: QSystemTrayIcon, toggle_by: Callable[[QRect], None]) -> None:
-	""" Opens the menu by the icon, or closes it, by the cursor or the panel where the system tells no place for the icon. """
+	""" Opens the menu by the icon, or closes it, where Qt tells no place for the icon. """
 	icon = tray.geometry()
 	if not icon.isValid():
-		icon = QRect(QCursor.pos() if sys.platform == "win32" else panel_end(), QSize(1, 1))
+		if sys.platform == "win32":
+			icon = QRect(QCursor.pos(), QSize(1, 1))
+		elif tray_clicks.LAST:
+			icon = QRect(QPoint(*tray_clicks.LAST[0]), QSize(ICON_PX, ICON_PX))
+		else:
+			icon = QRect(panel_end(), QSize(1, 1))
 	toggle_by(icon)
 
 
