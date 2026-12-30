@@ -104,7 +104,9 @@ class CodexProcess(Engine[protocol.Message]):
 	async def open_thread(self) -> None:
 		""" Only a missing thread starts a new conversation. A locked one must not fork silently. """
 		params = await asyncio.to_thread(self.parameters)
-		response = await self.call("thread/resume", params | {"threadId": self.session}) if self.session else None
+		# Its turns come on one line otherwise, longer than `LINE_LIMIT` once the thread holds many pictures
+		resumed = params | {"threadId": self.session, "excludeTurns": True}
+		response = await self.call("thread/resume", resumed) if self.session else None
 		self.resumed = bool(response and not response.error)
 		if not response or response.error:
 			if response and not protocol.missing_thread(response.error):

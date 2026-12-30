@@ -414,6 +414,16 @@ def test_codex_usage_stays_with_the_caller_after_a_focus_change(codex: Headless)
 	assert "five_hour: 37%" in session_call(session, "plan_usage")
 
 
+def test_codex_resumes_a_thread_without_its_turns_whose_pictures_outgrow_a_line(codex: Headless) -> None:
+	codex.core.type("Hello")
+	eventually(lambda: "reply Codex: Hello" in codex.told(), "the reply")
+	codex.core.on_message(to_core.RestartSession())
+	codex.core.type("Again")
+	eventually(lambda: "reply Codex: Again" in codex.told(), "the reply of the thread resumed")
+	sent = [json.loads(line) for line in codex.seen.read_text(encoding="utf-8").splitlines()]
+	assert [row["params"]["excludeTurns"] for row in sent if row.get("method") == "thread/resume"] == [True]
+
+
 def test_her_face_shows_what_codex_says_during_a_turn(codex: Headless) -> None:
 	codex.core.type("Hello")
 	eventually(lambda: "reply Codex: Hello" in codex.told(), "the reply")
