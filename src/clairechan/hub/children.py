@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 import msgspec
 from stouputils.typing import JsonDict
 
-from clairechan.hub import accounts, deliveries, from_client, live_view, placement, runners, to_client
+from clairechan.hub import accounts, deliveries, from_client, live_view, placement, plugins, runners, to_client
 from clairechan.hub.store import CHILD_STATES, UNTOLD, Conversation, Store
 from clairechan.hub.store.prompts import DONE, SENT, TAKEN, Prompt
 from clairechan.hub_protocol import steps, to_hub, to_runner
@@ -138,6 +138,8 @@ async def tell_steps(hub: Hub, conversation: Conversation, added: Iterable[to_cl
 		await hub.broadcast(to_client.frame(conversation.id, kind, fields))
 		if kind == "reply" and hub.notifications:
 			hub.notifications.on_reply(conversation.id, str(event.get("text", "")))
+		if kind == "tool":
+			await plugins.follow(hub, conversation.id, msgspec.convert(event, to_hub.Tool))
 
 
 async def follow_asks(hub: Hub, runner: str, message: to_hub.Child) -> None:

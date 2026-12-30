@@ -132,6 +132,19 @@ def test_a_plugin_learns_which_conversation_called_its_tool_and_stands_beside_it
 		assert client.get("/api/plugins", headers=paired).json()[0]["beside"] == [conversation.id]
 
 
+def test_a_plugin_learns_that_a_sister_session_called_its_tool(client: TestClient, store: Store) -> None:
+	paired = {"Authorization": f"Bearer {store.pair('phone', 'client')}"}
+	phone = store.pair("tablet", "client")
+	with runner(client, store.pair("server", "runner")) as socket, client.websocket_connect(f"/ws/client?token={phone}") as page:
+		send(socket, to_hub.Child(conversation="child-ab12", title="Tests", state="running", session="s1", events=[
+			{"kind": "prompt", "text": "Write to Antoine"},
+			{"kind": "tool", "tool": "mcp__maps__greet", "input": {"who": "Antoine"}},
+			{"kind": "reply", "text": "Done."},
+		]))
+		receive_until(page, "conversation")
+		assert client.get("/api/plugins", headers=paired).json()[0]["beside"] == ["child-ab12"]
+
+
 def test_a_plugin_tells_a_conversation_and_learns_it_is_gone(client: TestClient, store: Store) -> None:
 	plugin = client.app.state.hub.plugins["example"]  # pyright: ignore[reportAttributeAccessIssue]
 	conversation = store.create("The server")
