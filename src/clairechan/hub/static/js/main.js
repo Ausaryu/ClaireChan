@@ -25,6 +25,7 @@ import { showMap, showMaps, wireMaps } from "./maps/page.js";
 import { showLive, wireLive } from "./live/page.js";
 import { showTables, wireTables } from "./tables/page.js";
 import { wireBack } from "./back.js";
+import { editHeader } from "./retitle.js";
 import { leavePlugin, openPath, showPlugin } from "./plugins.js";
 
 const UPDATE_CHECK_MS = 5 * 60 * 1000;
@@ -118,6 +119,7 @@ function wire() {
 	$("promote").onclick = () => send({ kind: "promote", conversation: state.current }) || notice(t("noConnection"));
 	$("pin").onclick = () => pin(state.conversations.get(state.current));
 	$("rename").onclick = () => rename(state.conversations.get(state.current));
+	$("title").ondblclick = editHeader;
 	$("listen").onclick = () => send({ kind: "voice", conversation: state.voice === state.current ? "" : state.current });
 	$("delete").onclick = () => remove(state.conversations.get(state.current));
 	$("more").onclick = (event) => {

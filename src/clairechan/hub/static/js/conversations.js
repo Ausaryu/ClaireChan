@@ -19,6 +19,7 @@ import { nameTab, visited } from "./address.js";
 import { post, settle } from "./outbox.js";
 import { renderAwaiting, seen, terminalSection } from "./overview.js";
 import { showTables } from "./tables/page.js";
+import { editRow, editedIn, leaveTitle, secondClick } from "./retitle.js";
 
 // A child session Claire started in the background: read only, told by the PC as it runs, then ends or fails
 const CHILD_STATES = { running: "childRunning", done: "childDone", failed: "childFailed" };
@@ -98,6 +99,7 @@ export async function open(id, through = 0, how) {
 
 // The same behind the page or the drawer that is open
 export async function show(id, through = 0) {
+	leaveTitle(id);
 	state.current = id;
 	state.opening = "";
 	save(CURRENT_KEY, id);
@@ -285,7 +287,7 @@ function conversationItem(conversation) {
 	}
 	if (state.unread.has(conversation.id)) meta.append(element("span", "unread", t("fresh")));
 	item.append(meta);
-	item.onclick = () => open(conversation.id);
+	item.onclick = (event) => (secondClick(conversation.id, event) ? editRow(conversation, item) : open(conversation.id));
 	return item;
 }
 
@@ -319,6 +321,7 @@ function childSection(children) {
 const newest = (a, b) => b.updated - a.updated;
 
 function renderChildren() {
+	if (editedIn($("children"))) return;
 	const children = [...state.conversations.values()].filter((item) => item.child && !item.top_at).sort(newest);
 	$("children").replaceChildren(...(children.length ? childSection(children) : []), ...terminalSection());
 }
@@ -328,8 +331,8 @@ export function renderList() {
 	// In the order they were pinned, so that each keeps its place, sister sessions among them
 	const pinned = items.filter((item) => item.top_at).sort((a, b) => a.top_at - b.top_at);
 	const others = items.filter((item) => !item.top_at && !item.child).sort(newest);
-	// A row under the finger is not replaced: the list is drawn again once it is lifted
-	if (!$("list").querySelector(".swipe-row.dragging")) {
+	// A row under the finger or being renamed is not replaced: the list is drawn again afterwards
+	if (!$("list").querySelector(".swipe-row.dragging") && !editedIn($("list"))) {
 		$("list").replaceChildren(...pinnedRows(pinned, conversationItem), ...dayRows(others, conversationItem));
 	}
 	renderChildren();
