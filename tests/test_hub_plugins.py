@@ -31,12 +31,19 @@ class Example(plugins.HubPlugin):
 	title = "Example"
 	static = Path(__file__).parent
 	tools = {"greet": Greet, "confirm_greet": Greet}  # noqa: RUF012
+	calls: tuple[tuple[str, dict[str, object], str], ...] = ()
 
 	def routes(self, router: APIRouter) -> None:
 		router.add_api_route("/state", lambda: {"ok": True})
 
 	async def waiting(self) -> list[plugins.Waiting]:
 		return [plugins.Waiting("A review", "#1", "/reviews/1")]
+
+	def beside(self) -> list[str]:
+		return [conversation for _name, _arguments, conversation in self.calls]
+
+	async def called(self, name: str, arguments: dict[str, object], conversation: str) -> None:
+		self.calls = (*self.calls, (name, arguments, conversation))
 
 	async def call(self, name: str, arguments: msgspec.Struct, machine: str) -> str:
 		assert isinstance(arguments, Greet)
@@ -107,3 +114,27 @@ def test_a_conversation_a_plugin_starts_is_marked_as_its_own_and_does_not_wait_f
 	made = asyncio.run(plugin.host.converse("Review", "Read it"))
 	assert (held := store.conversation(made)) and held.plugin == "example"
 	assert hub.glance.why(made, to_hub.Reply(text="Done."), alone=not held.plugin) is None
+
+
+def test_a_plugin_learns_which_conversation_called_its_tool_and_stands_beside_it(client: TestClient, store: Store) -> None:
+	conversation = store.create("The server")
+	paired = {"Authorization": f"Bearer {store.pair('phone', 'client')}"}
+	phone = store.pair("tablet", "client")
+	with runner(client, store.pair("server", "runner")) as socket, client.websocket_connect(f"/ws/client?token={phone}") as page:
+		conversation.runner = "server"
+		store.save(conversation)
+		for tool in ("Read", "mcp__maps__greet"):
+			send(socket, to_hub.Event(conversation=conversation.id, event=to_hub.Tool(tool=tool, input={"who": "Antoine"})))
+		send(socket, to_hub.Event(conversation=conversation.id, event=to_hub.Reply(text="Done.")))
+		while receive_until(page, "event")["event"]["kind"] != "reply":
+			pass
+		assert client.get("/api/plugins", headers=paired).json()[0]["beside"] == [conversation.id]
+
+
+def test_a_plugin_tells_a_conversation_and_learns_it_is_gone(client: TestClient, store: Store) -> None:
+	plugin = client.app.state.hub.plugins["example"]  # pyright: ignore[reportAttributeAccessIssue]
+	conversation = store.create("The server")
+	assert asyncio.run(plugin.host.tell(conversation.id, "Antoine answered"))
+	assert [prompt.text for prompt in store.prompts(conversation.id)] == ["Antoine answered"]
+	assert not asyncio.run(plugin.host.tell("gone", "Antoine answered"))
+

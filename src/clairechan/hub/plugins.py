@@ -8,6 +8,8 @@ A package declares, in the `clairechan.hub` group of its entry points, a subclas
 	example = "my_package.hub:Example"
 
 Its tab is the ES module `tab.js` of its `static` folder, whose `mount(root, claire)` fills the page, with `tab.css` beside it.
+Its `beside(root, claire)` fills the panel beside each conversation `HubPlugin.beside` names, and gives the `show(conversation)`
+the page calls each time the plugin has news.
 Its routes are under `/api/plugins/<name>/`, which only a paired client reaches. Its tools are offered to every session,
 next to those of the mind maps. One whose name starts with `confirm_` runs only once the user said so, by voice or by hand.
 `Host` is what it may do with the hub.
@@ -16,7 +18,8 @@ next to those of the mind maps. One whose name starts with `confirm_` runs only 
 import asyncio
 import contextlib
 import logging
-from collections.abc import AsyncGenerator, Callable
+import re
+from collections.abc import AsyncGenerator, Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -33,6 +36,7 @@ from clairechan.hub import clients, deliveries, from_client, to_client
 from clairechan.hub.push import notification
 from clairechan.hub.round_table import course, seats
 from clairechan.hub.store import Device
+from clairechan.hub_protocol import to_hub, to_runner
 
 if TYPE_CHECKING:
 	from clairechan.hub.server import Hub
@@ -42,6 +46,8 @@ LOG: logging.Logger = logging.getLogger("clairechan.hub")
 GROUP: str = "clairechan.hub"
 ORIGIN: str = "plugin"
 """ Who writes the prompts of a plugin, as the history of a conversation tells it. """
+TOOL: re.Pattern[str] = re.compile(r"(?:__|\.)maps(?:__|\.)(\w+)$")
+""" A tool of the hub as Claude Code, then Codex, name it. """
 CONFIRMED: str = "confirm_"
 """ The start of the name of a tool that runs only once the user said so. """
 TURN_POLL_S: float = 1.0
@@ -93,6 +99,16 @@ class HubPlugin:
 		return []
 
 	@stp.hook
+	def beside(self) -> list[str]:
+		""" The conversations its panel stands beside. """
+		return []
+
+	@stp.hook
+	async def called(self, name: str, arguments: dict[str, object], conversation: str) -> None:
+		""" A conversation called one of its `tools`, which `call` answers without knowing whose it is, before or after this.
+		The long values of the arguments come cut. """
+
+	@stp.hook
 	async def call(self, name: str, arguments: msgspec.Struct, machine: str) -> str:
 		""" What one of its `tools` answers to a session of `machine`. A `ValueError` tells the session it failed. """
 		raise ValueError(f"{self.name} has no tool {name}")
@@ -131,6 +147,13 @@ class Host:
 		await deliveries.keep(self.hub, made, prompt, origin=ORIGIN)
 		await deliveries.advance(self.hub, made.id)
 		return made.id
+
+	async def tell(self, conversation: str, prompt: str, images: Sequence[to_runner.Picture] = ()) -> bool:
+		""" Gives `prompt` and its `images` to a conversation, once its turn ends, and says whether it is still there. """
+		if known := self.hub.store.conversation(conversation):
+			await deliveries.keep(self.hub, known, prompt, images, origin=ORIGIN)
+			await deliveries.advance(self.hub, known.id)
+		return known is not None
 
 	async def turn(self, conversation: str) -> Ending:
 		""" Waits for the turn of a conversation to end, however long its prompt waits for its machine. """
@@ -223,7 +246,7 @@ def add_plugins(app: FastAPI, authorize: Callable[[HTTPConnection, str], Device 
 		return JSONResponse([
 			{
 				"name": plugin.name, "title": plugin.title, "icon": plugin.icon,
-				"waiting": msgspec.to_builtins(await waiting_of(plugin)),
+				"waiting": msgspec.to_builtins(await waiting_of(plugin)), "beside": plugin.beside(),
 			}
 			for plugin in hub.plugins.values() if plugin.static
 		])
@@ -233,6 +256,15 @@ def add_plugins(app: FastAPI, authorize: Callable[[HTTPConnection, str], Device 
 		plugin.routes(router)
 		app.include_router(router)
 
+
+async def follow(hub: Hub, conversation: str, event: to_hub.Events) -> None:
+	""" Tells a plugin which conversation called its tool, as a step of a machine names it. """
+	if isinstance(event, to_hub.Tool) and (named := TOOL.search(event.tool)) and (plugin := tool_of(hub, named[1])):
+		try:
+			await plugin.called(named[1], event.input, conversation)
+		# The history goes on without the plugin
+		except Exception:
+			LOG.warning("The plugin %s did not follow a call of its tool", plugin.name, exc_info=True)
 
 
 async def call(hub: Hub, plugin: HubPlugin, name: str, raw: dict[str, object], machine: str) -> str:

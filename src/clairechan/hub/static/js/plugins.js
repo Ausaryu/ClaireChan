@@ -8,14 +8,16 @@ import { api, reason } from "./hub.js";
 import { nameTab, visited } from "./address.js";
 import { open, renderPluginTalks, showPage } from "./conversations.js";
 import { notice } from "./thread.js";
+import { placeContext } from "./context.js";
+import { refreshBeside } from "./beside.js";
 
 const REFRESH_MS = 30_000;
 
 /** @typedef {{title: string, detail: string, path: string}} Waiting */
-/** @typedef {{name: string, title: string, icon: string, waiting: Waiting[]}} Plugin */
+/** @typedef {{name: string, title: string, icon: string, waiting: Waiting[], beside: string[]}} Plugin */
 
 /** @type {Map<string, Plugin>} */
-const plugins = new Map();
+export const plugins = new Map();
 /** @type {Map<string, Promise<{show?: (path: string) => void, hide?: () => void}>>} The tabs mounted, by name */
 const mounted = new Map();
 /** @type {PromiseWithResolvers<void>} Resolved once the hub listed its plugins */
@@ -35,9 +37,22 @@ export async function loadPlugins() {
 		}
 		listed.resolve();
 		render();
+		placeContext();
+		refreshBeside();
 	} catch { /* asked again at the next refresh */ }
 	clearTimeout(timer);
 	timer = setTimeout(() => { if (!document.hidden) loadPlugins(); else timer = setTimeout(loadPlugins, REFRESH_MS); }, REFRESH_MS);
+}
+
+/** @param {Plugin} plugin */
+export function drawn(plugin) {
+	const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+	svg.setAttribute("viewBox", "0 0 24 24");
+	svg.setAttribute("aria-hidden", "true");
+	const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+	path.setAttribute("d", plugin.icon);
+	svg.append(path);
+	return svg;
 }
 
 /** @param {Plugin} plugin */
@@ -47,12 +62,7 @@ function addButton(plugin) {
 	button.dataset.view = `p:${plugin.name}`;
 	button.title = plugin.title;
 	button.setAttribute("aria-label", plugin.title);
-	const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-	svg.setAttribute("viewBox", "0 0 24 24");
-	svg.setAttribute("aria-hidden", "true");
-	const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-	path.setAttribute("d", plugin.icon);
-	svg.append(path);
+	const svg = drawn(plugin);
 	button.append(svg, element("span", "plugin-badge"));
 	button.onclick = () => showPlugin(plugin.name);
 	$("views").querySelector('[data-view="consumption"]').before(button);
@@ -118,11 +128,22 @@ function mount(name) {
 	const root = element("div", "plugin-root");
 	root.id = `plugin-${name}`;
 	$("plugin-body").append(root);
-	const style = element("link");
-	style.rel = "stylesheet";
-	style.href = `/plugins/${name}/tab.css`;
-	document.head.append(style);
-	const made = import(`/plugins/${name}/tab.js`).then((module) => module.mount(root, {
+	const made = loaded(name).then(({ module, claire }) => module.mount(root, claire) || {});
+	mounted.set(name, made);
+	return made;
+}
+
+// The module of a plugin, with what the page gives it
+/** @param {string} name */
+export async function loaded(name) {
+	const href = `/plugins/${name}/tab.css`;
+	if (!document.querySelector(`link[href="${href}"]`)) {
+		const style = element("link");
+		style.rel = "stylesheet";
+		style.href = href;
+		document.head.append(style);
+	}
+	const claire = {
 		/** @type {(path: string, init?: RequestInit) => Promise<Response>} */
 		api: (path, init) => api(`/api/plugins/${name}${path}`, init),
 		/** @param {string} conversation */
@@ -136,9 +157,8 @@ function mount(name) {
 		notice,
 		reason,
 		changed: loadPlugins,
-	}) || {});
-	mounted.set(name, made);
-	return made;
+	};
+	return { module: await import(`/plugins/${name}/tab.js`), claire };
 }
 
 export function leavePlugin() {

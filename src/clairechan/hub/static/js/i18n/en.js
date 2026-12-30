@@ -401,6 +401,7 @@ export const en = {
 	fromAnotherSession: "From another session",
 	fromTask: "Background task",
 	fromChild: "Sister session",
+	fromPlugin: "Extension",
 	toldAgain: "Cut turn taken up again",
 	childSessions: "Sister sessions",
 	childSession: "Sister session",

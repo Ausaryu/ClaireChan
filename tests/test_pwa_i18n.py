@@ -100,6 +100,8 @@ const ROOMY = { matches: true };
 let asked = 0;
 const placeShell = () => false;
 const hideShell = () => false;
+const placeBeside = () => false;
+const hideBeside = () => false;
 const refreshContext = () => { asked += 1; };
 const state = { current: "a", page: "", contextChoice: {} };
 const seen = [];

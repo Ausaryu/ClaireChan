@@ -26,6 +26,7 @@ import { showLive, wireLive } from "./live/page.js";
 import { showTables, wireTables } from "./tables/page.js";
 import { wireBack } from "./back.js";
 import { editHeader } from "./retitle.js";
+import { wireBeside } from "./beside.js";
 import { leavePlugin, openPath, showPlugin } from "./plugins.js";
 
 const UPDATE_CHECK_MS = 5 * 60 * 1000;
@@ -61,6 +62,10 @@ function swipedPanel(direction) {
 	if (!$("shell-panel").hidden) {
 		const settle = (/** @type {boolean} */ shown) => { if (!shown) toggleShell(); };
 		return direction > 0 ? { panel: $("shell-panel"), settle, opening: false } : null;
+	}
+	if (!$("plugin-panel").hidden) {
+		const settle = (/** @type {boolean} */ shown) => { if (!shown) $("close-plugin-panel").click(); };
+		return direction > 0 ? { panel: $("plugin-panel"), settle, opening: false } : null;
 	}
 	const context = { panel: $("context"), settle: (/** @type {boolean} */ shown) => { if (contextOpen() !== shown) toggleContext(); } };
 	if (!$("context").hidden) return direction > 0 ? { ...context, opening: false } : null;
@@ -115,6 +120,7 @@ function wire() {
 
 	$("tasks").onclick = () => showTasks(state.current);
 	wireShell();
+	wireBeside();
 	$("session-messages").onclick = () => showMessages(state.current);
 	$("promote").onclick = () => send({ kind: "promote", conversation: state.current }) || notice(t("noConnection"));
 	$("pin").onclick = () => pin(state.conversations.get(state.current));

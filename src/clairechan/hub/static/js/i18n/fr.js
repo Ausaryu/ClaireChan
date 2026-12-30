@@ -401,6 +401,7 @@ export const fr = {
 	fromAnotherSession: "D'une autre session",
 	fromTask: "Tâche de fond",
 	fromChild: "Session sœur",
+	fromPlugin: "Extension",
 	toldAgain: "Tour coupé, repris",
 	childSessions: "Sessions sœurs",
 	childSession: "Session sœur",

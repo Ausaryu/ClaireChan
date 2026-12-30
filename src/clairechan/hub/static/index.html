@@ -99,6 +99,7 @@
 						<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7l5 5-5 5M12 18h7"/></svg>
 						<span data-i18n="shell">Terminal</span>
 					</button>
+					<span class="beside-buttons" id="beside-buttons"></span>
 					<button class="icon small" id="session-messages" type="button" aria-label="Messages between sessions" title="Messages between sessions" data-i18n-aria-label="sessionMessages" data-i18n-title="sessionMessages" hidden>
 						<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h12v8H8l-3 3v-3H3zM18 9h3v8h-2v3l-3-3H9v-2"/></svg>
 						<span data-i18n="sessionMessages">Messages between sessions</span>
@@ -522,6 +523,15 @@
 			</header>
 			<div class="shell-screen" id="shell-screen"></div>
 			<div class="shell-keys" id="shell-keys"></div>
+		</aside>
+		<aside class="side plugin-panel" id="plugin-panel" aria-labelledby="plugin-panel-title" hidden>
+			<header class="bar side-head">
+				<h2 id="plugin-panel-title"></h2>
+				<button class="icon small" id="close-plugin-panel" type="button" aria-label="Close" title="Close" data-i18n-aria-label="close" data-i18n-title="close">
+					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+				</button>
+			</header>
+			<div class="plugin-panel-body" id="plugin-panel-body"></div>
 		</aside>
 		<aside class="side" id="context" aria-labelledby="context-title" hidden>
 			<header class="bar side-head">

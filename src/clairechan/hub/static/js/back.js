@@ -10,6 +10,7 @@ import { showPage } from "./conversations.js";
 const LAYERS = [
 	["#more-menu.open", () => $("more").click()],
 	["#drawer.open", closeDrawer],
+	["#plugin-panel:not([hidden])", () => $("close-plugin-panel").click()],
 	["#context:not([hidden])", () => $("close-context").click()],
 	["#maps:not([hidden]) #map-style:not([hidden])", () => { $("map-style").hidden = true; }],
 	["#maps:not([hidden]) #map-hint:not([hidden])", () => $("map-hint-end").click()],

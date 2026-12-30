@@ -531,6 +531,12 @@ time.at {
 .shell-keys { display: none; gap: 6px; padding: 8px; }
 .shell-keys button { flex: 1; min-height: 40px; border: 1px solid var(--line); border-radius: 10px; background: var(--raised); color: var(--text); font: inherit; font-size: 0.85rem; }
 @media (hover: none) { .shell-keys { display: flex; } }
+/* What a plugin shows beside a conversation, and its buttons, which are laid out as those around them */
+.plugin-panel { width: 360px; }
+.plugin-panel-body { flex: 1; min-height: 0; }
+.plugin-panel-body > * { height: 100%; }
+.plugin-panel-body > [hidden] { display: none; }
+.beside-buttons { display: contents; }
 /* Laid out as Claude's own Context panel: a small title, then compact rows in a small font */
 .assistant-toggle {
 	flex: none;
