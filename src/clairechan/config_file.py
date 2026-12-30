@@ -70,6 +70,7 @@ class Settings(msgspec.Struct, frozen=True, kw_only=True):
 	fps: str
 	trusted_folders: tuple[str, ...]
 	push_to_talk: tuple[int, ...]
+	push_to_talk_mutes: tuple[str, ...]
 	wake_phrase: bool
 	remote_control: bool
 	rtk: bool

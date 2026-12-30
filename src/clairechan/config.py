@@ -144,6 +144,8 @@ class Config:
 	""" Folders where she has Claude Code trust a project before starting a session in it. """
 	push_to_talk: tuple[int, ...]
 	""" Virtual keys held together to speak to her without the wake phrase, empty for none. """
+	push_to_talk_mutes: tuple[str, ...]
+	""" Applications whose microphone is muted while those keys are held, by a part of their names, on Linux only. """
 	wake_phrase: bool
 	""" Whether she listens for the wake phrase, which `push_to_talk` keys alone replace when it is false. """
 	remote_control: bool
@@ -251,6 +253,7 @@ class Config:
 			fps=file.fps,
 			trusted_folders=tuple(Path(folder) for folder in file.trusted_folders),
 			push_to_talk=file.push_to_talk,
+			push_to_talk_mutes=tuple(filter(None, file.push_to_talk_mutes)),
 			wake_phrase=file.wake_phrase,
 			remote_control=file.remote_control,
 			rtk=file.rtk,

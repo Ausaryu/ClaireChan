@@ -33,6 +33,7 @@ The app runs on a desktop with the portals of `xdg-desktop-portal`, and was trie
 
 - The desktop itself asks you to agree to her shortcuts, once, as Wayland lets no program read the keyboard of the others. It also asks before her first screenshot.
 - A side button of the mouse, from the fourth, may be a shortcut too, alone or with other side buttons. The desktop does not watch those, so she reads the mouse herself, once `deploy/70-clairechan-mouse.rules` lets you: its header gives the command. The button keeps what it does elsewhere, such as going back in a browser.
+- A call such as Discord's sees no key of yours while its window is not in front. `push_to_talk_mutes = ["Discord"]` closes its microphone while you hold her keys.
 - The microphone is open only while you hold the keys when `wake_phrase = false`.
 - She types your dictations through `/dev/uinput`, which your user must be able to write to.
 - She reads and presses in the other applications through their accessibility. Chromium and Electron ones may need `gsettings set org.gnome.desktop.interface toolkit-accessibility true`, then to be started again.

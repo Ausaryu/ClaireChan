@@ -266,6 +266,10 @@ def run() -> None:
 		target=push_to_talk.watch,
 		args=(lambda: listener.config.push_to_talk, listener.holding, listener.ctrl_held, listener.press), daemon=True,
 	).start()
+	if sys.platform != "win32":
+		from clairechan.linux import muting
+		muted = (listener.holding, lambda: listener.config.push_to_talk_mutes)
+		threading.Thread(target=muting.follow, args=muted, daemon=True).start()
 	# Its waits for the session and Whisper would otherwise freeze the app until they are done
 	threading.Thread(target=report_ready, args=(core.focused(), listener, face), daemon=True).start()
 	# A transcription the last run left unstopped, once Whisper is loaded so it is not loaded twice

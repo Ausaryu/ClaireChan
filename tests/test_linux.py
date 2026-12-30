@@ -1,5 +1,6 @@
 """ What the PC app does of Linux: its keys, its files, the programs it starts and the terminal her sessions are typed into. """
 # Imports
+import json
 import sys
 import time
 from pathlib import Path
@@ -15,7 +16,7 @@ from clairechan.claude_code.pty import spawn
 from clairechan.face.actions.desktop import consent
 from clairechan.face.tray import startup
 from clairechan.hub_protocol.to_runner import Dropped
-from clairechan.linux import files, keys, mouse, programs, shortcuts, typing
+from clairechan.linux import files, keys, mouse, muting, programs, shortcuts, typing
 from clairechan.voice import dictation, mixer, push_to_talk
 
 
@@ -54,6 +55,23 @@ def test_a_side_button_of_the_mouse_is_a_shortcut_and_ctrl_asks_for_dictation(mo
 	assert not push_to_talk.ctrl_down()
 	down |= {29}
 	assert push_to_talk.ctrl_down()
+
+
+def test_a_call_does_not_hear_what_the_user_tells_her(monkeypatch: pytest.MonkeyPatch) -> None:
+	calls: list[tuple[str, ...]] = []
+
+	def pactl(*arguments: str) -> str:
+		calls.append(arguments)
+		return json.dumps([
+			{"index": index, "mute": mute, "properties": {"application.process.binary": program}}
+			for index, mute, program in ((1, False, "Discord"), (2, True, "Discord"), (3, False, "firefox"))
+		])
+
+	monkeypatch.setattr(muting, "pactl", pactl)
+	assert muting.mute(()) == [] == calls
+	muted = muting.mute(("discord",))
+	muting.unmute(muted)
+	assert calls[1:] == [("set-source-output-mute", "1", "1"), ("set-source-output-mute", "1", "0")]
 
 
 def test_a_dictation_is_typed_once_its_keys_are_let_go(monkeypatch: pytest.MonkeyPatch) -> None:
