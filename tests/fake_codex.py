@@ -61,6 +61,9 @@ def turn(number: object, start: TurnStart) -> None:
 		interrupted: dict[str, object] = {"id": "tu1", "status": "interrupted", "error": None, "items": []}
 		write({"method": "turn/completed", "params": {"threadId": THREAD, "turn": interrupted}})
 		return
+	summary = ["**Reading the files**", "**Running the tests**"]
+	write({"method": "item/completed", "params": {"item": {"type": "reasoning", "summary": [], "content": []}, **about}})
+	write({"method": "item/completed", "params": {"item": {"type": "reasoning", "summary": summary, "content": []}, **about}})
 	write({"method": "item/completed", "params": {"item": message("Je regarde.", "commentary"), "threadId": THREAD, "turnId": "tu1"}})
 	text = joined(text, begun)
 

@@ -14,6 +14,7 @@ from stouputils.typing import JsonDict
 from clairechan.claude_code.partial import Piece
 from clairechan.claude_code.queued import Read
 from clairechan.claude_code.stream import Asked, Event, Finished, Image, Limits, Said
+from clairechan.claude_code.thinking import Thought
 from clairechan.claude_code.usage import Measured
 from clairechan.codex.shell import unwrapped
 from clairechan.conversations.permission import QUESTION_TOOL, mask_text
@@ -218,7 +219,7 @@ def notified(method: str, params: JsonDict) -> list[Message]:
 
 
 def item(entry: JsonDict) -> list[Message]:
-	""" A step of a turn: a text of the model, or a tool it used.
+	""" A step of a turn: a text of the model, a summary of its reasoning, or a tool it used.
 
 	>>> item({"type": "mcpToolCall", "server": "maps", "tool": "map_work", "arguments": {"map": "m1", "idea": "i1"}})
 	[Tool(tool='maps.map_work', input={'map': 'm1', 'idea': 'i1'}, use=UNSET, added=0, removed=0)]
@@ -226,6 +227,8 @@ def item(entry: JsonDict) -> list[Message]:
 	match entry.get("type"):
 		case "agentMessage" if text := entry.get("text"):
 			return [Replied(text) if entry.get("phase") == "final_answer" else Said(text)]
+		case "reasoning" if parts := entry.get("summary"):
+			return [Thought("\n\n".join(parts))]
 		case "commandExecution":
 			command = mask_text(unwrapped(entry["command"]))
 			match entry.get("commandActions"):
