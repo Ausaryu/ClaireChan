@@ -98,6 +98,8 @@ class Hello(ToClient, tag="hello"):
 	""" The idea of a mind map each conversation works on, which the `work` messages go on telling. """
 	tables: list[TableEntry]
 	""" The round tables, which the `tables` messages go on telling. """
+	bot: to_hub.BotActs
+	""" What the Discord bot does, which the `bot_acts` messages go on telling. """
 	renew: bool | msgspec.UnsetType = msgspec.UNSET
 
 
@@ -248,7 +250,7 @@ class Error(ToClient, tag="error"):
 Message = (
 	Hello | Changed | to_runner.Deleted | Usage | Context | Voice | to_hub.Located | Queue | Received | Runners | to_hub.SignInStatus
 	| Accounts | Machines | Matrix | Appearance | Takeover | Event | Writing | Maps | MapChanged | TableList | Working | Dismissed
-	| shell_asks.Printed | shell_asks.Shown | Error | MeetingChanged
+	| shell_asks.Printed | shell_asks.Shown | Error | MeetingChanged | to_hub.BotActs
 )
 """ Every message of the hub to a client. """
 type Fields = dict[str, object]

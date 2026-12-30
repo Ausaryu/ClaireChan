@@ -27,6 +27,7 @@ from websockets.exceptions import ConnectionClosedError
 from clairechan.app.hub_link import link as link_module
 from clairechan.app.hub_link.bridge import HubBridge
 from clairechan.app.hub_link.link import HubLink
+from clairechan.app.hub_link.sisters import on_face
 from clairechan.app.permissions import OpenRequest, Permissions
 from clairechan.app.sessions import session as session_module
 from clairechan.app.sessions.cut import CutTurns
@@ -1082,4 +1083,20 @@ def test_the_pc_tells_the_hub_what_its_agents_used_as_it_connects_and_whenever_o
 def events_of(sent: list[JsonDict]) -> list[tuple[str, str]]:
 	""" The conversation and the kind of each event among the messages sent to the hub. """
 	return [(message["conversation"], message["event"]["kind"]) for message in sent if message["kind"] == "event"]
+
+
+def test_the_hub_is_told_again_what_the_bot_does_as_it_connects_and_nothing_once_her_face_is_gone(
+	bridge: tuple[HubBridge, FakeCore, list[JsonDict]],
+) -> None:
+	link_bridge, _core, sent = bridge
+
+	def acts() -> list[JsonDict]:
+		return [message.get("rooms", {}) for message in sent if message["kind"] == "bot_acts"]
+
+	on_face(link_bridge, to_core.BotActs({"13": "writes"}))
+	link_bridge.link.opened.emit()
+	assert acts() == [{"13": "writes"}] * 2
+	PEER.closed.emit()
+	link_bridge.link.opened.emit()
+	assert acts()[2:] == [{}, {}]
 

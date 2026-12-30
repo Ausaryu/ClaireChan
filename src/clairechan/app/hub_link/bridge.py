@@ -9,7 +9,7 @@ from PySide6.QtCore import QObject, Signal
 from stouputils.typing import JsonDict
 
 from clairechan.app import loop
-from clairechan.app.hub_link import shell_tasks, sisters, waking
+from clairechan.app.hub_link import discord, shell_tasks, sisters, waking
 from clairechan.app.hub_link.link import MACHINE, HubLink
 from clairechan.app.hub_link.prompts import follow, on_choice, receipts, stop, take_prompt, took_sent, unqueue
 from clairechan.app.permissions import Permissions
@@ -86,7 +86,7 @@ class HubBridge(QObject):
 		""" The conversation the hub was last told her `voice` talks to, empty while it is blank. """
 		self.child_sessions: dict[str, to_hub.Child] = {}
 		""" Each child session with all of its steps, by its conversation's id. """
-		self.teller = sisters.Teller(link.send, core.pool)
+		self.teller, self.bot = sisters.Teller(link.send, core.pool), discord.BotTeller(link)
 		link.received.connect(self.on_message)
 		link.opened.connect(self.adopt_all)
 

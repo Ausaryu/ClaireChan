@@ -77,8 +77,9 @@ class Desk:
 		self.asking = True
 		try:
 			SERVICE.asked.emit(request)
-			async with asyncio.timeout(ANSWER_S):
-				return await found
+			with SERVICE.doing(room.id, "waits"):
+				async with asyncio.timeout(ANSWER_S):
+					return await found
 		except TimeoutError:
 			return False
 		finally:

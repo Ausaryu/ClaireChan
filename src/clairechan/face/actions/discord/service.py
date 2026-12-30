@@ -10,7 +10,8 @@ import logging
 import os
 import threading
 import traceback
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Generator, Mapping
+from contextlib import contextmanager
 from enum import Enum, auto
 from typing import TYPE_CHECKING
 
@@ -18,6 +19,7 @@ from PySide6.QtCore import QObject, Signal, Slot
 
 from clairechan.claude_code import DISCORD_TOKEN
 from clairechan.face.actions.discord.history import FILE, History
+from clairechan.hub_protocol.discord import Act, BotActs
 from clairechan.i18n import tr
 from clairechan.link import PEER, to_core
 from clairechan.paths import MEETING_STATE, user_variable
@@ -77,6 +79,8 @@ class Service(QObject):
 		""" The voice channel being recorded. """
 		self.kept: History | None = None
 		""" What the bot saw, opened by its loop the first time it runs. """
+		self.acts: list[tuple[int, Act]] = []
+		""" What the bot does and in which conversation, the last begun last, which only its loop touches. """
 		self.bot: Bot | None = None
 		""" The bot signing in or connected, which only the loop touches, as it does `serving`. """
 		self.serving: asyncio.Task[None] | None = None
@@ -93,6 +97,20 @@ class Service(QObject):
 	def on_recorded(self, channel: str) -> None:
 		self.recording = channel
 		PEER.send(to_core.Recording(on=bool(channel)))
+
+	@contextmanager
+	def doing(self, room: int, act: Act) -> Generator[None]:
+		""" Has the hub show what the bot does in a conversation for as long as it does, the last begun over the others. """
+		self.acts.append((room, act))
+		self.tell_acts()
+		try:
+			yield
+		finally:
+			self.acts.remove((room, act))
+			self.tell_acts()
+
+	def tell_acts(self) -> None:
+		PEER.send(BotActs({str(room): act for room, act in self.acts}))
 
 	def apply(self, *, on: bool, transcription: bool) -> None:
 		if (on, transcription) == (self.on, self.transcription):

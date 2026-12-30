@@ -19,6 +19,7 @@ from clairechan.hub import (
 	deliveries,
 	live_view,
 	mcp,
+	placement,
 	queues,
 	replies,
 	security,
@@ -128,28 +129,17 @@ async def on_message(hub: Hub, name: str, message: to_hub.Frame) -> None:
 			await accounts.on_accounts(hub, name, message)
 		case to_hub.Focus(conversation=conversation):
 			if name == "pc":
-				await focus(hub, conversation)
+				await placement.focus(hub, conversation)
+		case to_hub.BotActs():
+			if name == "pc":
+				hub.bot = message
+				await hub.broadcast(message)
 		case to_hub.Mcp() | to_runner.McpAnswer():
 			await mcp.on_message(hub, name, message)
 		case transcriptions.Transcript() | transcriptions.Recorded() | transcriptions.Met():
 			await from_pc.on_message(hub.meetings, name, message)
 		case _:
 			assert_never(message)
-
-
-async def focus(hub: Hub, conversation_id: str) -> None:
-	conversation = hub.store.conversation(conversation_id)
-	pc = hub.accounts.get("pc")
-	if conversation and conversation.runner != "pc" and pc and conversation.account in pc.models:
-		if conversation_id in hub.busy or conversation.child:
-			return
-		await hub.tell_runner(conversation, to_runner.Forget(conversation=conversation_id))
-		conversation.runner, conversation.pinned = "pc", False
-		hub.store.save(conversation)
-		await hub.broadcast(to_client.changed(conversation))
-
-	hub.voice = conversation_id
-	await hub.broadcast(to_client.Voice(conversation=conversation_id))
 
 
 async def on_event(hub: Hub, runner: str, conversation_id: str, event: to_hub.Events | to_hub.Live | to_hub.Writing) -> None:
@@ -278,6 +268,9 @@ async def left(hub: Hub, name: str, socket: WebSocket) -> None:
 		if name == "pc":
 			hub.voice = ""
 			await hub.broadcast(to_client.Voice(conversation=""))
+			if hub.bot.rooms:
+				hub.bot = to_hub.BotActs()
+				await hub.broadcast(hub.bot)
 	await hub.broadcast(to_client.Runners(runners=sorted(hub.runners)))
 
 

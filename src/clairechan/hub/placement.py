@@ -230,6 +230,22 @@ async def choose_model(hub: Hub, conversation: Conversation, message: from_clien
 	await hub.broadcast(to_client.changed(conversation))
 
 
+async def focus(hub: Hub, conversation_id: str) -> None:
+	""" The PC's voice now talks to a conversation, which it takes from its runner when no turn runs there. """
+	conversation = hub.store.conversation(conversation_id)
+	pc = hub.accounts.get("pc")
+	if conversation and conversation.runner != "pc" and pc and conversation.account in pc.models:
+		if conversation_id in hub.busy or conversation.child:
+			return
+		await hub.tell_runner(conversation, to_runner.Forget(conversation=conversation_id))
+		conversation.runner, conversation.pinned = "pc", False
+		hub.store.save(conversation)
+		await hub.broadcast(to_client.changed(conversation))
+
+	hub.voice = conversation_id
+	await hub.broadcast(to_client.Voice(conversation=conversation_id))
+
+
 def moved_folder(cwd: str, runner: str) -> str:
 	r""" The folder a conversation works in once moved to `runner`: a drive of Windows and WSL's `/mnt` are the same folders,
 	any other folder means nothing on another machine, which then works in her own.
