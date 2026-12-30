@@ -119,6 +119,10 @@ class History:
 				(channel.id, channel.guild, channel.guild_id, channel.name, channel.kind, channel.parent),
 			)
 
+	def rename_guild(self, guild: int, name: str) -> None:
+		with self.changed, self.db:
+			self.db.execute("UPDATE channels SET guild = ? WHERE guild_id = ?", (name, guild))
+
 	def keep(self, messages: Iterable[Message]) -> None:
 		""" Records messages, never putting an older version of one over a newer. Those of an unknown channel are dropped,
 		as is then a private conversation with anyone but an allowed recipient. """

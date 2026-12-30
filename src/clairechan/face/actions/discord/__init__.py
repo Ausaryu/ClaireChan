@@ -101,7 +101,7 @@ ACTIONS: list[Action] = [
 		run=sending.send_channel,
 		parameters={
 			"channel": Parameter(
-				"Its name then its id, both from discord_channels, as in `#general (123)`, or `An idea (123)` for a thread or a post.",
+				"Its `address` from discord_channels, as in `#general | Lab (12/123)`, or `An idea | Lab (12/123)` for a thread.",
 				required=True,
 			),
 			**MESSAGE,

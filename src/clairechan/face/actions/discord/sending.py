@@ -255,14 +255,23 @@ def allowed(arguments: Arguments) -> Recipient:
 
 
 def of_server(arguments: Arguments) -> Channel:
-	""" The channel a message goes to, whose name the call gives beside its id, as `addressee` has it of a recipient. """
+	""" The channel a message goes to, which the call gives as `address` has it: the user reads the arguments when asked. """
 	channel = SERVICE.history().channel(named(arguments, "channel"))
 	if not channel or not channel.guild_id:
 		raise RefusedError(tr("No server channel has this id: list them.", "Aucun salon de serveur n'a cet identifiant : liste-les."))
-	expected = f"{shown(channel)} ({channel.id})"
+	expected = address(channel)
 	if arguments.get("channel") == expected:
 		return channel
 	raise RefusedError(tr(f'Give `channel` as "{expected}".', f"Donne `channel` sous la forme « {expected} »."))
+
+
+def address(channel: Channel) -> str:
+	""" A channel with its server, their names then their ids.
+
+	>>> address(Channel(1, "Lab", 3, "general", "text", 0)), address(Channel(2, "Lab", 3, "An idea", "public_thread", 1))
+	('#general | Lab (3/1)', 'An idea | Lab (3/2)')
+	"""
+	return f"{shown(channel)} | {channel.guild} ({channel.guild_id}/{channel.id})"
 
 
 def shown(channel: Channel) -> str:
@@ -275,9 +284,9 @@ def shown(channel: Channel) -> str:
 
 
 def named(arguments: Arguments, name: str) -> int:
-	""" An id given alone or after the name of what it is, as in `ada (123)`. """
+	""" An id given alone or after the name of what it is, as in `ada (123)` or `#general | Lab (12/123)`. """
 	value = arguments.get(name) or ""
-	after = re.fullmatch(r".+ \(([0-9]+)\)", value)
+	after = re.fullmatch(r".+ \((?:[0-9]+/)?([0-9]+)\)", value)
 	return number({name: after[1] if after else value}, name)
 
 

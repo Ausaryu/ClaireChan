@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from clairechan.face.actions.discord.history import FOLDER, Attached, Message
-from clairechan.face.actions.discord.sending import Arguments, allowed, named, number, refusing
+from clairechan.face.actions.discord.sending import Arguments, address, allowed, named, number, refusing
 from clairechan.face.actions.discord.service import SERVICE, RefusedError
 from clairechan.face.actions.report import Answer, Picture
 from clairechan.i18n import tr
@@ -69,8 +69,10 @@ def online(_arguments: Arguments) -> str:
 def channels(arguments: Arguments) -> str:
 	found = SERVICE.history().channels(number(arguments, "parent") if arguments.get("parent") else 0)
 	return told(channels=[
-		{"id": str(channel.id), "server": channel.guild, "name": channel.name, "kind": channel.kind, "whole": channel.complete}
-		for channel in found
+		{
+			"id": str(channel.id), "server": channel.guild, "name": channel.name, "kind": channel.kind, "whole": channel.complete,
+			"address": address(channel),
+		} for channel in found
 	])
 
 

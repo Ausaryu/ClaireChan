@@ -29,7 +29,7 @@ MISSED: int = 250
 """ More messages than two pages hold. """
 TO_ADA: str = f"ada ({ADA})"
 """ Ada as `discord_send_dm` takes her. """
-IN_GENERAL: str = f"#general ({GENERAL})"
+IN_GENERAL: str = f"#general | Lab ({GUILD}/{GENERAL})"
 """ The channel as `discord_send_channel` takes it. """
 
 
@@ -243,18 +243,25 @@ def test_a_message_in_a_channel_asks_the_user_each_time(server: FakeDiscord) -> 
 	assert tool("discord_send_channel", **private) == "No server channel has this id: list them."
 
 
-def test_a_message_names_its_channel_beside_the_id_for_the_user_to_read_when_asked(server: FakeDiscord) -> None:
+def test_a_message_names_its_channel_and_server_for_the_user_to_read_when_asked(server: FakeDiscord) -> None:
 	post = server.start_thread("An idea (1)", archived=False)
 	turn_on()
+	there = f"An idea (1) | Lab ({GUILD}/{post})"
 	for named, expected in [
-		(str(GENERAL), IN_GENERAL), (f"#staff ({GENERAL})", IN_GENERAL), (f"An idea (1) ({GENERAL})", IN_GENERAL),
-		(str(post), f"An idea (1) ({post})"), (f"#general ({post})", f"An idea (1) ({post})"),
+		(str(GENERAL), IN_GENERAL), (f"#general ({GENERAL})", IN_GENERAL), (f"#staff | Lab ({GUILD}/{GENERAL})", IN_GENERAL),
+		(f"#general | Home ({GUILD}/{GENERAL})", IN_GENERAL), (f"#general | Lab (999/{GENERAL})", IN_GENERAL),
+		(str(post), there), (f"#general | Lab ({GUILD}/{post})", there),
 	]:
 		assert ask("discord_send_channel", channel=named, text="Hello") is None
 		assert tool("discord_send_channel", channel=named, text="Hello") == f'Give `channel` as "{expected}".'
 	assert server.sent == []
 
-	there = f"An idea (1) ({post})"
+	assert IN_GENERAL in [channel["address"] for channel in json.loads(tool("discord_channels"))["channels"]]
+	server.rename("Workshop")
+	moved = IN_GENERAL.replace("Lab", "Workshop")
+	eventually(lambda: tool("discord_send_channel", channel=IN_GENERAL) == f'Give `channel` as "{moved}".', "the new name")
+	server.rename("Lab")
+	eventually(lambda: ask("discord_send_channel", channel=there, text="Hello"), "the first name")
 	assert ask("discord_send_channel", channel=there, text="Hello") == "Claire wants to write on Discord in An idea (1) of Lab"
 	assert tool("discord_send_channel", channel=there, text="Hello").startswith("Sent as the message ")
 	assert [message["text"] for message in read("discord_read_channel", channel=there)] == ["Hello"]

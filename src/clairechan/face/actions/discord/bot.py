@@ -121,6 +121,9 @@ class Bot(discord.Client):
 	async def on_guild_join(self, _guild: discord.Guild) -> None:
 		self.read_again()
 
+	async def on_guild_update(self, _before: discord.Guild, after: discord.Guild) -> None:
+		self.history.rename_guild(after.id, after.name)
+
 	async def on_guild_available(self, _guild: discord.Guild) -> None:
 		self.read_again()
 

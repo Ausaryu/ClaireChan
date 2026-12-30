@@ -110,6 +110,9 @@ class FakeDiscord:
 		url = f"{self.url}/files/{number}"
 		return {"id": str(number), "filename": name, "size": len(data), "content_type": kind, "url": url, "proxy_url": url}
 
+	def rename(self, name: str) -> None:
+		self.do(lambda: self.tell("GUILD_UPDATE", self.guild() | {"name": name}))
+
 	def edit(self, channel: int, message: int, text: str) -> None:
 		async def edited() -> None:
 			found = self.find(channel, message)
