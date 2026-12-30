@@ -30,7 +30,7 @@ from clairechan.hub import (
 	voice,
 )
 from clairechan.hub.store import FILE_BYTES, Conversation, Device, Store
-from clairechan.hub_protocol import shell_asks, to_hub, to_runner
+from clairechan.hub_protocol import to_hub, to_runner
 
 if TYPE_CHECKING:
 	from clairechan.hub.server import Hub
@@ -72,7 +72,7 @@ async def serve(hub: Hub, socket: WebSocket, device: Device | None = None) -> No
 		pass
 	finally:
 		hub.clients.discard(socket)
-		for kept in (hub.sign_ins, hub.listening, hub.shells):
+		for kept in (hub.sign_ins, hub.listening, hub.shells.shown):
 			kept.pop(socket, None)
 		await hub.writing.follow(socket, "")
 
@@ -161,7 +161,6 @@ async def on_conversation(hub: Hub, conversation: Conversation, message: from_cl
 			hub.store.save(conversation)
 			await hub.broadcast(to_client.changed(conversation))
 		case from_client.Delete():
-			await hub.tell_runner(conversation, to_runner.Shell(conversation=conversation.id, asked=shell_asks.Closed()))
 			await hub.tell_runner(conversation, to_runner.Forget(conversation=conversation.id))
 			drop(hub, conversation.id)
 			await hub.glance.wait(conversation.id, None)

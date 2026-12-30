@@ -67,7 +67,7 @@ def shortened(tool_input: dict[str, object]) -> dict[str, object]:
 
 def tool_of(tool: str, tool_input: Mapping[str, object], use: str | msgspec.UnsetType = msgspec.UNSET) -> to_hub.Tool:
 	""" A tool call as the hub keeps it: its input shortened, but for a message to another session, which the hub lists whole,
-	and the lines it adds and removes when it writes a file.
+	and for a command run as root, which it finds again by it, and the lines it adds and removes when it writes a file.
 
 	>>> tool_of("Edit", {"file_path": "a.py", "old_string": "a", "new_string": "b\\nc"}, "t1")
 	Tool(tool='Edit', input={'file_path': 'a.py', 'old_string': 'a', 'new_string': 'b\\nc'}, use='t1', added=2, removed=1)
@@ -75,7 +75,8 @@ def tool_of(tool: str, tool_input: Mapping[str, object], use: str | msgspec.Unse
 	400
 	"""
 	added, removed = edits.lines_changed(tool, tool_input)
-	whole = {"message": tool_input["message"]} if tool in SENDERS and "message" in tool_input else {}
+	kept = "message" if tool in SENDERS else "command" if tool.endswith("terminal_sudo") else ""
+	whole = {kept: tool_input[kept]} if kept in tool_input else {}
 	return to_hub.Tool(tool=tool, input=shortened(dict(tool_input)) | whole, use=use, added=added, removed=removed)
 
 

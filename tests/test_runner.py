@@ -21,7 +21,7 @@ from clairechan.claude_code import Choice, panels
 from clairechan.conversations.accounts import Account, Pool
 from clairechan.conversations.permission import CHAT_ABOUT_IT
 from clairechan.engines import claude_limits
-from clairechan.hub_protocol import to_hub, to_runner
+from clairechan.hub_protocol import shell_asks, to_hub, to_runner
 from clairechan.hub_protocol.connection import Socket, carry_out
 from clairechan.runner.client import Runner
 
@@ -372,10 +372,14 @@ def test_events_told_while_the_hub_is_away_are_kept_and_sent_once_it_is_back(tmp
 		agent = runner.process_of("c1", "", "perso", Choice())
 		await runner.tell(agent, to_hub.Said(text="Je regarde."))
 		await runner.tell(agent, to_hub.Reply(text="C'est fait."))
+		runner.loop = asyncio.get_running_loop()
+		runner.tell_shell(shell_asks.Printed("c1", "", ran=shell_asks.Ran("systemctl restart network", 0)))
+		await eventually_async(lambda: len(runner.unsent) == 3, "the end of the command to be kept")
 		hub = Hub()
 		runner.socket = hub
 		await runner.connected()
 		assert [message["text"] for message in hub.events()] == ["Je regarde.", "C'est fait."]
+		assert [message["ran"]["code"] for message in hub.sent if message["kind"] == "shell"] == [0]
 
 	asyncio.run(scenario())
 

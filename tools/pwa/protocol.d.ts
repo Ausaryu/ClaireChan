@@ -322,6 +322,15 @@ declare namespace Protocol {
 			status: string;
 			doing?: string;
 		}
+		/** What a terminal printed, `reset` when it is all of it, and whether it `ended`, told to the hub and on to the pages. */
+		interface Printed {
+			kind: "shell";
+			conversation: string;
+			text: string;
+			reset?: boolean;
+			ended?: boolean;
+			ran?: Ran | null;
+		}
 		/** The prompts waiting in a conversation, and whether the runner they wait for is late. */
 		interface Queue {
 			kind: "queue";
@@ -340,11 +349,12 @@ declare namespace Protocol {
 			at: number;
 			why: string;
 		}
-		/** What became of a command run as root: its exit code and the end of its output, or no code and why it did not run. */
+		/** What became of a command run as root: its exit code and the end of its output, or no code and `why`. */
 		interface Ran {
 			command: string;
 			code: number | null;
-			output: string;
+			output?: string;
+			why?: string;
 		}
 		/** The hub has this prompt or verdict of the client, which stops sending it again. */
 		interface Received {
@@ -369,19 +379,11 @@ declare namespace Protocol {
 			kind: "runners";
 			runners: string[];
 		}
-		/** What the terminal of a conversation printed, `reset` when it is all of it, and whether it `ended`. */
-		interface Shell {
-			kind: "shell";
-			conversation: string;
-			text: string;
-			reset?: boolean;
-			ended?: boolean;
-			ran?: Ran | null;
-		}
-		/** The session opens the terminal of its conversation, or has a command wait for the user's password there. */
-		interface ShellAsked {
+		/** Tells the pages that the session opens the terminal of its conversation, or has a command wait there for the password. */
+		interface Shown {
 			kind: "shell_asked";
 			conversation: string;
+			new?: boolean;
 		}
 		/** Transient instructions returned to the device which requested sign-in. */
 		interface SignInStatus {
@@ -458,7 +460,7 @@ declare namespace Protocol {
 			text: string;
 			more: boolean;
 		}
-		type Message = Hello | Changed | Deleted | Usage | Context | Voice | Located | Shell | ShellAsked | Queue | Received | Runners | SignInStatus | Accounts | Machines | Matrix | Appearance | Takeover | Event | Writing | Maps | MapChanged | TableList | Working | Dismissed | Error | Overview | Alert;
+		type Message = Hello | Changed | Deleted | Usage | Context | Voice | Located | Printed | Shown | Queue | Received | Runners | SignInStatus | Accounts | Machines | Matrix | Appearance | Takeover | Event | Writing | Maps | MapChanged | TableList | Working | Dismissed | Error | Overview | Alert;
 	}
 	namespace FromClient {
 		/** The user has the commands the running turn waits for go on in the background, and what waits for the turn go to it. */
@@ -547,11 +549,12 @@ declare namespace Protocol {
 			machine: string;
 			name: string;
 		}
-		/** The page shows the terminal at this size: started if there is none, and all it printed told. */
+		/** The page shows the terminal at this size, and is told all it printed. */
 		interface Opened {
 			kind: "open";
 			lines: number;
 			columns: number;
+			new?: boolean;
 		}
 		/** A picture pasted into a prompt: its media type, and its bytes in base64. */
 		interface Picture {

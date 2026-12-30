@@ -39,12 +39,14 @@ def test_the_terminal_takes_the_place_of_the_context_and_grows_by_its_edge(chrom
 		page.call("Input.insertText", {"text": "secret"})
 		eventually(lambda: {"kind": "type", "text": "secret"} in asked(page), "what is typed to be sent")
 
+		assert asked(page)[0]["new"], "one starts as the user asks for it"
 		grip, columns = box(page, GRIP), asked(page)[0]["columns"]
 		left, width = grip["left"] + 3, box(page, PANEL)["width"]
 		for kind, x in (("mousePressed", left), ("mouseMoved", left - 60), ("mouseReleased", left - 60)):
 			page.call("Input.dispatchMouseEvent", {"type": kind, "x": x, "y": 300, "button": "left", "buttons": 1, "clickCount": 1})
 		assert box(page, PANEL)["width"] == width + 60
 		eventually(lambda: asked(page)[-1].get("columns", 0) > columns, "the wider terminal to be asked")
+		assert not asked(page)[-1]["new"], "a password typed as its terminal ends reaches no other"
 
 		click(page, "toggle-context")
 		assert page.run(SHOWN) == '["context"]'

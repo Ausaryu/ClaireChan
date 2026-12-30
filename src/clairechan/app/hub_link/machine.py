@@ -15,7 +15,6 @@ from clairechan.app.sessions.stream import StreamSession
 from clairechan.conversations.account import Account
 from clairechan.conversations.registry import folder_of
 from clairechan.hub_protocol import to_hub, to_runner
-from clairechan.hub_protocol.shells import Shells
 from clairechan.runner import limits, own_sessions, tokens
 from clairechan.runner.terminals import Terminals
 
@@ -56,7 +55,6 @@ class Machine(QObject):
 		# claude-swap holds the logins of a machine the hub knows, those of its terminals among them
 		self.pool.swaps = self.pool.unlisted = True
 		self.terminals, self.moved, self.own = Terminals(), asyncio.Event(), own_sessions.Own()
-		self.shells = Shells(bridge.link.send)
 		self.telling: set[asyncio.Future[None]] = set()
 		self.reading_limits: dict[str, asyncio.Task[None]] = {}
 		self.following: list[asyncio.Task[None]] = []
@@ -106,14 +104,12 @@ class Machine(QObject):
 
 		loop.submit(follow())
 
-	def on_message(self, message: to_runner.Prefer | to_runner.Limits | to_runner.ReadSession | to_runner.Shell) -> None:
+	def on_message(self, message: to_runner.Prefer | to_runner.Limits | to_runner.ReadSession) -> None:
 		match message:
 			case to_runner.Prefer():
 				self.bridge.link.loop.call_soon_threadsafe(limits.prefer, self, message)
 			case to_runner.Limits():
 				self.refresh()
-			case to_runner.Shell():
-				self.shells.on_message(message)
 			case to_runner.ReadSession():
 				loop.submit(own_sessions.answer(self, message))
 			case _:

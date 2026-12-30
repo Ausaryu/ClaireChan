@@ -21,6 +21,8 @@ const KEYS = { "Ctrl+C": "\x03", Tab: "\t", Esc: "\x1b", "\u2191": "\x1b[A", "\u
 let shown = null;
 /** The conversations whose terminal is open, each showing its own once the user is on it */
 const opened = new Set();
+/** Those the user, or their session, asked for: one starts if there is none, which nothing else does */
+const asked = new Set();
 let settling = 0;
 
 const visible = () => opened.has(state.current);
@@ -39,13 +41,16 @@ export function hideShell() {
 }
 
 export function toggleShell() {
-	if (!opened.delete(state.current)) opened.add(state.current);
+	if (!opened.delete(state.current)) {
+		opened.add(state.current);
+		asked.add(state.current);
+	}
 	placeContext();
 	if (visible()) shown.terminal.focus();
 }
 
-/** @param {Protocol.FromClient.Shell["asked"]} asked */
-const ask = (asked) => shown && send({ kind: "shell", conversation: shown.conversation, asked });
+/** @param {Protocol.FromClient.Shell["asked"]} what */
+const ask = (what) => shown && send({ kind: "shell", conversation: shown.conversation, asked: what });
 
 function start(conversation) {
 	shown?.terminal.dispose();
@@ -109,12 +114,14 @@ export function wireShell() {
 export function openShell() {
 	if (!shown || $("shell-panel").hidden) return;
 	shown.fit.fit();
-	ask({ kind: "open", lines: shown.terminal.rows, columns: shown.terminal.cols });
+	const { conversation, terminal } = shown;
+	if (ask({ kind: "open", lines: terminal.rows, columns: terminal.cols, new: asked.has(conversation) })) asked.delete(conversation);
 }
 
-/** @param {Protocol.ToClient.ShellAsked} message */
+/** @param {Protocol.ToClient.Shown} message */
 export function onShellAsked(message) {
 	opened.add(message.conversation);
+	if (message.new) asked.add(message.conversation);
 	if (message.conversation !== state.current) return;
 	placeContext();
 	// Its machine may have started again since the panel opened
@@ -123,7 +130,7 @@ export function onShellAsked(message) {
 	if (!/** @type {HTMLTextAreaElement} */ ($("text")).value) shown.terminal.focus();
 }
 
-/** @param {Protocol.ToClient.Shell} message */
+/** @param {Protocol.ToClient.Printed} message */
 export function onShell(message) {
 	// All it printed comes with the end only when its machine is away, which it then says
 	if (message.ended && !message.reset) return drop(message.conversation);
