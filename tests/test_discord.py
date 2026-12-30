@@ -20,7 +20,7 @@ from waiting import WAIT_S, eventually
 
 from clairechan.claude_code import DISCORD_TOKEN, environment, hooks
 from clairechan.face.actions import discord as group, tools
-from clairechan.face.actions.discord import reading, sending, sent_files, service
+from clairechan.face.actions.discord import downloading, reading, sending, sent_files, service
 from clairechan.face.actions.discord.bot import Bot
 from clairechan.face.actions.discord.history import DM, SENDS, Channel, History, Message, Recipient
 from clairechan.face.actions.discord.service import SERVICE, State
@@ -44,6 +44,8 @@ def server(app: QApplication, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -
 	monkeypatch.setattr(DiscordWebSocket, "DEFAULT_GATEWAY", yarl.URL(f"{fake.url}/gateway/"))
 	monkeypatch.setattr(service, "FILE", tmp_path / "discord" / "history.db")
 	monkeypatch.setattr(reading, "ATTACHMENTS", tmp_path / "attachments")
+	monkeypatch.setattr(downloading, "DOWNLOADS", tmp_path / "downloads")
+	(tmp_path / "downloads").mkdir()
 	monkeypatch.setattr(service, "token", lambda: TOKEN)
 	monkeypatch.setattr(sending, "JUDGED", {})
 	monkeypatch.setattr(sending, "APPROVED", set[tuple[str, int]]())
@@ -400,6 +402,42 @@ def test_a_picture_is_shown_a_text_is_read_and_any_other_file_only_linked(server
 	assert json.loads(str(text))["text"] == "a line"
 	assert json.loads(str(program))["link"] == files[2]["url"]
 	assert [path.name for path in (tmp_path / "attachments").iterdir()] == [picture.path.name]
+
+
+def test_any_file_is_saved_in_a_folder_of_its_own_marked_as_coming_from_the_internet(server: FakeDiscord, tmp_path: Path) -> None:
+	data = b"an archive" * 100_000
+	file = server.attach("../../setup.zip", "application/zip", data)
+	message = server.say(ADA, "", attachments=[file])
+	turn_on()
+
+	asked = {"message": str(message), "attachment": file["id"]}
+	first, second = (Path(json.loads(tool("discord_download", **asked))["path"]) for _ in range(2))
+	assert first.parent != second.parent
+	assert first.parent.parent == tmp_path / "downloads"
+	assert [path.name for path in first.parent.iterdir()] == ["setup.zip"]
+	assert first.read_bytes() == data
+	assert "ZoneId=3" in Path(f"{first}:Zone.Identifier").read_text(encoding="ascii")
+
+
+@pytest.mark.parametrize(("told", "limit"), [(4, 100), (20, 100), (10, 5)])
+def test_a_file_of_another_size_than_told_or_too_large_leaves_nothing(
+	server: FakeDiscord, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, told: int, limit: int,
+) -> None:
+	monkeypatch.setattr(downloading, "BYTES", limit)
+	file = server.attach("setup.zip", "application/zip", b"an archive")
+	message = server.say(ADA, "", attachments=[file | {"size": told}])
+	turn_on()
+	assert "path" not in tool("discord_download", message=str(message), attachment=file["id"])
+	assert not list((tmp_path / "downloads").iterdir())
+
+
+def test_the_file_of_someone_who_is_not_an_allowed_recipient_is_not_saved(server: FakeDiscord, tmp_path: Path) -> None:
+	file = server.attach("setup.zip", "application/zip", b"an archive")
+	server.do(server.open_both)
+	message = server.say(BOB, "", 100 + BOB, attachments=[file])
+	turn_on()
+	assert tool("discord_download", message=str(message), attachment=file["id"]) == "No message kept has this attachment."
+	assert not list((tmp_path / "downloads").iterdir())
 
 
 def test_who_is_connected_is_told_with_what_they_do(server: FakeDiscord) -> None:

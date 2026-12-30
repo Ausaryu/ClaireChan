@@ -131,11 +131,7 @@ def attachment(arguments: Arguments) -> Answer:
 
 def opened(message_id: int, attachment_id: int) -> Answer:
 	""" A picture or a text of a message of the history, any other file being only described, with its link. """
-	message = SERVICE.history().message(message_id)
-	file = next((file for file in message.attachments if file.id == attachment_id), None) if message else None
-	if not message or not file:
-		raise RefusedError(tr("No message kept has this attachment.", "Aucun message gardé n'a cette pièce jointe."))
-
+	message, file = found(message_id, attachment_id)
 	kind = file.type.partition(";")[0]
 	is_picture = kind in PICTURES and file.size <= PICTURE_BYTES
 	is_text = (kind.startswith("text/") or kind == "application/json") and file.size <= TEXT_BYTES
@@ -154,6 +150,14 @@ def opened(message_id: int, attachment_id: int) -> Answer:
 	path = ATTACHMENTS / f"{file.id}.{PICTURES[kind]}"
 	path.write_bytes(data)
 	return Picture(told(attachment=described(file)), path)
+
+
+def found(message_id: int, attachment_id: int) -> tuple[Message, Attached]:
+	message = SERVICE.history().message(message_id)
+	file = next((file for file in message.attachments if file.id == attachment_id), None) if message else None
+	if not message or not file:
+		raise RefusedError(tr("No message kept has this attachment.", "Aucun message gardé n'a cette pièce jointe."))
+	return message, file
 
 
 def before(arguments: Arguments) -> int:
