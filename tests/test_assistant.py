@@ -207,10 +207,11 @@ def test_she_moves_only_to_a_screen_the_pc_has(assistant: Assistant) -> None:
 	assert assistant.avatar.bubble.text == "I only see 1 screen."
 
 
-def test_telling_her_to_restart_asks_for_the_whole_app_to_start_again(assistant: Assistant) -> None:
+@pytest.mark.parametrize("said", ["Relance-toi.", "Redémarre toi."])
+def test_telling_her_to_restart_asks_for_the_whole_app_to_start_again(assistant: Assistant, said: str) -> None:
 	restarts: list[bool] = []
 	assistant.restart_app.connect(lambda: restarts.append(True))
-	assistant.on_command("Relance-toi.")
+	assistant.on_command(said)
 	assert restarts == [True]
 	assert assistant.avatar.expression == "present"
 
