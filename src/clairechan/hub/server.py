@@ -43,6 +43,7 @@ from clairechan.hub import (
 	runners,
 	security,
 	shell_tasks,
+	shells,
 	terminals,
 	to_client,
 	videos,
@@ -82,7 +83,7 @@ class Hub:
 	""" The loop that owns what the hub keeps, set as it starts to serve: another thread asks through it. """
 
 	def __init__(self, store: Store, machines: Path = MACHINES) -> None:
-		self.store, self.machines, self.grace = store, machines, GRACE
+		self.store, self.machines, self.grace, self.shells = store, machines, GRACE, shells.Terminals()
 		self.runners: dict[str, WebSocket] = {}
 		self.clients: set[WebSocket] = set()
 		self.sign_ins: dict[WebSocket, tuple[str, str]] = {}
@@ -239,13 +240,12 @@ class Hub:
 		return to_client.Hello(
 			conversations=[conversation.public() for conversation in self.store.conversations()], runners=sorted(self.runners),
 			limits=self.limits, voice=self.voice, busy=sorted(self.busy), machines=self.machine_names(),
-			speech=self.speaker is not None,
 			queues={
 				conversation: queue for conversation in sorted({prompt.conversation for prompt in self.store.prompts()})
 				if (queue := queues.queue_of(self, conversation))
 			},
 			late=sorted(self.late), matrix=self.matrix, appearance=self.appearance, accounts=accounts.listed(self), protocol=PROTOCOL,
-			live=self.live, works=self.store.works(), tables=round_table.course.listing(self).tables,
+			live=self.live, works=self.store.works(), tables=round_table.course.listing(self).tables, speech=self.speaker is not None,
 		)
 
 

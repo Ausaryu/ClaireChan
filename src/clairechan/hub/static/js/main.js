@@ -15,6 +15,7 @@ import { languagePicker, showSettings, showSubscription, subscribe, unsubscribe,
 import { wireBackdrop } from "./dialog.js";
 import { showMessages } from "./session-messages.js";
 import { showTasks } from "./tasks.js";
+import { toggleShell, wireShell } from "./shell.js";
 import { listen, unlockVoice } from "./voice.js";
 import { follow } from "./writing.js";
 import { cancelDictation, deliberate, finishDictation, startDictation } from "./dictation.js";
@@ -56,6 +57,10 @@ function swipedPanel(direction) {
 	if ($("drawer").classList.contains("open")) return direction < 0 ? { ...drawer, opening: false } : null;
 	if (state.page) return null;
 
+	if (!$("shell-panel").hidden) {
+		const settle = (/** @type {boolean} */ shown) => { if (!shown) toggleShell(); };
+		return direction > 0 ? { panel: $("shell-panel"), settle, opening: false } : null;
+	}
 	const context = { panel: $("context"), settle: (/** @type {boolean} */ shown) => { if (contextOpen() !== shown) toggleContext(); } };
 	if (!$("context").hidden) return direction > 0 ? { ...context, opening: false } : null;
 	if (direction > 0) {
@@ -108,6 +113,7 @@ function wire() {
 	};
 
 	$("tasks").onclick = () => showTasks(state.current);
+	wireShell();
 	$("session-messages").onclick = () => showMessages(state.current);
 	$("promote").onclick = () => send({ kind: "promote", conversation: state.current }) || notice(t("noConnection"));
 	$("pin").onclick = () => pin(state.conversations.get(state.current));

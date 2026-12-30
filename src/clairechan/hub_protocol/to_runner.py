@@ -7,6 +7,7 @@ import msgspec
 from clairechan.hub_protocol.branch import Branch
 from clairechan.hub_protocol.round_tables import Concluded
 from clairechan.hub_protocol.session_messages import Wake
+from clairechan.hub_protocol.shell_asks import Ask
 from clairechan.hub_protocol.transcriptions import KeptTranscripts, Meet
 from clairechan.hub_protocol.writing import Followed
 
@@ -59,11 +60,10 @@ class Picture(msgspec.Struct, frozen=True, omit_defaults=True):
 
 
 class Dropped(msgspec.Struct, frozen=True):
-	""" An item dropped into the hub's page, as a browser describes it: never with its path. """
+	""" An item dropped into the hub's page, as a browser describes it: never with its path, `modified` in milliseconds since 1970. """
 	name: str
 	size: int = 0
 	modified: float = 0.0
-	""" When it was last modified, in milliseconds since 1970. """
 	folder: bool = False
 
 
@@ -73,14 +73,13 @@ class About(ToRunner):
 
 
 class Piece(About):
-	""" A piece of the files of a conversation's session, which the machine that receives it adds to its copy. """
+	""" A piece of a session's files, for the copy of the machine that receives it, `size` being the whole file's. """
 	session: str
 	cwd: str
 	file: str
 	""" Its path from the session's project folder. """
 	offset: int
 	size: int
-	""" The size of the whole file as the sender read it. """
 	data: str
 	""" What follows `offset`, in base64. """
 	restart: bool | msgspec.UnsetType = msgspec.UNSET
@@ -293,7 +292,8 @@ class Carried(About, tag="carried"):
 Message = (
 	Prompt | ChildPrompt | Verdict | Stop | Context | Model | Rename | Focus | Forget | Unqueue | MatrixSet | Prefer | Locate | Reveal
 	| SignIn | Limits | McpAnswer | Conversations | Conversation | Deleted | Held | Copied | Copy | Uncopy | CopyWanted | Wake | Meet
-	| Carry | Carried | Tasks | McpCall | Video | Transcribe | Background | Promote | Followed | Concluded | Branch | KeptTranscripts
+	| Carry | Carried | Tasks | McpCall | Video | Transcribe | Background | Promote | Followed | Concluded | Branch | Ask
+	| KeptTranscripts
 )
 DECODER: msgspec.json.Decoder[Message] = msgspec.json.Decoder(Message)
 ENCODER: msgspec.json.Encoder = msgspec.json.Encoder()

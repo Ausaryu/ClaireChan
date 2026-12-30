@@ -25,11 +25,12 @@ from clairechan.conversations.accounts import Account, Pool
 from clairechan.conversations.copies import Copies, Rules
 from clairechan.conversations.disk import lower_priority
 from clairechan.engines import branch, codex_limits
-from clairechan.hub_protocol import to_hub, to_runner
+from clairechan.hub_protocol import shell_asks, to_hub, to_runner
 from clairechan.hub_protocol.connection import Socket, serve
 from clairechan.hub_protocol.copier import Copier, Sent
 from clairechan.hub_protocol.mcp_relay import Relay
 from clairechan.hub_protocol.shell_tasks import Pulse
+from clairechan.hub_protocol.shells import Shells
 from clairechan.hub_protocol.writing import Writer
 from clairechan.link import PEER, to_face
 from clairechan.paths import APP_DATA
@@ -69,7 +70,7 @@ class HubLink(QObject):
 		self.machine = MACHINE
 		self.socket: Socket | None = None
 		self.loop = loop.loop()
-		self.pulse = Pulse()
+		self.pulse, self.shells = Pulse(), Shells(self.send)
 		self.copier = Copier(rules or Rules())
 		self.mirror = Copies(local / "mirror")
 		""" The copies of the conversations the other machines hold, which the PC resumes when one of them fails. """
@@ -78,8 +79,8 @@ class HubLink(QObject):
 		self.waiting: queue.Queue[tuple[str, Path, str]] = queue.Queue()
 		""" The conversations whose copy on the hub is to be brought up to date, with their transcript and folder. """
 		self.copying: threading.Thread | None = None
-		self.missed: deque[to_hub.Event] = deque(maxlen=MISSED_MAX)
-		""" The replies, failures, expiries and deaths told while the hub was out of reach, in order, told again once it is back. """
+		self.missed: deque[to_hub.Event | shell_asks.Printed] = deque(maxlen=MISSED_MAX)
+		""" The `ENDINGS` and the ends of terminals told while the hub was away, in order, told again once it is back. """
 		self.limits: dict[str, threading.Thread] = {}
 		""" The last reading of each Claude account's limits, by its name: a request that comes during one takes its answer. """
 		self.remote_tools: RemoteTools | None = None
@@ -131,6 +132,11 @@ class HubLink(QObject):
 				self.remote_tools.answer(message)
 			case to_runner.Transcribe() if self.listener and self.socket:
 				dictations.write_soon(message, self.listener, self.socket)
+			case to_runner.Forget(conversation=conversation):
+				await asyncio.to_thread(self.shells.close, conversation)
+				self.received.emit(message)
+			case shell_asks.Ask():
+				await asyncio.to_thread(self.shells.on_message, message)
 			case to_runner.Branch() if self.pool:
 				# It starts Claude Code or Codex, which holds back nothing the hub asks meanwhile
 				loop.submit(self.branched(message, self.pool))
@@ -203,7 +209,13 @@ class HubLink(QObject):
 	def send(self, message: to_hub.Frame) -> None:
 		""" Sends a message from any thread, dropped while the hub is out of reach: it keeps its own history,
 		but for what ends a turn or a request, which the hub would otherwise show as running. """
-		ending = message if isinstance(message, to_hub.Event) and isinstance(message.event, ENDINGS) else None
+		match message:
+			case to_hub.Event(event=event) if isinstance(event, ENDINGS):
+				ending = message
+			case shell_asks.Printed(ended=True) | shell_asks.Printed(ran=shell_asks.Ran()):
+				ending = message
+			case _:
+				ending = None
 
 		def keep_unsent(sending: concurrent.futures.Future[None]) -> None:
 			if ending and (sending.cancelled() or sending.exception()):

@@ -8,6 +8,7 @@ from typing import dataclass_transform
 
 import msgspec
 
+from clairechan.hub_protocol import shell_asks
 from clairechan.hub_protocol.to_runner import Dropped, Picture
 
 
@@ -35,6 +36,11 @@ class Prompt(FromClient, tag="prompt"):
 	effort: str = ""
 	reviewer: str = ""
 	autocompact: int = 0
+
+
+class Shell(About, tag="shell"):
+	""" The client's terminal of a conversation, whose output it is told once it shows it. """
+	asked: shell_asks.Asked
 
 
 class Speak(FromClient, tag="speak"):
@@ -178,7 +184,8 @@ class Dismiss(About, tag="dismiss"):
 Known = Stop | SendNow | Background | Delete | Rename | Pin | Move | Context | Unclear | Model | Resume | Promote | Work | Dismiss
 """ The messages about a conversation the hub must have, and ignores otherwise. """
 Message = (
-	SignIn | Prompt | Speak | Follow | Unqueue | Verdict | Voice | Limits | Locate | Reveal | MatrixSet | Prefer | NameMachine | Known
+	SignIn | Shell | Prompt | Speak | Follow | Unqueue | Verdict | Voice | Limits | Locate | Reveal | MatrixSet | Prefer
+	| NameMachine | Known
 )
 """ Every message of a client. """
 DECODER: msgspec.json.Decoder[Message] = msgspec.json.Decoder(Message)

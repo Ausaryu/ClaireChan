@@ -118,6 +118,7 @@
 		"hub runner>hub accounts: {kind: str, names: [str]}",
 		"hub runner>hub event/reply: {conversation: str, event: {kind: str, text: str}, kind: str}",
 		"hub runner>hub event/said: {conversation: str, event: {kind: str, text: str}, kind: str}",
+		"hub runner>hub shell: {conversation: str, ended: bool, kind: str, ran: {code: number, command: str, output: str, why: str}, reset: bool, text: str}",
 		"hub runner>hub taken: {kind: str}"
 	],
 	"test_lines_that_are_not_events_are_skipped_and_the_conversation_goes_on": [

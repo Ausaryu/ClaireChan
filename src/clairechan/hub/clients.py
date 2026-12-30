@@ -25,6 +25,7 @@ from clairechan.hub import (
 	resume,
 	runners,
 	security,
+	shells,
 	sign_in,
 	titles,
 	to_client,
@@ -76,6 +77,7 @@ async def serve(hub: Hub, socket: WebSocket, device: Device | None = None) -> No
 		hub.clients.discard(socket)
 		hub.sign_ins.pop(socket, None)
 		hub.listening.pop(socket, None)
+		hub.shells.shown.pop(socket, None)
 		await hub.writing.follow(socket, "")
 
 
@@ -108,6 +110,8 @@ async def on_message(hub: Hub, socket: WebSocket, message: from_client.Message) 
 			await hub.writing.follow(socket, conversation_id)
 		case from_client.SignIn():
 			await sign_in.ask(hub, socket, message)
+		case from_client.Shell():
+			await shells.on_client(hub, socket, message)
 		case from_client.Prefer(account=account):
 			await accounts.prefer(hub, account)
 		case from_client.NameMachine(machine=machine, name=name):
