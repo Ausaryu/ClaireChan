@@ -23,6 +23,11 @@ NAMED: re.Pattern[str] = re.compile(r"(?:__|\.)(terminal_\w+)$")
 """ A tool as Claude Code, then Codex, name it. """
 PAIR_S: float = 20.0
 """ How far apart the call of the tool and the step that tells whose it is may come. """
+INSTRUCTIONS: str = (
+	"Each conversation of the hub has a terminal beside it, on its machine. When a command needs root, have it run there with "
+	"terminal_sudo, where the user types their password, instead of giving them the command to run or trying sudo in your shell. "
+	"When they want a terminal, or must type in a program themselves, such as to sign in, open it with terminal_open."
+)
 OPENED: str = (
 	"The terminal opens beside this conversation, on the hub's page. "
 	"If the user sees none, you are not a conversation of the hub."

@@ -52,7 +52,7 @@ async def on_message(hub: Hub, machine: str, message: to_hub.Mcp | to_runner.Mcp
 		case to_hub.Mcp(server="maps"):
 			offered = (tools.TOOLS, table_tools.TOOLS, shells.TOOLS, becoming.TOOLS)
 			listed = [each for some in offered for each in tools.described(some)]
-			instructions = f"{becoming.INSTRUCTIONS} {table_tools.INSTRUCTIONS}"
+			instructions = f"{becoming.INSTRUCTIONS} {shells.INSTRUCTIONS} {table_tools.INSTRUCTIONS}"
 			own = Server("clairechan-maps", listed, partial(call, hub, machine), instructions)
 			answer = await answer_rpc(own, message.request)
 		case to_hub.Mcp():
