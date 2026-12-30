@@ -307,6 +307,8 @@ button:not(:disabled):active { transform: scale(0.97); }
 .awaiting .why { flex: none; font-size: 0.72rem; color: var(--accent-strong); }
 .awaiting .awaits .why { color: var(--danger); }
 .item.child.terminal .label { color: var(--text); }
+.item.child.terminal::before { background: hsl(var(--hue) 62% 58%); }
+.terminal-machine { flex: none; padding: 4px 10px 1px; }
 .child-icon { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .item.child::before { background: oklch(from var(--child) l c h / 0.45); }
 .item.child.current::before { background: var(--child); }

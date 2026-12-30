@@ -4,7 +4,7 @@ import { TERMINALS_KEY, save, state } from "./state.js";
 import { $, element } from "./dom.js";
 import { ago, t, when } from "./i18n.js";
 import { send } from "./hub.js";
-import { machineName } from "./machines.js";
+import { machineBadge, machineHue, machineName } from "./machines.js";
 import { accountLabel, windowName } from "./usage.js";
 import { notice } from "./thread.js";
 import { open, renderList, title } from "./conversations.js";
@@ -61,9 +61,11 @@ export function renderAwaiting() {
 	}));
 }
 
-// The sessions of the terminals sit under the sister sessions: those that run always, those that ended once unfolded
+// The sessions of the terminals sit under the sister sessions, machine by machine: those that run always, those that
+// ended once unfolded
 export function terminalSection() {
-	const all = terminals().sort((a, b) => Number(a.session.state === "ended") - Number(b.session.state === "ended") || b.session.since - a.session.since);
+	const all = terminals().sort((a, b) => machineName(a.runner).localeCompare(machineName(b.runner))
+		|| Number(a.session.state === "ended") - Number(b.session.state === "ended") || b.session.since - a.session.since);
 	if (!all.length) return [];
 	const shown = all.filter(({ session }) => state.terminalsOpen || session.state !== "ended");
 	const head = element("button", `section-head${state.terminalsOpen ? " open" : ""}`);
@@ -82,7 +84,7 @@ export function terminalSection() {
 		const first = $("children").querySelector(".terminal");
 		if (state.terminalsOpen && first instanceof HTMLElement) $("children").scrollTop = first.offsetTop - 2 * first.offsetHeight;
 	};
-	return [head, ...shown.map(({ runner, session }) => {
+	return [head, ...shown.flatMap(({ runner, session }, index) => {
 		const item = element("button", "item child terminal");
 		item.type = "button";
 		item.title = [doing(session), machineName(runner), session.cwd].filter(Boolean).join(" \u00b7 ");
@@ -92,7 +94,11 @@ export function terminalSection() {
 		meta.append(element("span", "", when(session.since)), dot);
 		item.append(element("span", "label", session.title || session.id.slice(0, 8)), meta);
 		item.onclick = () => showSession(runner, session.id);
-		return item;
+		item.style.setProperty("--hue", machineHue(runner));
+		if (shown[index - 1]?.runner === runner) return [item];
+		const machine = element("div", "terminal-machine");
+		machine.append(machineBadge(runner));
+		return [machine, item];
 	})];
 }
 
