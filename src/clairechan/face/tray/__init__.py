@@ -5,8 +5,8 @@ import threading
 from functools import partial
 
 import stouputils as stp
-from PySide6.QtCore import QRect, QSize, Signal
-from PySide6.QtGui import QCursor, QIcon
+from PySide6.QtCore import Signal
+from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QSystemTrayIcon
 
 from clairechan.config import (
@@ -23,6 +23,7 @@ from clairechan.face.avatar import face
 from clairechan.face.menu import Menu
 from clairechan.face.menu.rows import Checklist, Choice, Entry, KeyPicker, Row, Slider, Submenu, Switch
 from clairechan.face.tray.choices import offered, session_choices, tools_of
+from clairechan.face.tray.clicks import wire
 from clairechan.face.tray.devices import chosen_devices, device_parts, voice_styles
 from clairechan.face.tray.startup import START_LABEL, open_file, start_with_windows, starts_with_windows
 from clairechan.matrix import SEPARATOR, Theme
@@ -182,7 +183,7 @@ class Tray(QSystemTrayIcon):
 			],
 			[Entry("Quit", "\ue7e8", self.quit_requested.emit)],
 		], hints=HINTS)
-		self.activated.connect(self.on_activated)
+		wire(self, self.menu.toggle_by, self.quit_requested.emit)
 
 	@stp.overridable
 	def appearance(self, config: Config) -> list[list[Row]]:
@@ -369,12 +370,6 @@ class Tray(QSystemTrayIcon):
 	def pick_speakers(self, chosen: tuple[int, ...]) -> None:
 		self.meeting_speakers = device_parts(self.meeting_speakers, self.speakers.options, chosen)
 		self.save("meeting_speakers", self.meeting_speakers)
-
-	def on_activated(self, reason: QSystemTrayIcon.ActivationReason) -> None:
-		""" Opens the menu by the icon on a left or a right click, or by the cursor where the system tells no place for the icon. """
-		if reason in (QSystemTrayIcon.ActivationReason.Trigger, QSystemTrayIcon.ActivationReason.Context):
-			icon = self.geometry()
-			self.menu.toggle_by(icon if icon.isValid() else QRect(QCursor.pos(), QSize(1, 1)))
 
 
 # Functions
