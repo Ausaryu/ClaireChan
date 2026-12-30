@@ -57,7 +57,8 @@ async def on_message(hub: Hub, machine: str, message: to_hub.Mcp | to_runner.Mcp
 		case to_hub.Mcp(server="maps"):
 			offered = [tools.TOOLS, table_tools.TOOLS, shells.TOOLS, *(plugin.tools for plugin in hub.plugins.values())]
 			listed = [made for some in offered for made in tools.described(some)]
-			own = Server("clairechan-maps", listed, partial(call, hub, machine), table_tools.INSTRUCTIONS)
+			instructions = f"{shells.INSTRUCTIONS} {table_tools.INSTRUCTIONS}"
+			own = Server("clairechan-maps", listed, partial(call, hub, machine), instructions)
 			answer = await answer_rpc(own, message.request)
 		case to_hub.Mcp():
 			if message.server == "ask_first" and (tool := confirmed(message.request)):
