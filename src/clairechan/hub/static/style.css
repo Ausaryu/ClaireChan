@@ -285,7 +285,9 @@ button:not(:disabled):active { transform: scale(0.97); }
 	cursor: pointer;
 	text-align: left;
 }
-.section-head:hover { background: var(--raised); color: var(--text); }
+/* Both heads stay in view while the sessions under them scroll */
+.children > .section-head { position: sticky; top: -4px; bottom: 0; z-index: 1; flex: none; background: var(--panel); }
+.section-head:hover, .children > .section-head:hover { background: var(--raised); color: var(--text); }
 .section-head::after { content: ""; flex: none; margin-left: auto; width: 5px; height: 5px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); transition: transform 0.2s var(--ease); }
 .section-head.open::after { transform: rotate(45deg); }
 /* Within the drawer's width: the counts and the chevron keep their place, the section's name gives way */
@@ -452,6 +454,20 @@ time.at {
 .steps summary time.at, .steps li time.at { position: static; display: inline; margin: 0 0 0 auto; padding-left: 8px; }
 :is(.msg, .alert, .steps summary, .steps li):is(:hover, :focus-within) > time.at { opacity: 1; }
 .span-picker { font-size: 0.85rem; }
+.span-picker[hidden] { display: none; }
+/* On a phone, the two menus take the place of the page's name */
+@media (max-width: 760px) {
+	#consumption .title { display: none; }
+	#consumption #close-consumption { margin-right: auto; }
+	#consumption .span-picker { max-width: 42vw; text-overflow: ellipsis; }
+}
+.usage-heading { grid-column: 1 / -1; margin: 14px 0 -4px; font-size: 1rem; font-weight: 600; }
+.usage-heading:first-child { margin-top: 0; }
+#consumption-body > :is(.wide, .empty-note, .alert) { grid-column: 1 / -1; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 14px 18px; }
+.tile { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tile strong { font-size: 1.45rem; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.tile span { font-size: 0.78rem; color: var(--muted); }
 .figure { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 2px 0; color: var(--muted); }
 .figure strong { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
 .card-note, .empty-note { margin: 0; font-size: 0.78rem; line-height: 1.45; color: var(--muted); }

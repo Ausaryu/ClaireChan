@@ -180,7 +180,7 @@ Add the page to the home screen to install Claire as an app. It:
 - on a phone, a long press on a message of yours copies it, sends it again or takes it back into the message box, a swipe to the right on a conversation of the list pins, renames or deletes it, and Android's back button closes what is on top before it leaves the app;
 - accepts a file or a folder dropped from the PC's File Explorer: for a conversation on the PC, its absolute path goes into the message, which Claude reads in place. For one on the server, a file of up to 50 MB is sent to the hub and its path there put in, a folder being refused, to be zipped first.
 
-Its chart button opens the consumption of every turn of every machine over the last 7, 30 or 90 days: tokens read, written, their cost through the API (a way to compare on a subscription, not a bill), working time, by day, conversation, model, account and machine, and the background agents the PC's usage log holds.
+Its chart button opens the consumption of every turn of every machine over the last 7, 30 or 90 days, for all machines or the one picked beside: tokens read, written, their cost through the API (a way to compare on a subscription, not a bill), working time, by day, conversation, model, account and machine, and the background agents the PC's usage log holds.
 Above them, **Room left** adds up what is left of all the accounts, each counting for the size of its plan, and **Upcoming resets** lists when each window resets.
 A conversation whose context passes 150,000 tokens is flagged there, and its thread says so once: each step reads it all again, so a new conversation costs less and resumes faster.
 

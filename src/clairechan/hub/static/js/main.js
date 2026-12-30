@@ -8,7 +8,7 @@ import { resetClocks, t, translatePage } from "./i18n.js";
 import { connect, reloadIfIdle, send, signOut } from "./hub.js";
 import { notice, renderThread, showJump, toBottom } from "./thread.js";
 import { attach, dropped, wireViewer } from "./attachments.js";
-import { showConsumption } from "./usage.js";
+import { showConsumption } from "./consumption.js";
 import { ROOMY, contextOpen, placeContext, refreshContext, toggleContext } from "./context.js";
 import { open, pin, prompt, remove, rename, renderAll, search, showPage } from "./conversations.js";
 import { languagePicker, showSettings, showSubscription, subscribe, unsubscribe, zonePicker } from "./settings.js";
@@ -165,7 +165,7 @@ function wire() {
 	/** @type {HTMLSelectElement} */
 	const span = $("usage-span");
 	for (const option of span.options) option.textContent = t("lastDays", option.value);
-	span.onchange = showConsumption;
+	span.onchange = $("usage-machine").onchange = showConsumption;
 	/** @type {HTMLInputElement} */
 	const speak = $("speak");
 	speak.checked = load(SPEAK_KEY) === "1";

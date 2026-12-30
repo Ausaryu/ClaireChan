@@ -157,6 +157,8 @@ def test_what_each_turn_used_is_kept_and_summed_up_for_paired_clients_with_a_war
 		"id": conversation.id, "title": "Le site", "turns": 2, "input": 6, "output": 80, "cache_read": 18000, "cache_write": 1000,
 		"cost": 0.04, "duration_ms": 120000, "steps": 4, "peak_context": 360_000, "context": 360_000,
 	}]
+	other = client.get("/api/usage?days=7&machine=server", headers={"Authorization": f"Bearer {phone}"}).json()
+	assert (other["total"]["turns"], other["conversations"], other["machines"]) == (0, [], ["pc"])
 	assert (summary["models"][0]["model"], summary["models"][0]["runner"]) == ("claude-opus-5-5", "pc")
 	assert store.events(conversation.id) == []
 

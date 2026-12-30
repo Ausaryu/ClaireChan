@@ -78,6 +78,9 @@ export function terminalSection() {
 		state.terminalsOpen = !state.terminalsOpen;
 		save(TERMINALS_KEY, state.terminalsOpen ? "1" : "");
 		renderList();
+		// Its sessions come into view, those of the section above giving way
+		const first = $("children").querySelector(".terminal");
+		if (state.terminalsOpen && first instanceof HTMLElement) $("children").scrollTop = first.offsetTop - 2 * first.offsetHeight;
 	};
 	return [head, ...shown.map(({ runner, session }) => {
 		const item = element("button", "item child terminal");

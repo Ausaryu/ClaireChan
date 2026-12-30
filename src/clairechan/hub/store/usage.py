@@ -1,5 +1,6 @@
 """ What the turns and the background agents used. """
 # Imports
+import math
 import sqlite3
 import time
 from datetime import datetime
@@ -50,6 +51,9 @@ TOKEN_INSERT: str = (
 )
 """ Keeps what a session used on a day. A conversation that moved is on two machines, of which the one that holds the most counts. """
 TOKEN_TOTALS: str = ", ".join(f"SUM(tokens.{name}) AS {name}" for name in TOKEN_NAMES)
+WITHIN: str = "usage.at >= :since AND (:runner = '' OR usage.runner = :runner)"
+TOKENS_WITHIN: str = "tokens.day > :first AND (:runner = '' OR tokens.runner = :runner)"
+""" The turns and the tokens asked for: since a moment, of a machine or of all. """
 
 
 # Classes
@@ -60,29 +64,30 @@ class Usage(Database):
 		with self.db:
 			self.db.execute(TURN_INSERT, turn)
 
-	def usage(self, since: float) -> JsonDict:
+	def usage(self, since: float, runner: str = "") -> JsonDict:
 		""" What the turns since `since` used: in all, by day, by conversation with its last context, and by model and account,
-		and what the background agents used. """
+		and what the background agents used, of one machine when `runner` names it, else of all. The machines are those of all. """
+		asked = {"since": since, "runner": runner}
 		days = self.db.execute(
-			f"SELECT date(usage.at, 'unixepoch', 'localtime') AS day, {TOTALS} FROM usage WHERE usage.at >= ? "
+			f"SELECT date(usage.at, 'unixepoch', 'localtime') AS day, {TOTALS} FROM usage WHERE {WITHIN} "
 			"GROUP BY day ORDER BY day",
-			(since,),
+			asked,
 		).fetchall()
 		conversations = self.db.execute(
 			"SELECT usage.conversation AS id, COALESCE(conversations.title, '') AS title, "
 			f"{TOTALS}, "
 			"(SELECT last.context FROM usage AS last WHERE last.conversation = usage.conversation ORDER BY last.id DESC LIMIT 1) "
 			"AS context "
-			"FROM usage LEFT JOIN conversations ON conversations.id = usage.conversation WHERE usage.at >= ? "
+			f"FROM usage LEFT JOIN conversations ON conversations.id = usage.conversation WHERE {WITHIN} "
 			"GROUP BY usage.conversation ORDER BY SUM(usage.cache_read) + SUM(usage.cache_write) + SUM(usage.input) DESC",
-			(since,),
+			asked,
 		).fetchall()
 		models = self.db.execute(
-			f"SELECT usage.model AS model, usage.account AS account, usage.runner AS runner, {TOTALS} FROM usage WHERE usage.at >= ? "
+			f"SELECT usage.model AS model, usage.account AS account, usage.runner AS runner, {TOTALS} FROM usage WHERE {WITHIN} "
 			"GROUP BY usage.model, usage.account, usage.runner ORDER BY SUM(usage.cost) DESC",
-			(since,),
+			asked,
 		).fetchall()
-		total = self.db.execute(f"SELECT {TOTALS} FROM usage WHERE usage.at >= ?", (since,)).fetchone()
+		total = self.db.execute(f"SELECT {TOTALS} FROM usage WHERE {WITHIN}", asked).fetchone()
 		return {
 			"total": counted(TOTAL_NAMES, total),
 			"days": [{"day": row["day"], **counted(TOTAL_NAMES, row)} for row in days],
@@ -94,28 +99,38 @@ class Usage(Database):
 				{"model": row["model"], "account": row["account"], "runner": row["runner"], **counted(TOTAL_NAMES, row)}
 				for row in models
 			],
-			"agents": self.agent_usage(since),
-			"tokens": self.token_usage(since),
+			# The PC alone tells what its background agents used
+			"agents": self.agent_usage(since if runner in ("", "pc") else math.inf),
+			"tokens": self.token_usage(since, runner),
+			"machines": self.machines_used(since),
 		}
+
+	def machines_used(self, since: float) -> list[str]:
+		""" The machines that ran a turn or told tokens since `since`. """
+		rows = self.db.execute(
+			"SELECT usage.runner AS runner FROM usage WHERE usage.at >= ? UNION SELECT tokens.runner FROM tokens WHERE tokens.day > ?",
+			(since, day_of(since)),
+		)
+		return sorted(row["runner"] for row in rows if row["runner"])
 
 	def add_tokens(self, runner: str, spent: list[Spent]) -> None:
 		with self.db:
 			self.db.executemany(TOKEN_INSERT, [msgspec.structs.asdict(each) | {"runner": runner} for each in spent])
 
-	def token_usage(self, since: float) -> dict[str, object]:
-		""" What every session of every machine used after the day of `since`: in all, by day, machine and model. """
-		first = datetime.fromtimestamp(since).date().isoformat()
+	def token_usage(self, since: float, runner: str = "") -> dict[str, object]:
+		""" What the sessions of every machine, or of `runner`, used after the day of `since`: in all and by day, machine, model. """
+		asked = {"first": day_of(since), "runner": runner}
 
 		def grouped(*names: str) -> list[dict[str, object]]:
 			group = ", ".join(f"tokens.{name}" for name in names)
 			rows = self.db.execute(
-				f"SELECT {group}, {TOKEN_TOTALS} FROM tokens WHERE tokens.day > ? "
+				f"SELECT {group}, {TOKEN_TOTALS} FROM tokens WHERE {TOKENS_WITHIN} "
 				f"GROUP BY {group} ORDER BY SUM(tokens.output) DESC",
-				(first,),
+				asked,
 			).fetchall()
 			return [{**{name: row[name] for name in names}, **counted(TOKEN_NAMES, row)} for row in rows]
 
-		total = self.db.execute(f"SELECT {TOKEN_TOTALS} FROM tokens WHERE tokens.day > ?", (first,)).fetchone()
+		total = self.db.execute(f"SELECT {TOKEN_TOTALS} FROM tokens WHERE {TOKENS_WITHIN}", asked).fetchone()
 		return {
 			"total": counted(TOKEN_NAMES, total), "days": sorted(grouped("day"), key=lambda row: str(row["day"])),
 			"machines": grouped("runner"), "models": grouped("engine", "model"),
@@ -156,6 +171,10 @@ class Usage(Database):
 
 
 # Functions
+def day_of(moment: float) -> str:
+	return datetime.fromtimestamp(moment).date().isoformat()
+
+
 def counted(names: tuple[str, ...], row: sqlite3.Row) -> JsonDict:
 	""" The sums of a row of totals under their names, a sum over nothing being 0.
 

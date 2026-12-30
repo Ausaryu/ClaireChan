@@ -94,6 +94,8 @@ def test_the_hub_adds_up_the_machines_and_counts_a_conversation_that_moved_once(
 	assert page["total"] == {"answers": 4, "input": 0, "output": 35, "cache_read": 0, "cache_write": 0}
 	assert [(row["runner"], row["output"]) for row in page["machines"]] == [("server", 30), ("laptop", 5)]
 	assert [(row["day"], row["output"]) for row in page["days"]] == [(today, 35)]
+	alone: dict[str, Any] = client.get("/api/usage?days=7&machine=laptop", headers=authorized).json()
+	assert (alone["tokens"]["total"]["output"], alone["machines"]) == (5, ["laptop", "server"])
 
 
 def test_a_hub_of_before_the_tokens_gains_their_table(tmp_path: Path) -> None:

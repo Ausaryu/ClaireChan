@@ -288,9 +288,10 @@ def add_files(app: FastAPI, authorize: Callable[[HTTPConnection, str], Device | 
 def add_usage(app: FastAPI, store: Store, authorize: Callable[[HTTPConnection, str], Device | None]) -> None:
 	""" Serves what the turns used over the last days, which the PWA's consumption page shows. """
 	@app.get("/api/usage")
-	async def usage(connection: HTTPConnection, days: int = USAGE_DAYS) -> JSONResponse:
+	async def usage(connection: HTTPConnection, days: int = USAGE_DAYS, machine: str = "") -> JSONResponse:
 		if not authorize(connection, "client"):
 			return JSONResponse({"error": "unauthorized"}, status_code=401)
 		days = min(max(days, 1), 366)
-		return JSONResponse(store.usage(time.time() - days * 86400) | {"days_shown": days, "heavy_context": runners.HEAVY_CONTEXT})
+		used = store.usage(time.time() - days * 86400, machine)
+		return JSONResponse(used | {"days_shown": days, "heavy_context": runners.HEAVY_CONTEXT})
 
