@@ -55,6 +55,7 @@ const HUB_TEXTS = {
 	"Its machine is out of reach: clear it once back.": "awayClear",
 	"Its machine is out of reach: undo once back.": "awayUnclear",
 	"No such video on that machine.": "noSuchVideo",
+	"Sign in to its ChatGPT account on that machine first.": "codexSignedOut",
 	"The machine does not have this session any more, or did not answer.": "noSuchSession",
 	"That machine runs an older version, which updates once it is idle.": "machineOutdated",
 	"Only a conversation that ran a turn on a Claude account becomes a sister session.": "sisterNeedsClaude",

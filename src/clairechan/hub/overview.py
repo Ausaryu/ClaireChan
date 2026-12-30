@@ -172,6 +172,8 @@ def add_sessions(app: FastAPI, authorize: Callable[[HTTPConnection, str], Device
 		# Asked twice, as by two taps, it is one conversation
 		held = next((each for each in hub.store.conversations() if each.session == session and each.runner == runner), None)
 		if not held and (told := await hub.glance.read(runner, session)):
+			if not told.account:
+				return JSONResponse({"error": "Sign in to its ChatGPT account on that machine first."}, status_code=409)
 			held = await hub.glance.take_up(runner, told)
 		return JSONResponse({"conversation": held.id}) if held else missing
 

@@ -124,6 +124,17 @@ def test_a_client_reads_a_session_and_goes_on_with_it_once(store: Store, client:
 			pass
 
 
+def test_a_session_of_an_account_claire_does_not_have_is_no_conversation(store: Store, client: TestClient) -> None:
+	phone, pc = store.pair("phone", "client"), store.pair("laptop", "runner")
+	session = {"id": "t1", "title": "Le plan", "state": "ended", "since": 5.0, "engine": "codex"}
+	with runner(client, pc) as machine, ThreadPoolExecutor() as pool:
+		asked = pool.submit(client.post, "/api/sessions/laptop/t1", headers={"Authorization": f"Bearer {phone}"})
+		request = receive_until(machine, "read_session")["request"]
+		machine.send_json({"kind": "session_steps", "request": request, "session": session, "account": "", "events": [], "cut": False})
+		assert asked.result(10).status_code == 409
+	assert store.conversations() == []
+
+
 @pytest.mark.parametrize("entrypoint", ["sdk-cli", "sdk-py"])
 def test_what_a_program_runs_is_no_terminal(tmp_path: Path, entrypoint: str) -> None:
 	write(tmp_path / "projects" / "work" / "s1.jsonl", *turn("Un robot.", "Oui.", entrypoint))

@@ -748,4 +748,5 @@ export const en = {
 	resetAt: "{0} ({1} % used)",
 	noResets: "No window is in use.",
 	noSuchSession: "The machine does not have this session any more, or did not answer.",
+	codexSignedOut: "To continue it here, add its ChatGPT account to this machine in the settings.",
 };

@@ -39,7 +39,7 @@ class SessionSteps(msgspec.Struct, frozen=True, tag_field="kind", tag="session_s
 	request: str
 	session: OwnSession | None
 	account: str
-	""" The account that can go on with it. """
+	""" The account that can go on with it, empty when Claire has none there. """
 	events: list[dict[str, object]]
 	""" Its last steps, as a conversation's history holds them. """
 	cut: bool

@@ -748,4 +748,5 @@ export const fr = {
 	resetAt: "{0} ({1} % utilisés)",
 	noResets: "Aucune limite n'est entamée.",
 	noSuchSession: "La machine n'a plus cette session, ou n'a pas répondu.",
+	codexSignedOut: "Pour la continuer ici, ajoute son compte ChatGPT à cette machine dans les réglages.",
 };

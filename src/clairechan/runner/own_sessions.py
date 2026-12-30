@@ -154,6 +154,19 @@ def codex_steps(data: bytes) -> list[dict[str, object]]:
 	return events
 
 
+def held(accounts: Iterable[Account]) -> list[Account]:
+	""" The accounts, with Codex's own folder under no name when none of them has it: its sessions are read, and nothing goes on there.
+
+	>>> [account.name for account in held([Account("pro"), Account("plus", Path("/plus"), engine="codex")])]
+	['pro', 'plus', '']
+	>>> [account.name for account in held([Account("plus", engine="codex")])]
+	['plus']
+	"""
+	found, own = list(accounts), Path.home() / ".codex"
+	covered = any(account.engine == "codex" and (account.config or own) == own for account in found)
+	return found if covered else [*found, Account("", engine="codex")]
+
+
 def ours(runner: Runner) -> set[str]:
 	""" The sessions the hub already shows, as conversations or as sister sessions. """
 	known = {name for entry in runner.known.values() for name in (entry.session, entry.id)}
@@ -168,7 +181,7 @@ async def follow(runner: Runner) -> None:
 	""" Tells the hub the sessions of this machine each time one changes, and all of them once it is back. """
 	while True:
 		try:
-			listed = await asyncio.to_thread(runner.own.scan, list(runner.pool.accounts), ours(runner))
+			listed = await asyncio.to_thread(runner.own.scan, held(runner.pool.accounts), ours(runner))
 			if runner.socket and runner.own.told != (runner.socket, listed):
 				await runner.send(OwnSessions(listed))
 				runner.own.told = (runner.socket, listed)

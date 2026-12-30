@@ -42,8 +42,8 @@ export function showSession(runner, id) {
 			dialog.ariaLabel = heading.textContent = session.title;
 			note.textContent = [doing(session), machineName(runner), session.cwd].filter(Boolean).join(" \u00b7 ");
 			// Codex tells nowhere that a terminal holds a session, so that one just written to is left to it
-			go.disabled = session.engine === "codex" && session.state === "busy";
-			warning.textContent = session.state === "ended" ? "" : t(session.engine === "codex" ? "codexStillOpen" : "terminalStillOpen");
+			go.disabled = !told.account || (session.engine === "codex" && session.state === "busy");
+			warning.textContent = !told.account ? t("codexSignedOut") : session.state === "ended" ? "" : t(session.engine === "codex" ? "codexStillOpen" : "terminalStillOpen");
 			const now = JSON.stringify([events.length, events.at(-1), session.state]);
 			if (now !== drawn) {
 				const atEnd = !drawn || list.scrollHeight - list.scrollTop - list.clientHeight < 40;
