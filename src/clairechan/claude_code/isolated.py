@@ -1,4 +1,7 @@
-""" A `claude` that answers strangers: it has no tool, no MCP server, no file and no memory, and one that has any answers nothing.
+""" A `claude` that answers strangers: it may search the web, and one with another tool or an MCP server answers nothing.
+
+A search runs at Anthropic and opens no page. `WebFetch` stays out: it opens from this PC the address the model writes.
+That address could carry away what the model was told, and Claude Code checks a site by its name, never by where it leads.
 
 `claude` reads the file an `@` names in a prompt by itself, without a tool: the account's files would go to whoever writes one.
 Attachments are off for that reason, and no `@` reaches it.
@@ -15,11 +18,15 @@ from clairechan.claude_code import NO_WINDOW, environment, stream
 
 # Constants
 COMMAND: tuple[str, ...] = ("claude",)
-OPTIONS: tuple[str, ...] = ("--strict-mcp-config", "--safe-mode", "--disable-slash-commands")
+SEARCH: str = "WebSearch"
+""" The only tool it has. """
+OPTIONS: tuple[str, ...] = ("--strict-mcp-config", "--safe-mode", "--disable-slash-commands", "--allowedTools", SEARCH)
 """ Beside those of `stream.helper`: no MCP server, plugin, hook, skill nor `CLAUDE.md`. """
 VARIABLES: dict[str, str] = {
 	"CLAUDE_CODE_DISABLE_ATTACHMENTS": "1", "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1", "CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1",
+	"CLAUDE_CODE_MAX_WEB_SEARCHES_PER_SESSION": "5",
 }
+""" The last one bounds the searches of an answer, those after it failing. """
 FOLDER: str = Path.home().anchor
 """ Where it runs, which the model is told: a folder that does not name the user. """
 LINE_BYTES: int = 2**24
@@ -43,11 +50,12 @@ async def answer(
 		token:    The file of its token.
 
 	Raises:
-		NotIsolatedError: It has a tool or an MCP server.
+		NotIsolatedError: It has another tool than the search, or an MCP server.
 		OSError:          It did not start, ended without an answer, was refused one by Claude, or took more than `TURN_S`.
 	"""
 	process = await asyncio.create_subprocess_exec(
-		*COMMAND, *stream.helper(system_prompt, model, effort)[1:], *OPTIONS, cwd=FOLDER, env=environment(config, token) | VARIABLES,
+		*COMMAND, *stream.helper(system_prompt, model, effort, SEARCH)[1:], *OPTIONS,
+		cwd=FOLDER, env=environment(config, token) | VARIABLES,
 		stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, limit=LINE_BYTES, creationflags=NO_WINDOW,
 	)
 	assert process.stdin
@@ -69,10 +77,10 @@ async def read(output: asyncio.StreamReader) -> str:
 		for event in stream.read(line.decode()):
 			match event:
 				case stream.Started(tools=tools, servers=servers):
-					if tools or servers:
+					if set(tools) - {SEARCH} or servers:
 						raise NotIsolatedError(f"{len(tools)} tools and {len(servers)} MCP servers")
 					checked = True
-				case stream.Used(tool=tool) | stream.Asked(tool=tool):
+				case stream.Used(tool=tool) | stream.Asked(tool=tool) if tool != SEARCH:
 					raise NotIsolatedError(tool)
 				case stream.Finished(failed=False, text=text) if checked:
 					return text

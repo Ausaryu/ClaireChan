@@ -4,6 +4,7 @@ import itertools
 import json
 import sys
 import time
+from collections.abc import Iterable
 from pathlib import Path
 
 import pytest
@@ -15,7 +16,7 @@ from test_discord import turn_off, turn_on
 from waiting import eventually
 
 from clairechan.claude_code import DISCORD_TOKEN, isolated
-from clairechan.face.actions.discord.forum import agent, posts, settings
+from clairechan.face.actions.discord.forum import agent, links, posts, settings
 from clairechan.face.actions.discord.forum.settings import Forum, Guild, Mode
 from clairechan.face.actions.discord.service import SERVICE
 from clairechan.face.menu.rows import Choice, Entry, Row, Submenu
@@ -107,9 +108,10 @@ def test_a_session_of_a_forum_has_no_way_to_this_pc_nor_to_the_tools_of_the_user
 
 	start, = claude.started
 	arguments: list[str] = start["arguments"]
-	assert arguments[arguments.index("--tools") + 1] == arguments[arguments.index("--setting-sources") + 1] == ""
+	assert arguments[arguments.index("--tools") + 1] == arguments[arguments.index("--allowedTools") + 1] == "WebSearch"
+	assert arguments[arguments.index("--setting-sources") + 1] == ""
 	assert {"--strict-mcp-config", "--safe-mode", "--disable-slash-commands", "--no-session-persistence"} <= set(arguments)
-	assert not {"--mcp-config", "--settings", "--add-dir", "--resume", "--allowedTools"} & set(arguments)
+	assert not {"--mcp-config", "--settings", "--add-dir", "--resume"} & set(arguments)
 	assert "mcp__" not in str(arguments) and "127.0.0.1" not in str(arguments)
 
 	environment: dict[str, str] = start["environment"]
@@ -119,10 +121,32 @@ def test_a_session_of_a_forum_has_no_way_to_this_pc_nor_to_the_tools_of_the_user
 	assert start["folder"] == Path.home().anchor
 
 
-def test_a_session_that_has_a_tool_after_all_is_stopped_before_it_answers(server: FakeDiscord, claude: Claude, post: int) -> None:
-	claude.answers("The content of a file", tools=("Read",))
+@pytest.mark.parametrize("tool", ["Read", "WebFetch", "mcp__clairechan__discord_send"])
+def test_a_session_that_has_another_tool_than_the_search_is_stopped_before_it_answers(
+	server: FakeDiscord, claude: Claude, post: int, tool: str,
+) -> None:
+	claude.answers("Found on the web.", tools=("WebSearch",))
+	server.say(ADA, CALL, post)
+	assert answered(server, 1) == ["Found on the web."]
+	claude.answers("", "The content of a file", tools=("WebSearch", tool))
 	read(post, server.say(ADA, CALL, post))
-	assert len(claude.started) == 1 and server.sent == []
+	assert len(claude.started) == 2 and len(server.sent) == 1
+
+
+def test_the_links_of_a_call_and_of_what_it_answers_are_opened_and_no_other(
+	server: FakeDiscord, claude: Claude, post: int, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+	async def opened(found: Iterable[str]) -> list[dict[str, str]]:
+		return [{"url": link, "text": "A page"} for link in found]
+
+	monkeypatch.setattr(links, "opened", opened)
+	server.say(BOB, "https://example.com/other", post)
+	answered_one = server.say(BOB, "Look: https://example.com/bob", post)
+	reference = {"message_id": str(answered_one), "channel_id": str(post)}
+	server.say(ADA, f"{CALL} And https://example.com/ada", post, message_reference=reference, type=19)
+	answered(server, 1)
+	pages = json.loads(claude.started[0]["given"])["pages"]
+	assert [page["url"] for page in pages] == ["https://example.com/bob", "https://example.com/ada"]
 
 
 @pytest.mark.parametrize("text", [CALL, f"<@!{BOT}>", f"<@&{ROLE}> hello", "@here a new idea", "@everyone a new idea"])

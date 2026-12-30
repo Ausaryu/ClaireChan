@@ -15,7 +15,7 @@ import msgspec
 from clairechan.claude_code import isolated
 from clairechan.conversations.accounts import Pool
 from clairechan.face.actions.discord.catching_up import Reader
-from clairechan.face.actions.discord.forum import on_discord, settings, wording
+from clairechan.face.actions.discord.forum import links, on_discord, settings, wording
 from clairechan.face.actions.discord.forum.on_discord import Stage
 from clairechan.face.actions.discord.forum.posts import Post, Posts
 from clairechan.face.actions.discord.forum.settings import Guild, Mode
@@ -133,7 +133,8 @@ class Agent:
 			await self.reader.read_past(room)
 			latest = self.history.latest(room.id, READ)
 			summary = self.history.message(post.summary)
-			given = wording.prompt(room.name, [message for message in latest if not summary or message.id >= summary.id])
+			pages = await links.opened(self.linked(calls or unread))
+			given = wording.prompt(room.name, [message for message in latest if not summary or message.id >= summary.id], pages)
 			turns = post.turns + 1 if all(message.bot for message in latest if message.id >= unread[0].id) else 0
 			post = Post(latest[-1].id, turns, summary.id if summary else 0)
 			found = wording.read(wording.without_addresses(await self.ask(room, guild, given), given))
@@ -148,6 +149,11 @@ class Agent:
 		finally:
 			if not said:
 				self.posts.uncount(guild.id, place)
+
+	def linked(self, messages: list[Message]) -> list[str]:
+		""" The links of messages and of those they answer. """
+		answered = [self.history.message(message.reply_to) for message in messages]
+		return links.written_in(message.text for message in [*answered, *messages] if message)
 
 	async def ask(self, room: discord.Thread, guild: Guild, given: str) -> str:
 		me = room.guild.me

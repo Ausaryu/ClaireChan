@@ -178,8 +178,18 @@ Those who write in the forum may get her to repeat it, so put no secret in it.
 **Closing a post.** A human who asks her to close a post gets a summary: the decisions the humans made, who does what and the open questions. She pins it, then starts from it rather than from the whole post. The tag of the post goes from *In progress* to *Decided* or *Abandoned*.
 
 **What strangers can do.** Anyone who may write in the forum can call her and use up your account's limits: the replies per hour bound it, except for the readings of the active mode that end in silence.
-Each turn runs a `claude` without tools, MCP servers, files or memory, which gets nothing but the post and is stopped if it reports any tool. It cannot reach your PC, your conversations or the `discord_*` tools.
+Each turn runs a `claude` whose only tool is the web search, without MCP servers, files or memory, which gets nothing but the post and its links, and is stopped if it reports another tool. It cannot reach your PC, your conversations or the `discord_*` tools.
 Yet Claude Code always tells the model your account's e-mail address and your organization's instructions. She is told to keep them to herself, and an address the post does not hold is masked, but a clever message may still get them out in other words: prefer a personal account, outside any organization.
+
+**The web.** In every turn, she may run up to 5 searches, which Anthropic does without opening a page from your PC.
+ClaireChan itself opens the last 3 links of the messages she answers and of those they reply to: `http` and `https` on their usual ports, the first 1 MB, 15 s and 5 redirects at most, without cookies nor proxy.
+It checks the address of each connection, redirects included, and refuses those of your PC, your network and your VPN, and all of IPv6. Claude Code's own `WebFetch` checks names only, so it stays off.
+She never chooses a link to open, so she cannot send anything out through one. What remains:
+
+- Whoever writes a link in the forum gets a request from your PC, and with it your public IP address. They can have your PC ask for any public page.
+- What your public address itself serves, such as a port your router forwards, is on the public web, and she can read it for them.
+- A page or a result may try to give her orders. She has nothing to act with, but her answer may be misled.
+- A search holds words she chose, which Anthropic gets. A link in her answer is only as safe as the messages it comes from.
 
 ## Characters, skins and chimes
 
