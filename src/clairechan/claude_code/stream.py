@@ -130,7 +130,7 @@ def prompt(text: str, images: Sequence[Image] = (), name: str = "") -> str:
 	return json.dumps({"type": "user", **named, "message": {"role": "user", "content": content}}) + "\n"
 
 
-def helper(system_prompt: str, model: str = "haiku") -> list[str]:
+def helper(system_prompt: str, model: str = "haiku", effort: str = "low") -> list[str]:
 	""" The arguments of a `claude` that only answers the prompts it reads, as `system_prompt` says, without tools, settings,
 	`CLAUDE.md` or a transcript kept: a translator that stays open, so a line does not wait the 4 s `claude` takes to start.
 
@@ -139,7 +139,7 @@ def helper(system_prompt: str, model: str = "haiku") -> list[str]:
 	"""
 	return [
 		"claude", "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--model", model,
-		"--effort", "low", "--no-session-persistence", "--tools", "", "--setting-sources", "", "--system-prompt", system_prompt,
+		"--effort", effort, "--no-session-persistence", "--tools", "", "--setting-sources", "", "--system-prompt", system_prompt,
 	]
 
 

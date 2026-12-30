@@ -13,6 +13,7 @@
 	<link rel="stylesheet" href="/static/maps.css">
 	<link rel="stylesheet" href="/static/live.css">
 	<link rel="stylesheet" href="/static/tables.css">
+	<link rel="stylesheet" href="/static/meetings.css">
 	<script type="module" src="/static/js/main.js"></script>
 </head>
 <body>
@@ -39,6 +40,9 @@
 				</button>
 				<button class="icon small gear" id="open-maps" type="button" aria-label="Mind maps" title="Mind maps" data-i18n-aria-label="maps" data-i18n-title="maps">
 					<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="10" width="7" height="4" rx="2"/><path d="M8.5 12H6l-2-5M6 12l-2 5M15.5 12H18l2-5M18 12l2 5"/></svg>
+				</button>
+				<button class="icon small gear" id="open-meetings" type="button" aria-label="Meetings" title="Meetings" data-i18n-aria-label="meetings" data-i18n-title="meetings">
+					<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c.5-3.4 2.8-5 6-5s5.5 1.6 6 5M16 5a3.2 3.2 0 0 1 0 6M17.5 14.3c2 .6 3.2 2.2 3.5 4.7"/></svg>
 				</button>
 				<button class="icon small gear" id="open-live" type="button" aria-label="Live" title="Live" data-i18n-aria-label="live" data-i18n-title="live">
 					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2.5-6 5 12 2.5-6h4"/></svg>
@@ -489,6 +493,59 @@
 				</aside>
 			</div>
 		</main>
+		<main class="page meetings" id="meetings" aria-labelledby="meetings-title" hidden>
+			<header class="bar">
+				<button class="icon" id="close-meetings" type="button" aria-label="Back" title="Back" data-i18n-aria-label="mapBack" data-i18n-title="mapBack">
+					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+				</button>
+				<div class="title"><div id="meetings-title"></div></div>
+				<button class="icon small" id="meeting-rename" type="button" aria-label="Rename the meeting" title="Rename the meeting" data-i18n-aria-label="meetingRename" data-i18n-title="meetingRename" hidden>
+					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/></svg>
+				</button>
+				<button class="icon small" id="meeting-delete" type="button" aria-label="Delete the meeting" title="Delete the meeting" data-i18n-aria-label="meetingDelete" data-i18n-title="meetingDelete" hidden>
+					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>
+				</button>
+			</header>
+			<div class="page-body" id="meetings-list">
+				<div class="meeting-starts">
+					<button class="new" id="meeting-here" type="button"><i class="meeting-dot" aria-hidden="true"></i><span></span></button>
+					<button class="live-action" id="meeting-pc" type="button"></button>
+				</div>
+				<p class="live-note" data-i18n="meetingHint">Keep the page on the screen while it records.</p>
+				<p class="table-says" id="meetings-refused" role="status"></p>
+				<p class="live-note" id="meetings-none" data-i18n="meetingsNone" hidden>No meeting yet.</p>
+				<div class="table-cards" id="meetings-cards"></div>
+			</div>
+			<p class="table-lost" id="meeting-lost" role="status" hidden></p>
+			<div class="page-body" id="meeting-area" hidden>
+				<p class="live-note" id="meeting-facts"></p>
+				<div class="meeting-live" id="meeting-live" hidden>
+					<i class="meeting-dot" aria-hidden="true"></i>
+					<div class="meeting-now">
+						<strong id="meeting-clock" role="timer"></strong>
+						<span id="meeting-state" role="status"></span>
+						<span class="meeting-gauge" aria-hidden="true"><i id="meeting-level"></i></span>
+					</div>
+					<div class="table-buttons" id="meeting-actions"></div>
+				</div>
+				<p class="table-says" id="meeting-failed"></p>
+				<nav class="live-switch" id="meeting-tabs" hidden>
+					<button type="button" data-tab="report" aria-pressed="false" data-i18n="meetingReportTab">Report</button>
+					<button type="button" data-tab="said" aria-pressed="false" data-i18n="meetingSaidTab">Transcription</button>
+				</nav>
+				<div class="meeting-voices" id="meeting-voices" hidden></div>
+				<p class="live-note" id="meeting-to-name" data-i18n="meetingToName" hidden>Press a voice to say who it is.</p>
+				<div id="meeting-report" hidden></div>
+				<div class="meeting-said" id="meeting-said">
+					<div id="meeting-turns"></div>
+					<p class="live-note" id="meeting-nothing" hidden></p>
+				</div>
+				<audio class="meeting-sound" id="meeting-sound" controls hidden></audio>
+				<p class="table-says" id="meeting-told" role="status"></p>
+				<div class="table-buttons" id="meeting-tools"></div>
+				<p class="live-note" id="meeting-kept"></p>
+			</div>
+		</main>
 		<aside class="side" id="context" aria-labelledby="context-title" hidden>
 			<header class="bar side-head">
 				<h2 id="context-title" data-i18n="context">Context</h2>
@@ -507,6 +564,9 @@
 			</button>
 			<button type="button" data-view="tables" aria-label="Round tables" title="Round tables" data-i18n-aria-label="tables" data-i18n-title="tables">
 				<svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="12" rx="5.5" ry="4"/><path d="M12 3.6v.1M4.4 7.6v.1M19.6 7.6v.1M4.4 16.4v.1M19.6 16.4v.1M12 20.3v.1" stroke-width="3.4"/></svg>
+			</button>
+			<button type="button" data-view="meetings" aria-label="Meetings" title="Meetings" data-i18n-aria-label="meetings" data-i18n-title="meetings">
+				<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c.5-3.4 2.8-5 6-5s5.5 1.6 6 5M16 5a3.2 3.2 0 0 1 0 6M17.5 14.3c2 .6 3.2 2.2 3.5 4.7"/></svg>
 			</button>
 			<button type="button" data-view="live" aria-label="Live" title="Live" data-i18n-aria-label="live" data-i18n-title="live">
 				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2.5-6 5 12 2.5-6h4"/></svg>

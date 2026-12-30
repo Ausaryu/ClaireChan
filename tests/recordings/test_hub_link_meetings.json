@@ -1,0 +1,6 @@
+{
+	"test_the_hub_gets_the_transcriptions_it_lacks_then_each_change_and_the_end": [
+		"hub runner>hub recorded: {kind: str, meeting: str, stage: str, started: number}",
+		"hub runner>hub transcript: {changed: number, file: str, kind: str, meeting: str, sentences: [{at: number, text: str, who: str}], started: number}"
+	]
+}

@@ -34,6 +34,7 @@ from clairechan.hub import (
 	live_view,
 	maps,
 	mcp,
+	meetings,
 	notifications,
 	pc_ears,
 	queues,
@@ -130,7 +131,7 @@ class Hub:
 		""" What last filled each conversation's context, as its runner told it. """
 		self.live: dict[str, to_hub.Live] = {}
 		""" How far each conversation's turn is, as its runner last told it. """
-		self.writing, self.titles = Writing(self), Titles(self)
+		self.writing, self.titles, self.meetings = Writing(self), Titles(self), meetings.Meetings(self)
 		self.written: list[SessionMessage] | None = None
 		""" What the sessions wrote to one another, as the live view last read it: None once a step that may hold a message came. """
 		self.to_wake: set[str] = set()
@@ -159,9 +160,9 @@ class Hub:
 		return self.notifications
 
 	async def working(self, runner: str) -> bool:
-		""" Whether a restart would cut a voice call, a turn of this runner, or a command a conversation left in the background.
-		A sister session, which may work for days, holds no restart back. """
-		return bool(self.calls) or runner in self.busy.values() or any(
+		""" Whether a restart would cut a voice call, a meeting, a turn of this runner, or a command a conversation left in the
+		background. A sister session, which may work for days, holds no restart back. """
+		return bool(self.calls) or self.meetings.working or runner in self.busy.values() or any(
 			live.tasks and (conversation := self.store.conversation(name)) and conversation.runner == runner and not conversation.child
 			for name, live in self.live.items()
 		)
@@ -291,6 +292,7 @@ def create_app(
 	videos.add_videos(app, authorize, hub, allowed)
 	maps.add_maps(app, authorize, hub)
 	round_table.add_tables(app, authorize, hub)
+	meetings.add_meetings(app, authorize, hub, ears)
 	live_view.add_live_view(app, authorize, hub)
 	security.add_tokens(app, store, authorize)
 	runners.add_runners(app, authorize, hub)

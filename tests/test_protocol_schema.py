@@ -9,7 +9,7 @@ import msgspec
 from stouputils.typing import JsonDict
 
 from clairechan.claude_code import EFFORTS, MODELS
-from clairechan.hub import from_client, round_table, to_client
+from clairechan.hub import from_client, meetings, round_table, to_client
 from clairechan.hub_protocol import PROTOCOL, to_hub, to_runner
 
 # Constants
@@ -73,14 +73,14 @@ def namespace(name: str, *messages: object) -> list[str]:
 
 def declarations() -> str:
 	""" The TypeScript declarations of what the hub sends a client and what a client sends the hub, a round table and what the user
-	does at it included. """
+	does at it included, and a meeting. """
 	header = (
 		"// Written by tests/test_protocol_schema.py from the hub's messages: "
 		"`CLAIRECHAN_SNAPSHOT=1 uv run pytest tests/test_protocol_schema.py` writes it again."
 	)
 	body = [
 		*namespace("ToClient", to_client.Message), *namespace("FromClient", from_client.Message),
-		*namespace("RoundTables", round_table.Shown, round_table.Act),
+		*namespace("RoundTables", round_table.Shown, round_table.Act), *namespace("Meetings", meetings.Shown),
 	]
 	return "\n".join([header, "", "declare namespace Protocol {", *body, "}"]) + "\n"
 

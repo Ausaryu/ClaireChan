@@ -89,12 +89,12 @@ def recorded(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[None]:
 	send, receive, send_link = WebSocketTestSession.send, WebSocketTestSession.receive, Link.send
 
 	def sent(socket: WebSocketTestSession, message: Message) -> None:
-		recorder.wire(f"hub {socket.scope['path'].removeprefix('/ws/')}>hub", message.get("text", message.get("bytes")))
+		recorder.wire(f"hub {socket.scope['path'].split('/')[2]}>hub", message.get("text", message.get("bytes")))
 		send(socket, message)
 
 	def received(socket: WebSocketTestSession) -> Message:
 		message = receive(socket)
-		recorder.wire(f"hub hub>{socket.scope['path'].removeprefix('/ws/')}", message.get("text", message.get("bytes")))
+		recorder.wire(f"hub hub>{socket.scope['path'].split('/')[2]}", message.get("text", message.get("bytes")))
 		return message
 
 	def sent_link(link: Link, message: msgspec.Struct) -> None:

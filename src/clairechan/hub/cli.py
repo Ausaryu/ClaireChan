@@ -120,6 +120,7 @@ def serve_hub(store: Store, settings: HubSettings, hosts: list[str], port: int, 
 		from clairechan.hub.calls.mouth import Mouth
 		from clairechan.hub.clients import MESSAGE_BYTES
 		from clairechan.hub.ears import Ears
+		from clairechan.hub.meetings.closing import ask_sonnet
 		from clairechan.hub.push import Pusher
 		from clairechan.hub.server import create_app
 		from clairechan.hub.titles import ask_haiku
@@ -131,7 +132,8 @@ def serve_hub(store: Store, settings: HubSettings, hosts: list[str], port: int, 
 		phone = Phone(env, mouth, Detector) if env else None
 		app = create_app(store, settings.networks, ears, notifier=notifier, speaker=speaker_of(settings), phone=phone)
 		hub: Hub = app.state.hub
-		hub.titles.titler = partial(ask_haiku, env) if env else None
+		if env:
+			hub.titles.titler, hub.meetings.reporter = partial(ask_haiku, env), partial(ask_sonnet, env)
 	except Exception:
 		if not settings.update_branch:
 			raise

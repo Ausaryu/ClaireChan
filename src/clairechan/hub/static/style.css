@@ -509,7 +509,7 @@ time.at {
 }
 .views svg { display: block; width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .views .last { margin-top: auto; }
-@media (min-width: 761px) and (min-height: 461px) { #open-live, #open-consumption, #open-settings { display: none; } }
+@media (min-width: 761px) and (min-height: 461px) { #open-meetings, #open-live, #open-consumption, #open-settings { display: none; } }
 .context-total { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; min-width: 0; font-size: 0.85rem; font-weight: 600; }
 .context-value, .context-share { font-variant-numeric: tabular-nums; text-align: right; }
 .context-value { color: var(--muted); font-weight: 400; }
@@ -1009,8 +1009,10 @@ dialog button { width: 100%; padding: 13px; border: 0; border-radius: 12px; back
 /* A phone or a tablet: what starts on a line of its own, the search and the pages of the drawer sharing the one below */
 @media (max-width: 760px), (max-height: 460px), (hover: none) {
 	.drawer-actions .new { flex-basis: calc(50% - 3px); min-height: 40px; font-size: clamp(0.78rem, 5.6cqi, 0.95rem); }
-	.drawer-actions .icon.small.gear { order: 1; width: 40px; height: 40px; }
-	#search { flex-basis: 0; }
+	.drawer-actions .icon.small.gear { order: 1; width: 36px; height: 40px; }
+	#search { flex-basis: 0; padding-inline: 6px; text-overflow: ellipsis; }
+	#search::placeholder { font-size: 0.8rem; }
+	#search:placeholder-shown::-webkit-search-cancel-button { display: none; }
 }
 
 /* A tablet, a wide screen under a finger: its menu is short, and its home bar needs less room than the inset it tells */

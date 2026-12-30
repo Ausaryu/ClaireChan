@@ -259,6 +259,24 @@ declare namespace Protocol {
 			kind: "matrix";
 			matrix: Switches;
 		}
+		/** What the clients are told of a meeting that is new or changed, without an entry when it is gone. */
+		interface MeetingChanged {
+			kind: "meeting";
+			meeting: string;
+			entry: MeetingEntry | null;
+		}
+		/** A meeting as the list of meetings shows it. */
+		interface MeetingEntry {
+			id: string;
+			title: string;
+			started: number;
+			source: "pc" | "phone";
+			stage: "done" | "recording" | "report" | "voices";
+			length: number;
+			lines: number;
+			report: boolean;
+			revision: number;
+		}
 		/** An idea and its branch put under another parent, or elsewhere among its siblings, at `index` as `Add` places it. */
 		interface Move {
 			op: "move";
@@ -381,7 +399,7 @@ declare namespace Protocol {
 			text: string;
 			more: boolean;
 		}
-		type Message = Hello | Changed | Deleted | Usage | Context | Voice | Located | Queue | Received | Runners | SignInStatus | Accounts | Machines | Matrix | Appearance | Takeover | Event | Writing | Maps | MapChanged | TableList | Working | Dismissed | Error;
+		type Message = Hello | Changed | Deleted | Usage | Context | Voice | Located | Queue | Received | Runners | SignInStatus | Accounts | Machines | Matrix | Appearance | Takeover | Event | Writing | Maps | MapChanged | TableList | Working | Dismissed | Error | MeetingChanged;
 	}
 	namespace FromClient {
 		/** The user has the commands the running turn waits for go on in the background, and what waits for the turn go to it. */
@@ -456,7 +474,7 @@ declare namespace Protocol {
 			machine: string;
 			name: string;
 		}
-		/** A picture pasted into a prompt: its media type, and its bytes in base64. */
+		/** A picture pasted into a prompt, or linked by a reply from the file `path`: its media type, and its bytes in base64. */
 		interface Picture {
 			type: string;
 			data: string;
@@ -709,5 +727,36 @@ declare namespace Protocol {
 			effort?: string;
 		}
 		type Message = Shown | Act;
+	}
+	namespace Meetings {
+		/** A sentence, its times in seconds since the meeting started. */
+		interface Line {
+			at: number;
+			until: number;
+			who: string;
+			text: string;
+		}
+		interface Meeting {
+			id: string;
+			started: number;
+			source: "pc" | "phone";
+			title?: string;
+			stage?: "done" | "recording" | "report" | "voices";
+			length?: number;
+			lines?: Line[];
+			names?: { [key: string]: string };
+			report?: string;
+			failed?: string;
+			heard?: number;
+			files?: { [key: string]: number };
+			revision?: number;
+			deleted?: boolean;
+		}
+		/** A meeting as its page shows it. */
+		interface Shown {
+			meeting: Meeting;
+			sound_until: number;
+		}
+		type Message = Shown;
 	}
 }

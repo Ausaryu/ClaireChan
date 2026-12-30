@@ -19,9 +19,8 @@ from pathlib import Path
 
 import numpy as np
 import stouputils as stp
-from PySide6.QtCore import QStandardPaths
 
-from clairechan.config import Config
+from clairechan.config import TRANSCRIPTIONS, Config
 from clairechan.i18n import tr
 from clairechan.paths import APP_DATA
 from clairechan.voice.audio import MEETING_PAUSE, RATE, STALL_S, Audio, load_whisper, named_device, recorded, sound_device, utterances
@@ -100,9 +99,8 @@ class Meeting:
 			if isinstance(device := named_device(name, speakers=playing), str):
 				return device
 
-		folder = Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DocumentsLocation)) / "Transcriptions"
-		folder.mkdir(parents=True, exist_ok=True)
-		path = folder / f"{tr('Meeting', 'Réunion')}_{datetime.now():%Y-%m-%d_%H-%M}.txt"
+		TRANSCRIPTIONS.mkdir(parents=True, exist_ok=True)
+		path = TRANSCRIPTIONS /f"{tr('Meeting', 'Réunion')}_{datetime.now():%Y-%m-%d_%H-%M}.txt"
 		self.record(path, microphones=microphones, speakers=speakers, diarization=diarization)
 		return tr(
 			f"Transcribing the PC's sound and your microphone into {self.path}.",

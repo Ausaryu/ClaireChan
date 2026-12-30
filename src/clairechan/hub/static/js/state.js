@@ -80,6 +80,9 @@ export const state = {
 	/** @type {Protocol.ToClient.TableEntry[]} The round tables, the last changed first, and the one the user asked for last */
 	tables: [],
 	table: "",
+	// The meeting the user asked for last, and whether this page records one
+	meeting: "",
+	recording: false,
 	// Whether each conversation's context panel was opened or closed on this device, by its own choice
 	contextChoice: JSON.parse(load(CONTEXT_KEY) || "{}"),
 	// What last filled each conversation's context, as the hub told it

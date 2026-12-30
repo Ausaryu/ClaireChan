@@ -25,10 +25,11 @@ from clairechan.hub import (
 	to_client,
 	voice,
 )
+from clairechan.hub.meetings import from_pc
 from clairechan.hub.round_table import binned, course
 from clairechan.hub.store import Conversation, Device, Store
 from clairechan.hub.waking import wake_late
-from clairechan.hub_protocol import SUBPROTOCOL, receipts, sisters, to_hub, to_runner
+from clairechan.hub_protocol import SUBPROTOCOL, receipts, sisters, to_hub, to_runner, transcriptions
 from clairechan.hub_protocol.pictures import IMAGES, MARKDOWN
 
 if TYPE_CHECKING:
@@ -58,6 +59,7 @@ async def serve(hub: Hub, socket: WebSocket, name: str) -> None:
 		await hub.writing.connected(name)
 		await hub.copying.connected(name)
 		await wake_late(hub, name)
+		await from_pc.connected(hub.meetings, name)
 		await binned.forget_old(hub)
 		await hub.broadcast(to_client.Runners(runners=sorted(hub.runners)))
 		if name not in hub.arriving:
@@ -126,6 +128,8 @@ async def on_message(hub: Hub, name: str, message: to_hub.Frame) -> None:
 				await focus(hub, conversation)
 		case to_hub.Mcp() | to_runner.McpAnswer():
 			await mcp.on_message(hub, name, message)
+		case transcriptions.Transcript() | transcriptions.Recorded() | transcriptions.Met():
+			await from_pc.on_message(hub.meetings, name, message)
 		case _:
 			assert_never(message)
 
