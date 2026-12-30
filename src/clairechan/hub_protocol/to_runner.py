@@ -8,7 +8,7 @@ from clairechan.hub_protocol.branch import Branch
 from clairechan.hub_protocol.round_tables import Concluded
 from clairechan.hub_protocol.session_messages import Wake
 from clairechan.hub_protocol.shell_asks import Ask
-from clairechan.hub_protocol.transcriptions import KeptTranscripts, Meet
+from clairechan.hub_protocol.transcriptions import KeptTranscripts, Meet, Transcribe
 from clairechan.hub_protocol.writing import Followed
 
 # Constants
@@ -105,6 +105,8 @@ class Prompt(About, tag="prompt", kw_only=True):
 	autocompact: int = 0
 	notice: str | msgspec.UnsetType = msgspec.UNSET
 	""" What a session that resumes a conversation copied from another machine is told before the prompt. """
+	by_user: bool = False
+	""" Whether the user wrote it on a page of the hub. """
 
 
 class ChildPrompt(About, tag="child_prompt"):
@@ -214,12 +216,6 @@ class Video(ToRunner, tag="video"):
 	near: list[str] = []
 	start: int = 0
 	length: int = 0
-
-
-class Transcribe(ToRunner, tag="transcribe"):
-	""" A finished dictation, 16-bit mono at 16 kHz in base64, for the PC's Whisper to write. """
-	request: str
-	sound: str
 
 
 class McpCall(ToRunner, tag="mcp_call"):

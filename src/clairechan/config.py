@@ -96,6 +96,9 @@ class Config:
 	""" Seconds a permission request waits for an answer from when it came, 0 to wait without end. """
 	discord: bool
 	""" Whether the user's Discord bot runs, with the tools that read and write through it. """
+	discord_transcription: bool
+	discord_transcribe_after: bool
+	""" Whether a voice channel is transcribed only once its recording ended. """
 	apps: dict[str, str]
 	""" The applications whose windows she may use, "read" or "act" alike, by the file name of their program in lower case. """
 	prompt: str
@@ -225,6 +228,8 @@ class Config:
 			permission_voice_s=file.permission_voice_s,
 			permission_wait_s=file.permission_wait_s,
 			discord=file.discord,
+			discord_transcription=file.discord_transcription,
+			discord_transcribe_after=file.discord_transcribe_after,
 			apps={program.lower(): level for program, level in file.apps.items()},
 			prompt=file.prompt,
 			model=file.model,

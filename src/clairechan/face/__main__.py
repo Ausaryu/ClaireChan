@@ -104,10 +104,13 @@ def run(core: str) -> None:
 	saved.timeout.connect(partial(reconfigure.reload, watcher, assistant))
 	watcher.fileChanged.connect(saved.start)
 	matrix_watcher = watch_matrix(assistant)
-	DISCORD.apply(on=config.discord)
+
+	DISCORD.apply(on=config.discord, transcription=config.discord_transcription)
 	DISCORD.switched.connect(lambda: PEER.send(offered(to_core.Tools)))
 	DISCORD.asked.connect(partial(notices.tell_forum_asks, assistant))
 	PEER.send(offered(to_core.Hello))
+	# The recording of a face that crashed ended with it
+	PEER.send(to_core.Recording(on=False))
 	code = app.exec()
 	del matrix_watcher
 	# Closing the interpreter while her chimes use the audio library corrupts the heap

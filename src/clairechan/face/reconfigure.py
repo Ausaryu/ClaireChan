@@ -44,7 +44,7 @@ def apply(assistant: Assistant, config: Config, changed: list[str]) -> None:
 	LOG.info("Config changed: %s", ", ".join(changed))
 	assistant.config = assistant.permissions.config = config
 	assistant.avatar.bubble.typing_speed = config.typing_speed
-	DISCORD.apply(on=config.discord)
+	DISCORD.apply(on=config.discord, transcription=config.discord_transcription)
 	if "avatar_zoom" in changed or "text_zoom" in changed:
 		assistant.avatar.set_zoom(config.avatar_zoom, config.text_zoom)
 		assistant.pill.set_zoom(config.avatar_zoom)

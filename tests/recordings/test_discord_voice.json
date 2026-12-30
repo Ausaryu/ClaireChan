@@ -1,0 +1,26 @@
+{
+	"test_a_channel_the_bot_fails_to_join_is_told_so_and_can_be_tried_again": [
+		"link recording: {kind: str, on: bool}"
+	],
+	"test_a_failed_transcription_keeps_the_sound_which_the_next_bot_transcribes": [
+		"link recording: {kind: str, on: bool}"
+	],
+	"test_each_person_is_transcribed_under_their_name_once_the_channel_is_told_and_no_sound_is_kept": [
+		"link recording: {kind: str, on: bool}"
+	],
+	"test_the_recording_ends_once_everyone_left": [
+		"link recording: {kind: str, on: bool}"
+	],
+	"test_the_user_has_a_copy_of_the_text_even_when_discord_refuses_it": [
+		"link recording: {kind: str, on: bool}"
+	],
+	"test_the_user_who_asks_for_it_is_not_asked_again_and_the_channel_is_still_told": [
+		"link recording: {kind: str, on: bool}"
+	],
+	"test_turning_the_transcription_off_ends_the_one_that_runs_and_takes_its_tools_away": [
+		"link recording: {kind: str, on: bool}"
+	],
+	"test_with_two_transcriptions_running_the_user_says_which_to_stop": [
+		"link recording: {kind: str, on: bool}"
+	]
+}

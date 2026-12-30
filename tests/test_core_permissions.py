@@ -209,6 +209,19 @@ def test_a_conversation_that_only_waits_for_a_permission_does_not_hold_back_a_ch
 	assert face.applied == 1 and core_.reload.waiting
 
 
+def test_a_change_of_code_waits_for_the_end_of_the_recording_of_a_voice_channel(core: tuple[app_module.Core, Peer]) -> None:
+	core_, _peer = core
+	face = core_.face
+	assert isinstance(face, Stub)
+	core_.on_message(to_core.Recording(on=True))
+	core_.on_message(to_core.Free())
+	assert face.applied == 0
+	core_.on_message(to_core.Recording(on=False))
+	assert face.applied == 1
+	core_.on_message(to_core.Recording(on=False))
+	assert face.applied == 1
+
+
 def test_a_change_of_code_waits_for_the_stop_hooks_of_a_turn_that_ended(core: tuple[app_module.Core, Peer]) -> None:
 	core_, _peer = core
 	face = core_.face

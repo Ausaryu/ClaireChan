@@ -88,7 +88,7 @@ async def send(hub: Hub, prompt: Prompt) -> bool:
 		history=history, images=previous + hub.store.pictures(prompt.images), moved=moved,
 		model=conversation.model, effort=conversation.effort, reviewer=conversation.reviewer, autocompact=conversation.autocompact,
 		notice=moved_notice(str(notice["from"]), runner, str(notice["folder"]), servers) if notice else msgspec.UNSET,
-		account_picked=conversation.account_picked,
+		account_picked=conversation.account_picked, by_user=prompt.by_user and not prompt.again,
 	)
 	# Kept before it leaves, as its receipt or a stop of the hub may come at any time after
 	prompt.opens = conversation.id not in hub.busy

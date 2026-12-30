@@ -50,6 +50,8 @@ class Settings(msgspec.Struct, frozen=True, kw_only=True):
 	permission_voice_s: float
 	permission_wait_s: float
 	discord: bool
+	discord_transcription: bool
+	discord_transcribe_after: bool
 	apps: dict[str, str]
 	prompt: str
 	model: str

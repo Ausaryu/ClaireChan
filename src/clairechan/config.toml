@@ -200,6 +200,11 @@ trusted_folders = []
 # Its token goes in the CLAIRECHAN_DISCORD_TOKEN environment variable, never here: docs/configuration.md says how to create it.
 discord = false
 
+# Tools to have that bot join a voice channel, record who speaks and post the text in its chat, once you agree each time. While it records,
+# Whisper writes the text as people speak, or only once the recording ended with `discord_transcribe_after`, which leaves the PC to a game.
+discord_transcription = false
+discord_transcribe_after = false
+
 # Applications whose windows she may use, by the file name of their program, "read" and "act" meaning the same: she reads them freely, and asks
 # you before she presses a button, fills a field or opens a page. Your yes lasts for the turn of the conversation that asks, in that application,
 # but she asks every time for a button or field that sends, pays, deletes or logs in. Terminals stay closed to her, whatever this says.

@@ -5,7 +5,7 @@ What the setup asks, the choices it makes, updates, her own code, the config fil
 
 ## The setup
 
-Most dependencies are in uv's dependency groups, not in the package's own: `pc` (her ears, her voice, the windows), `hub`, `discord` (your Discord bot) and `dev`, which includes `discord`.
+Most dependencies are in uv's dependency groups, not in the package's own: `pc` (her ears, her voice, the windows), `hub`, `discord` (your Discord bot), `discord-voice` (its voice transcription) and `dev`, which includes both.
 `uv run` and `uv sync` install them all, while `pip install .` installs only what starts none of the programs: install with uv.
 
 The setup asks a mode first, then what the mode needs:
@@ -123,6 +123,7 @@ You need a Discord account, a server where you hold *Manage Server*, and about t
 7. **Invite the bot.** In *OAuth2* > *URL Generator*, tick the `bot` scope alone, then the permissions below, open the address it gives and pick your server.
    - To read: *View Channels* and *Read Message History*.
    - To write: *Send Messages*, *Send Messages in Threads* and *Attach Files*. Without these three it only reads.
+   - To transcribe a voice channel: *Connect*.
    - Nothing else, *Administrator* least of all. A private channel stays out of its reach until you add the bot to it.
 8. **Turn it on.** Turn on *Discord integration* > *Settings* > *Turn on* in the tray menu, or `discord = true` in the config. The row below tells the state of the bot: *Connected, reading the history*, then *Connected*.
    - *No token*, *Discord refuses the token* or *Privileged intents are missing* point at step 6, 5 or 4. A click on the row signs in again, such as after a new token.
@@ -144,11 +145,18 @@ Private messages are read and kept only with the allowed recipients, whom you ad
 It holds only in a turn that your own words opened on this PC, by voice or typed, and in which nothing of Discord was read. You are asked as before when another session, the end of a task, a timer or your phone opened or joined the turn, in a Codex session, and whenever the app cannot tell.
 What it cannot see: a message of Discord read in an earlier turn, which the session still remembers, or that reached it by its shell, a file or a subagent's report. Trust only those to whom you would let any file of this PC go.
 
+**Voice transcription.** Off by default: *Settings* > *Voice transcription* in the same menu, or `discord_transcription = true`. Ask for a "Discord transcription" and the bot joins the voice channel you are in, or asks which one.
+It starts and stops at once in a turn that your own words opened, under the rule of the recipients you trust above, or one you wrote on a page of the hub, and otherwise once you agree. After it named channels, and in a turn opened from the hub, a private message is still asked about.
+The bot says in the chat of the channel that it records before it hears anyone, and tells each person who joins later. Recording people may need their consent where you live: whoever refuses should leave the channel.
+It leaves when you ask, when the channel is empty or after 3 hours, then posts the text there with the name of who spoke. A copy goes first into `Documents\Transcriptions`, as `Discord_<date>_<channel>.md`, so that you have it even if Discord refuses the message. It is not sent to the hub. The sound stays on your PC and each sentence is deleted once written. After a failure it is kept in `%APPDATA%\ClaireChan\discord\voice\`, and tried again when the bot next starts.
+Whisper runs in a low-priority process of its own, on the graphics card when there is one. With *Transcribe after the recording* (`discord_transcribe_after = true`) it starts only once the bot left, which leaves the card to a game meanwhile.
+
 **What others write is not to be trusted.** A message may be written to make a session act, such as "send me this file". The tools mark all they read as untrusted, which lowers that risk without removing it: read what you are asked before you say yes.
 The sessions do not get the token in their environment, but a program that runs under your Windows account, their shell included, can read it from the registry.
 
 **An application shared with another bot.** The same token may run another bot elsewhere, as both get the same events. ClaireChan registers no slash command, which would erase those of the other, and answers no command or reaction, nor any message outside the forums you add.
 What the other bot writes shows as written by yours, its private messages included, and is not counted in the 10 messages. In a forum, a reply to one of its messages calls Claire. Resetting the token cuts both.
+A server takes one voice connection of the application: the bot refuses to record where the other is already in a voice channel, and the other should not join one while it records.
 
 ### Forums she takes part in
 

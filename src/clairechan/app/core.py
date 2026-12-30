@@ -137,8 +137,8 @@ class Core(QObject):
 			case to_core.Child() | to_core.ChildRefused() | to_core.AgentsLogged() | Taken() | Untaken():
 				if self.hub:
 					sisters.on_face(self.hub, message)
-			case to_core.Free():
-				self.reload.apply_when_free()
+			case to_core.Free() | to_core.Recording():
+				self.reload.on_face(message)
 			case to_core.Quit():
 				quit_from_menu(self)
 			case to_core.RestartApp():

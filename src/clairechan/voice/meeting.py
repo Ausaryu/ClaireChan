@@ -11,7 +11,6 @@ import logging
 import os
 import threading
 import time
-from collections import Counter
 from collections.abc import Iterator
 from dataclasses import dataclass, replace
 from datetime import datetime
@@ -22,9 +21,10 @@ import stouputils as stp
 
 from clairechan.config import TRANSCRIPTIONS, Config
 from clairechan.i18n import tr
-from clairechan.paths import APP_DATA
+from clairechan.paths import MEETING_STATE
 from clairechan.voice.audio import MEETING_PAUSE, RATE, STALL_S, Audio, load_whisper, named_device, recorded, sound_device, utterances
 from clairechan.voice.diarization import DiarizationError, speaker_of, speaker_turns, stop_running
+from clairechan.voice.sentences import RECENT_LINES, written
 
 
 # Classes
@@ -197,13 +197,8 @@ class Meeting:
 
 	def write(self, audio: Audio, line: Line, lines: list[Line], path: Path) -> None:
 		""" Adds to the file what Whisper hears in the sentence, if anything, `line` holding the rest about it. """
-		whisper = load_whisper()
-		_, _, likely = whisper.detect_language(audio)
-		spoken = Counter(other.language for other in lines[-RECENT_LINES:])
-		language, _ = max(likely, key=lambda guess: guess[1] * (1 + spoken[guess[0]]))
-
-		segments, _ = whisper.transcribe(audio, language=language, beam_size=1, condition_on_previous_text=False)
-		if text := " ".join(segment.text.strip() for segment in segments):
+		text, language = written(load_whisper(), audio, (other.language for other in lines[-RECENT_LINES:]))
+		if text:
 			line = replace(line, said=datetime.now(), text=text, language=language)
 			with self.writing, path.open("a", encoding="utf-8") as file:
 				lines.append(line)
@@ -282,15 +277,14 @@ def sources(microphones: tuple[str, ...], speakers: tuple[str, ...]) -> list[tup
 
 # Constants
 LOG: logging.Logger = logging.getLogger("clairechan")
-STATE: Path = APP_DATA / "meeting.json"
+STATE: Path = MEETING_STATE
 """ The transcription in progress, from its start to the stop that removes it, its modification time the last sign of life. """
 ALIVE_S: int = 30
 FRESH_S: float = 600.0
 JOIN_S: float = 60.0
 """ How long a transcription's thread is waited for once it is stopped: it ends with the next sound its device sends,
 which a PC that plays nothing does not send. """
-RECENT_LINES: int = 20
-""" Lines whose languages outweigh Whisper's doubts on a short word, few enough for a meeting to change language. """
+
 type Kept = np.ndarray[tuple[int], np.dtype[np.float16]]
 """ A frame kept until the voices are told apart, in half precision: an hour of sound takes 115 MB. """
 MEETING: Meeting = Meeting()

@@ -16,7 +16,8 @@ ACTIONS: list[Action] = [
 	),
 	Action(
 		name="meeting_stop",
-		description="Stops the transcription started by meeting_start and says where its file is.",
+		description="Stops the transcription started by meeting_start and says where its file is. If discord_transcription_stop "
+		"exists and the user did not say which transcription to stop, call that one first.",
 		phrases=r"(?:arrête|stoppe|termine|coupe) (?:la )?(?:re)?transcription|stop (?:the )?(?:transcription|transcribing)",
 		run=lambda _: ask_core(to_core.Meeting(on=False)),
 		threaded=True,

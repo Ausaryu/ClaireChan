@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 from PySide6.QtCore import QObject, QTimer
 
 from clairechan import updater
+from clairechan.link import to_core
 from clairechan.paths import ROOT
 from clairechan.voice.meeting import MEETING
 
@@ -24,6 +25,8 @@ class Reload(QObject):
 		self.core = core
 		self.waiting = False
 		""" Her face was free while a conversation ran a turn: the code changed is applied once that turn ends. """
+		self.recording = False
+		""" Whether her Discord bot records a voice channel. """
 		self.updating = threading.Thread()
 		self.follower = QTimer(self, interval=1000 * updater.CHECK_S)
 		self.follower.timeout.connect(self.follow_branch)
@@ -39,12 +42,20 @@ class Reload(QObject):
 			self.updating = threading.Thread(target=updater.update, args=(ROOT, branch), kwargs=verify, daemon=True)
 			self.updating.start()
 
+	def on_face(self, message: to_core.Free | to_core.Recording) -> None:
+		if isinstance(message, to_core.Recording):
+			self.recording = message.on
+			if self.recording or not self.waiting:
+				return
+		self.apply_when_free()
+
 	def apply_when_free(self) -> None:
 		""" Reloads the code changed once no conversation runs a turn, as restarting the core would cut the turn of another
 		conversation than the one her face shows. A turn that only waits for permission answers does not hold it back.
-		Nothing is reloaded while a meeting is transcribed, whose sound a restart would lose. """
+		Nothing is reloaded while a meeting or a voice channel is recorded, whose sound a restart would lose. """
 		asked = {request.session for request in self.core.permissions.open.values()}
-		self.waiting = MEETING.running.is_set() or any(s.occupied and s not in asked for s in self.core.sessions.values())
+		recording = self.recording or MEETING.running.is_set()
+		self.waiting = recording or any(s.occupied and s not in asked for s in self.core.sessions.values())
 		if self.waiting:
 			return
 

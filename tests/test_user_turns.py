@@ -13,7 +13,7 @@ from waiting import eventually
 
 from clairechan.app.sessions.hook_server import HookServer
 from clairechan.app.sessions.stream import StreamSession
-from clairechan.app.sessions.user_turns import SEND, UserTurns
+from clairechan.app.sessions.user_turns import SEND, TRANSCRIPTION, UserTurns
 from clairechan.claude_code import NOTES_OPEN
 
 # Constants
@@ -69,6 +69,36 @@ def test_the_request_of_the_user_covers_its_turn_and_no_other(conversation: Conv
 	assert not conversation.sends()
 	# The same words again, which nobody gave the session
 	conversation.prompt()
+	assert not conversation.sends()
+
+
+@pytest.mark.parametrize("tool", sorted(TRANSCRIPTION))
+def test_a_transcription_the_user_asks_for_needs_no_question_once_the_channels_are_named(
+	conversation: Conversation, tool: str,
+) -> None:
+	conversation.expect()
+	conversation.prompt()
+	# The first call names the channels, whose names others wrote: enough for the second, not for a private message
+	assert conversation.call(tool) and conversation.call(tool)
+	assert not conversation.sends()
+	assert not conversation.call(tool, agent_id="a1")
+	conversation.call("mcp__clairechan__discord_read_channel")
+	assert not conversation.call(tool)
+	conversation.hook("Stop")
+
+	conversation.expect(origin="child")
+	conversation.prompt()
+	assert not conversation.call(tool)
+	conversation.hook("Stop")
+	conversation.expect()
+	conversation.prompt()
+	assert conversation.sends()
+
+
+def test_a_request_written_on_the_hub_covers_a_transcription_alone(conversation: Conversation) -> None:
+	conversation.turns.expect("c1", ASKED, "", from_hub=True)
+	conversation.prompt()
+	assert all(conversation.call(tool) for tool in TRANSCRIPTION)
 	assert not conversation.sends()
 
 

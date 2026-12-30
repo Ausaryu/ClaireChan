@@ -5915,6 +5915,10 @@
 						"default": 0,
 						"type": "integer"
 					},
+					"by_user": {
+						"default": false,
+						"type": "boolean"
+					},
 					"conversation": {
 						"type": "string"
 					},

@@ -49,6 +49,7 @@ ACTING_TOOLS: tuple[str, ...] = (
 	"mcp__clairechan__press", "mcp__clairechan__fill", "mcp__clairechan__open_page",
 	"mcp__clairechan__discord_send_dm", "mcp__clairechan__discord_send_channel", "mcp__clairechan__discord_allow_recipient",
 	"mcp__clairechan__discord_trust_recipient", "mcp__clairechan__discord_create_post",
+	"mcp__clairechan__discord_transcription_start", "mcp__clairechan__discord_transcription_stop",
 )
 """ Her tools that act in an application of the PC or on Discord, which her face may want the user asked about before the call. """
 QUESTION_TOOL: str = "AskUserQuestion"

@@ -13,7 +13,9 @@ class TranscriptionInfo:
 	language_probability: float
 
 class WhisperModel:
-	def __init__(self, model_size_or_path: str, device: str = "auto", compute_type: str = "default") -> None: ...
+	def __init__(
+		self, model_size_or_path: str, device: str = "auto", compute_type: str = "default", *, cpu_threads: int = 0,
+	) -> None: ...
 	def transcribe(
 		self,
 		audio: np.ndarray[tuple[int], np.dtype[np.float32]],
@@ -21,6 +23,7 @@ class WhisperModel:
 		beam_size: int = 5,
 		condition_on_previous_text: bool = True,
 		initial_prompt: str | None = None,
+		vad_filter: bool = False,
 	) -> tuple[Iterable[Segment], TranscriptionInfo]: ...
 	def detect_language(self, audio: np.ndarray[tuple[int], np.dtype[np.float32]]) -> tuple[str, float, list[tuple[str, float]]]: ...
 	def encode(self, features: np.ndarray[tuple[int, int], np.dtype[np.float32]]) -> ctranslate2.StorageView: ...

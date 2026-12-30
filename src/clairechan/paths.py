@@ -15,6 +15,8 @@ APP_DATA: Path = Path(os.environ.get("APPDATA") or Path.home() / ".local" / "sha
 LOG_FILE: Path = APP_DATA / "clairechan.log"
 CRASH_FILE: Path = APP_DATA / "crash.log"
 """ Where a crash in native code writes the stack of each thread, which `LOG_FILE` cannot catch. """
+MEETING_STATE: Path = APP_DATA / "meeting.json"
+""" There while the core transcribes a meeting of the PC. """
 CAPTURES: Path = APP_DATA / "captures"
 """ Where she draws the windows she looks at, a folder the session reads without asking. """
 
