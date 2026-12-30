@@ -80,6 +80,7 @@ class FakeDiscord:
 		app.router.add_put("/channels/{channel}/messages/pins/{message}", self.pin)
 		app.router.add_get("/channels/{channel}/messages", self.messages)
 		app.router.add_post("/channels/{channel}/messages", self.receive)
+		app.router.add_post("/channels/{channel}/threads", self.create_post)
 		app.router.add_get("/channels/{channel}/messages/{message}", self.message)
 		app.router.add_get("/channels/{channel}/threads/archived/public", self.archived_threads)
 		app.router.add_get("/channels/{channel}/threads/archived/private", self.no_threads)
@@ -133,15 +134,7 @@ class FakeDiscord:
 
 	def start_thread(self, name: str, *, archived: bool) -> int:
 		async def started() -> int:
-			number = next(self.numbers) << 22
-			self.rooms[number] = self.room(number, name, THREAD) | {
-				"parent_id": str(FORUM), "owner_id": str(ADA), "message_count": 0, "member_count": 1,
-				"thread_metadata": {
-					"archived": archived, "auto_archive_duration": 60, "locked": False,
-					"archive_timestamp": "2026-01-01T00:00:00+00:00",
-				},
-			}
-			self.said[number] = []
+			number = self.thread_room(name, FORUM, ADA, archived=archived)
 			if archived:
 				self.archived.add(number)
 			await self.tell("THREAD_CREATE", self.rooms[number])
@@ -167,6 +160,18 @@ class FakeDiscord:
 			"id": str(number), "type": kind, "name": name, "position": 0, "permission_overwrites": [], "guild_id": str(GUILD),
 			"last_message_id": None, "available_tags": [],
 		}
+
+	def thread_room(self, name: str, parent: int, owner: int, *, archived: bool = False) -> int:
+		number = next(self.numbers) << 22
+		self.rooms[number] = self.room(number, name, THREAD) | {
+			"parent_id": str(parent), "owner_id": str(owner), "message_count": 0, "member_count": 1,
+			"thread_metadata": {
+				"archived": archived, "auto_archive_duration": 60, "locked": False,
+				"archive_timestamp": "2026-01-01T00:00:00+00:00",
+			},
+		}
+		self.said[number] = []
+		return number
 
 	def person(self, user: int) -> JsonDict:
 		return {
@@ -285,17 +290,31 @@ class FakeDiscord:
 
 	async def receive(self, request: web.Request) -> web.Response:
 		""" Takes a message of the bot, and tells it to every connected one, as Discord does. """
-		channel, files = int(request.match_info["channel"]), dict[str, bytes]()
-		if request.content_type == "application/json":
-			body: JsonDict = await request.json()
-		else:
-			form = await request.post()
-			body = json.loads(str(form["payload_json"]))
-			files = {part.filename: part.file.read() for part in form.values() if isinstance(part, web.FileField)}
+		channel = int(request.match_info["channel"])
+		body, files = await self.posted(request)
 		self.sent.append(Sent(channel, body, files))
 		message = self.written(channel, BOT, body.get("content") or "")
 		await self.tell("MESSAGE_CREATE", self.event(message))
 		return reply(message)
+
+	async def create_post(self, request: web.Request) -> web.Response:
+		""" Takes a post of the bot, whose first message has the id of the post. """
+		body, files = await self.posted(request)
+		post = self.thread_room(body["name"], int(request.match_info["channel"]), BOT)
+		self.rooms[post]["applied_tags"] = body.get("applied_tags", [])
+		self.sent.append(Sent(post, body["message"], files))
+		message = self.written(post, BOT, body["message"].get("content") or "", id=str(post))
+		await self.tell("THREAD_CREATE", self.rooms[post])
+		await self.tell("MESSAGE_CREATE", self.event(message))
+		return reply(self.rooms[post] | {"message": message})
+
+	async def posted(self, request: web.Request) -> tuple[JsonDict, dict[str, bytes]]:
+		""" What the bot posts, and the names and contents of its files. """
+		if request.content_type == "application/json":
+			return await request.json(), {}
+		form = await request.post()
+		files = {part.filename: part.file.read() for part in form.values() if isinstance(part, web.FileField)}
+		return json.loads(str(form["payload_json"])), files
 
 	async def archived_threads(self, request: web.Request) -> web.Response:
 		parent = request.match_info["channel"]

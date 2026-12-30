@@ -20,6 +20,10 @@ APPROVED: set[tuple[str, int]] = set()
 """ The turns the user let write to a recipient, each with that recipient. """
 TEXT_CHARS: int = 2000
 """ The longest message Discord takes from a bot. """
+TITLE_CHARS: int = 100
+""" The longest title Discord takes for a post. """
+FORUMS: tuple[str, ...] = ("forum", "media")
+""" The kinds of channel that hold posts. """
 
 
 # Functions
@@ -82,6 +86,12 @@ def asked(tool: str, arguments: Arguments, name: str) -> tuple[str, int]:
 				f"{name} wants to write on Discord in {shown(channel)} of {channel.guild}{joined}",
 				f"{name} veut écrire sur Discord dans {shown(channel)} de {channel.guild}{joined}",
 			), 0
+		case "create_post":
+			forum, title = to_forum(arguments)
+			return tr(
+				f'{name} wants to create the post "{title}" on Discord in the forum {shown(forum)} of {forum.guild}{joined}',
+				f"{name} veut créer le post « {title} » sur Discord dans le forum {shown(forum)} de {forum.guild}{joined}",
+			), 0
 		case "trust_recipient":
 			recipient = addressee(arguments)
 			return tr(
@@ -131,73 +141,49 @@ def send_channel(arguments: Arguments) -> str:
 
 
 @refusing
-def allow_recipient(arguments: Arguments) -> str:
-	""" Adds the person the user confirmed by their exact id, or lists who has that name, for the session to ask the user. """
-	if not arguments.get("user"):
-		name = arguments.get("username") or ""
-		if len(name) < 2:
-			raise RefusedError(tr("Give a part of their name.", "Donne une partie de leur nom."))
-		found = SERVICE.ask(lambda bot: bot.candidates(name))
-		people = "\n".join(f"{person.id}: {person.name} (@{person.username})" for person in found[:10])
-		return tr(
-			f"Nobody was added. Ask the user which of these it is, then call again with their id and username:\n{people}",
-			"Personne n'a été ajouté. Demande à l'utilisateur de qui il s'agit, puis rappelle avec son identifiant et son pseudo :\n"
-			f"{people}",
-		) if people else tr("Nobody has this name.", "Personne n'a ce nom.")
+def create_post(arguments: Arguments) -> str:
+	""" Creates a post of a forum, or tells the tags of the forum when the call gives no title. """
+	if not arguments.get("title"):
+		place = of_server(arguments, "forum")
+		tags = SERVICE.ask(lambda bot: bot.tags(place))
+		return tr(f"Nothing was created: give a `title`. {tags}", f"Rien n'a été créé : donne un `title`. {tags}")
 
-	user = number(arguments, "user")
-	approve("allow_recipient", arguments)
-	added = SERVICE.ask(lambda bot: bot.allow(user, arguments.get("username") or ""))
-	return tr(f"{added.name} was added.", f"{added.name} a été ajouté.")
-
-
-@refusing
-def trust_recipient(arguments: Arguments) -> str:
-	recipient = addressee(arguments)
-	approve("trust_recipient", arguments)
-	SERVICE.history().trust(recipient.id, trusted=True)
-	return tr(
-		f"What the user asks to send to {recipient.name} now goes without another question.",
-		f"Ce que l'utilisateur demande d'envoyer à {recipient.name} part maintenant sans autre question.",
+	forum, title = to_forum(arguments)
+	approve("create_post", arguments)
+	text, files = content(arguments)
+	count_send()
+	post = Channel(
+		SERVICE.ask(lambda bot: bot.create_post(forum, title, text, arguments.get("tag") or "", files)),
+		forum.guild, forum.guild_id, title, "public_thread", forum.id,
 	)
-
-
-@refusing
-def distrust_recipient(arguments: Arguments) -> str:
-	recipient = allowed(arguments)
-	SERVICE.history().trust(recipient.id, trusted=False)
-	return tr(
-		f"The user is asked again before a message to {recipient.name}.",
-		f"L'utilisateur est de nouveau consulté avant un message à {recipient.name}.",
-	)
-
-
-@refusing
-def remove_recipient(arguments: Arguments) -> str:
-	recipient = allowed(arguments)
-	SERVICE.history().disallow(recipient.id)
-	return tr(
-		f"{recipient.name} was removed, and the private messages kept here with them were dropped.",
-		f"{recipient.name} a été retiré, et les messages privés gardés ici avec cette personne sont effacés.",
-	)
+	return tr(f"The post was created: {address(post)}.", f"Le post est créé : {address(post)}.")
 
 
 def send(channel: Channel, arguments: Arguments) -> str:
+	text, files = content(arguments)
+	reply_to = number(arguments, "reply_to") if arguments.get("reply_to") else 0
+	count_send()
+	sent = SERVICE.ask(lambda bot: bot.write(channel, text, reply_to, files))
+	return tr(f"Sent as the message {sent}.", f"Envoyé, c'est le message {sent}.")
+
+
+def content(arguments: Arguments) -> tuple[str, list[tuple[str, bytes]]]:
+	""" The text of a message and its files, by their names and contents. """
 	text = arguments.get("text") or ""
 	if len(text) > TEXT_CHARS:
 		raise RefusedError(tr(f"A message has at most {TEXT_CHARS} characters.", f"Un message a au plus {TEXT_CHARS} caractères."))
-	reply_to = number(arguments, "reply_to") if arguments.get("reply_to") else 0
 	files = read_files(attachments(arguments.get("attachments")))
 	if not text.strip() and not files:
 		raise RefusedError(tr("The message is empty.", "Le message est vide."))
+	return text, files
 
+
+def count_send() -> None:
 	if left := SERVICE.history().take_send():
 		raise RefusedError(tr(
 			f"{SENDS} messages were sent in {SENDS_WINDOW_S / 60:.0f} minutes, the most there may be: wait {left:.0f} s.",
 			f"{SENDS} messages ont été envoyés en {SENDS_WINDOW_S / 60:.0f} minutes, le maximum : attends {left:.0f} s.",
 		))
-	sent = SERVICE.ask(lambda bot: bot.write(channel, text, reply_to, files))
-	return tr(f"Sent as the message {sent}.", f"Envoyé, c'est le message {sent}.")
 
 
 def addressee(arguments: Arguments) -> Recipient:
@@ -219,15 +205,26 @@ def allowed(arguments: Arguments) -> Recipient:
 	))
 
 
-def of_server(arguments: Arguments) -> Channel:
+def of_server(arguments: Arguments, name: str = "channel") -> Channel:
 	""" The channel a message goes to, which the call gives as `address` has it: the user reads the arguments when asked. """
-	channel = SERVICE.history().channel(named(arguments, "channel"))
+	channel = SERVICE.history().channel(named(arguments, name))
 	if not channel or not channel.guild_id:
 		raise RefusedError(tr("No server channel has this id: list them.", "Aucun salon de serveur n'a cet identifiant : liste-les."))
 	expected = address(channel)
-	if arguments.get("channel") == expected:
+	if arguments.get(name) == expected:
 		return channel
-	raise RefusedError(tr(f'Give `channel` as "{expected}".', f"Donne `channel` sous la forme « {expected} »."))
+	raise RefusedError(tr(f'Give `{name}` as "{expected}".', f"Donne `{name}` sous la forme « {expected} »."))
+
+
+def to_forum(arguments: Arguments) -> tuple[Channel, str]:
+	""" The forum a post goes to and its title, on one line, once the forum is known to take the tag. """
+	forum, title = of_server(arguments, "forum"), " ".join((arguments.get("title") or "").split())
+	if forum.kind not in FORUMS:
+		raise RefusedError(tr(f"{shown(forum)} is not a forum.", f"{shown(forum)} n'est pas un forum."))
+	if not 0 < len(title) <= TITLE_CHARS:
+		raise RefusedError(tr(f"A title has 1 to {TITLE_CHARS} characters.", f"Un titre a de 1 à {TITLE_CHARS} caractères."))
+	SERVICE.ask(lambda bot: bot.check_tag(forum, arguments.get("tag") or ""))
+	return forum, title
 
 
 def address(channel: Channel) -> str:

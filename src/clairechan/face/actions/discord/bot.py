@@ -15,6 +15,7 @@ from typing import override
 import aiohttp
 import discord
 
+from clairechan.face.actions.discord import posting
 from clairechan.face.actions.discord.catching_up import Reader
 from clairechan.face.actions.discord.forum import on_discord, settings
 from clairechan.face.actions.discord.forum.agent import Agent
@@ -225,6 +226,21 @@ class Bot(discord.Client):
 		sent = await (room.send(text, files=attached, reference=reference) if reply_to else room.send(text, files=attached))
 		self.reader.keep([sent])
 		return sent.id
+
+	async def tags(self, forum: Channel) -> str:
+		""" What a session is told of the tags of a forum. """
+		return posting.told(posting.forum_of(self, forum))
+
+	async def check_tag(self, forum: Channel, tag: str) -> None:
+		""" Refuses a tag the forum does not have, from what the bot holds: her face waits for it before the user is asked. """
+		posting.chosen(posting.forum_of(self, forum), tag)
+
+	async def create_post(self, forum: Channel, title: str, text: str, tag: str, files: Sequence[tuple[str, bytes]]) -> int:
+		""" Creates a post that notifies nobody but by being there, and returns its id. """
+		thread, message = await posting.create(posting.forum_of(self, forum), title, text, tag, files)
+		self.reader.know(thread)
+		self.reader.keep([message])
+		return thread.id
 
 	async def attachment(self, message: Message, attachment: int, *, read: bool) -> tuple[str, bytes]:
 		""" A link that works to a file of a message, as those read before have expired, and its content when asked. """
