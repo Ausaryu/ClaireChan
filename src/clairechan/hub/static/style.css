@@ -506,7 +506,7 @@ time.at {
 .views button[aria-current="page"], .icon.small[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-strong); }
 /* The context beside the conversation, which stays usable */
 .side {
-	width: 300px; flex: none; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden;
+	position: relative; width: 300px; flex: none; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden;
 	border-left: 1px solid var(--line); background: var(--panel);
 }
 .side[hidden] { display: none; }
@@ -514,6 +514,16 @@ time.at {
 @media (min-width: 761px) and (max-width: 1100px) and (min-height: 461px) {
 	.side { position: fixed; inset: 0 60px 0 auto; z-index: 3; box-shadow: var(--shadow); }
 }
+/* The terminal, as wide as its left edge was last dragged, giving way before the conversation is too narrow to read */
+@media (min-width: 1101px) { .app > .main { min-width: 500px; } }
+.shell-panel { flex: 0 1 auto; min-width: 280px; width: clamp(280px, var(--shell-width, 460px), 70vw); }
+.shell-panel h2 { margin-right: auto; }
+.shell-grip { position: absolute; inset: 0 auto 0 0; width: 6px; z-index: 1; cursor: col-resize; touch-action: none; }
+.shell-grip:hover, .shell-grip:active { background: var(--accent); }
+.shell-screen { flex: 1; min-height: 0; overflow: hidden; background: #000; padding-left: 6px; }
+.shell-keys { display: none; gap: 6px; padding: 8px; }
+.shell-keys button { flex: 1; min-height: 40px; border: 1px solid var(--line); border-radius: 10px; background: var(--raised); color: var(--text); font: inherit; font-size: 0.85rem; }
+@media (hover: none) { .shell-keys { display: flex; } }
 /* Laid out as Claude's own Context panel: a small title, then compact rows in a small font */
 .assistant-toggle {
 	flex: none;
@@ -1071,7 +1081,7 @@ dialog button { width: 100%; padding: 13px; border: 0; border-radius: 12px; back
 /* A tablet upright: the header's icons stand closer, which leaves the title and the pickers under it their width */
 @media (max-width: 1000px) {
 	.bar { gap: 2px; }
-	.bar .icon.small { width: 34px; height: 34px; }
+	.bar .icon.small { width: 30px; height: 34px; }
 }
 
 /* A phone, upright or on its side: narrow or short */
@@ -1081,6 +1091,8 @@ dialog button { width: 100%; padding: 13px; border: 0; border-radius: 12px; back
 	/* The context covers the right of the conversation, closed by its own button, the header's or a swipe */
 	.side { position: fixed; inset: 0 0 0 auto; z-index: 3; width: min(92vw, 380px); box-shadow: var(--shadow); transition: transform 0.3s var(--ease), display 0.3s allow-discrete; }
 	.side[hidden] { transform: translateX(100%); }
+	.shell-panel { width: 100vw; }
+	.shell-grip { display: none; }
 	@starting-style { .side { transform: translateX(100%); } }
 	.bar { gap: 2px; padding-left: 4px; padding-right: 6px; }
 	.bar .icon.small { width: 34px; height: 34px; }

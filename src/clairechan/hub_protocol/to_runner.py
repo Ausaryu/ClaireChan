@@ -9,6 +9,7 @@ from clairechan.hub_protocol.logins import Prefer, SignIn
 from clairechan.hub_protocol.overview import ReadSession
 from clairechan.hub_protocol.round_tables import Concluded
 from clairechan.hub_protocol.session_messages import Wake
+from clairechan.hub_protocol.shell_asks import Asked, Sudo
 from clairechan.hub_protocol.writing import Followed
 
 # Constants
@@ -72,6 +73,12 @@ class Dropped(msgspec.Struct, frozen=True):
 class About(ToRunner):
 	""" A message about one conversation. """
 	conversation: str
+
+
+class Shell(About, tag="shell"):
+	""" What is asked of the conversation's terminal, which starts in `cwd`. """
+	asked: Asked | Sudo
+	cwd: str = ""
 
 
 class Piece(About):
@@ -283,7 +290,7 @@ Message = (
 	Prompt | ChildPrompt | Verdict | Stop | Context | Model | Rename | Focus | Forget | Unqueue | MatrixSet | Prefer | Locate | Reveal
 	| SignIn | Limits | McpAnswer | Conversations | Conversation | Deleted | Held | Copied | Copy | Uncopy | CopyWanted
 	| Carry | Carried | Tasks | McpCall | Video | Transcribe | Background | Promote | Followed | Wake | Concluded
-	| ReadSession
+	| ReadSession | Shell
 )
 DECODER: msgspec.json.Decoder[Message] = msgspec.json.Decoder(Message)
 ENCODER: msgspec.json.Encoder = msgspec.json.Encoder()

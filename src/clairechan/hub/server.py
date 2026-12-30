@@ -117,6 +117,9 @@ class Hub:
 		""" What the user asked of a sister session that only a conversation takes, done once its machine made it one. """
 		self.late: set[str] = set()
 		""" The conversations whose queue waited `grace` for their runner, which is still away. """
+		self.shells: dict[WebSocket, str] = {}
+		self.sudo: dict[tuple[str, str], tuple[tuple[str, str], float]] = {}
+		""" The conversation whose terminal each client shows, and what is known of each call of `terminal_sudo` not yet run. """
 		self.listening: dict[WebSocket, str] = {}
 		""" The conversation each client says the replies of aloud. """
 		self.voices: dict[int, asyncio.Task[bytes | None]] = {}
@@ -152,7 +155,6 @@ class Hub:
 		self.ears: object = None
 		""" The hub's ears, which take the PC's glossary and tell what Parakeet wrote of a request Haiku corrected. """
 		self.plugins: dict[str, plugins.HubPlugin] = {}
-		""" The plugins of the packages installed beside it, by name. """
 
 	def notifier(self) -> CopyNotifier | None:
 		return self.notifications

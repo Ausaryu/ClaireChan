@@ -235,9 +235,15 @@ class Error(ToClient, tag="error"):
 	conversation: str | msgspec.UnsetType = msgspec.UNSET
 
 
+class ShellAsked(ToClient, tag="shell_asked"):
+	""" The session opens the terminal of its conversation, or has a command wait for the user's password there. """
+	conversation: str
+
+
 # Constants
 Message = (
-	Hello | Changed | to_runner.Deleted | Usage | Context | Voice | to_hub.Located | Queue | Received | Runners | to_hub.SignInStatus
+	Hello | Changed | to_runner.Deleted | Usage | Context | Voice | to_hub.Located | to_hub.Shell | ShellAsked
+	| Queue | Received | Runners | to_hub.SignInStatus
 	| Accounts | Machines | Matrix | Appearance | Takeover | Event | Writing | Maps | MapChanged | TableList | Working | Dismissed
 	| Error | Overview | Alert
 )

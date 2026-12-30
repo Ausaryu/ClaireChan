@@ -35,9 +35,11 @@ FACE_URL: str = "data:image/png;base64,"
 ICON_URL: str = "data:image/x-icon;base64,"
 STATIC: Path = Path(__file__).with_name("static")
 """ The PWA: a page, its script and style, its manifest, its service worker and icons, without a build step. """
-NOT_LOADED: frozenset[str] = frozenset({"sw.js", "bricolage-OFL.txt"})
+NOT_LOADED: frozenset[str] = frozenset({
+	"sw.js", "bricolage-OFL.txt", "xterm/LICENSE.txt", "xterm/xterm.d.mts", "xterm/addon-fit.d.mts",
+})
 """ What the page never loads, so that the service worker neither keeps it nor counts it in its version:
-itself and the font's licence. """
+itself, the licences of what it vendors and the types of its terminal. """
 FRESH: str = "private, no-cache"
 """ Asked again at each load, and kept by no proxy on the way: one that serves an old file beside a new one breaks the page. """
 ROUTES: dict[str, str] = {"index.html": "/", "manifest.webmanifest": "/manifest.webmanifest"}

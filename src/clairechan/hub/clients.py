@@ -24,12 +24,13 @@ from clairechan.hub import (
 	resume,
 	runners,
 	security,
+	shells,
 	sign_in,
 	to_client,
 	voice,
 )
 from clairechan.hub.store import FILE_BYTES, Conversation, Device, Store
-from clairechan.hub_protocol import to_hub, to_runner
+from clairechan.hub_protocol import shell_asks, to_hub, to_runner
 
 if TYPE_CHECKING:
 	from clairechan.hub.server import Hub
@@ -71,8 +72,8 @@ async def serve(hub: Hub, socket: WebSocket, device: Device | None = None) -> No
 		pass
 	finally:
 		hub.clients.discard(socket)
-		hub.sign_ins.pop(socket, None)
-		hub.listening.pop(socket, None)
+		for kept in (hub.sign_ins, hub.listening, hub.shells):
+			kept.pop(socket, None)
 		await hub.writing.follow(socket, "")
 
 
@@ -107,6 +108,8 @@ async def on_message(hub: Hub, socket: WebSocket, message: from_client.Message) 
 			await hub.writing.follow(socket, conversation_id)
 		case from_client.SignIn():
 			await sign_in.ask(hub, socket, message)
+		case from_client.Shell():
+			await shells.on_client(hub, socket, message)
 		case from_client.Prefer() | from_client.Rotate():
 			await accounts.on_message(hub, message)
 		case from_client.NameMachine(machine=machine, name=name):
@@ -158,6 +161,7 @@ async def on_conversation(hub: Hub, conversation: Conversation, message: from_cl
 			hub.store.save(conversation)
 			await hub.broadcast(to_client.changed(conversation))
 		case from_client.Delete():
+			await hub.tell_runner(conversation, to_runner.Shell(conversation=conversation.id, asked=shell_asks.Closed()))
 			await hub.tell_runner(conversation, to_runner.Forget(conversation=conversation.id))
 			drop(hub, conversation.id)
 			await hub.glance.wait(conversation.id, None)
@@ -192,12 +196,10 @@ async def locate(hub: Hub, message: from_client.Locate) -> None:
 
 def drop(hub: Hub, conversation_id: str) -> None:
 	""" Forgets the turn and the prompts of a deleted conversation. """
-	hub.busy.pop(conversation_id, None)
+	for kept in (hub.busy, hub.stopping, hub.contexts, hub.live):
+		kept.pop(conversation_id, None)
 	hub.after_turn.discard(conversation_id)
 	hub.store.end_prompts(conversation_id)
-	hub.stopping.pop(conversation_id, None)
-	hub.contexts.pop(conversation_id, None)
-	hub.live.pop(conversation_id, None)
 	hub.late.discard(conversation_id)
 	hub.writing.forget(conversation_id)
 	if wait := hub.waits.pop(conversation_id, None):

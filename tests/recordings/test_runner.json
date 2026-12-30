@@ -148,5 +148,8 @@
 		"hub runner>hub event/reply: {conversation: str, event: {kind: str, text: str}, kind: str}",
 		"hub runner>hub event/session: {conversation: str, event: {account: str, kind: str, session: str}, kind: str}",
 		"hub runner>hub event/tool: {conversation: str, event: {input: {questions: [{header: str, options: [{description: str, label: str}], question: str}]}, kind: str, tool: str, use: str}, kind: str}"
+	],
+	"test_what_a_terminal_prints_reaches_the_hub_and_its_end_too": [
+		"hub runner>hub shell: {conversation: str, ended: bool, kind: str, reset: bool, text: str}"
 	]
 }

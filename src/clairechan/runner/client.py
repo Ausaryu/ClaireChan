@@ -21,9 +21,9 @@ from clairechan.engines.sign_in import SignIns
 from clairechan.hub_protocol import receipts, to_hub, to_runner
 from clairechan.hub_protocol.connection import Socket
 from clairechan.hub_protocol.copier import Copier
-from clairechan.hub_protocol.handoff import CONTINUE
 from clairechan.hub_protocol.mcp_relay import Relay
 from clairechan.hub_protocol.shell_tasks import Pulse
+from clairechan.hub_protocol.shells import Shells
 from clairechan.paths import APP_DATA
 from clairechan.runner import carried, copying, limits, own_sessions, prompts, shell_tasks, sisters, tokens, writing
 from clairechan.runner.terminals import Terminals
@@ -66,6 +66,7 @@ class Runner:
 		""" The conversations whose copy is being brought up to date. """
 		self.loop: asyncio.AbstractEventLoop | None = None
 		self.relay = Relay(self, kept="runner")
+		self.shells = Shells(lambda told: self.loop and asyncio.run_coroutine_threadsafe(self.send(told), self.loop))
 		self.pulse, self.own = Pulse(), own_sessions.Own()
 		self.telling: set[asyncio.Future[None]] = set()
 		""" What tells the hub how far the turns are and the sister sessions, kept until done. """
@@ -153,6 +154,8 @@ class Runner:
 				await own_sessions.answer(self, message)
 			case to_runner.Tasks():
 				await shell_tasks.answer(self, message)
+			case to_runner.Shell():
+				self.shells.on_message(message)
 			case to_runner.Model(conversation=conversation, account=account) if account and not sisters.held(self, conversation):
 				self.pool.pick(account, conversation)
 				self.picked[conversation] = account
@@ -256,25 +259,7 @@ class Runner:
 		if isinstance(told, to_hub.Reply | to_hub.Failed):
 			copying.copy_soon(self, engine.conversation)
 		if isinstance(told, to_hub.Failed) and engine.limited and engine.account.engine == "claude":
-			await self.switch_account(engine, told.retry_at)
-
-	async def switch_account(self, process: Agent, reset: int) -> None:
-		conversation, name = process.conversation, process.account.name
-		self.pool.exhaust(name, conversation, reset)
-		limits.rotate(self)
-		self.picked = {key: account for key, account in self.picked.items() if (key, account) != (conversation, name)}
-		if self.pool.for_model(name, "", self.picked.get(conversation, "")) == process.account:
-			return
-		await process.close()
-		del self.processes[conversation]
-		fresh = self.process_of(conversation, process.session, name, process.choice, str(process.cwd))
-		LOG.info("Conversation %s goes on with the account %s", conversation[:8], fresh.account.name)
-		await fresh.start()
-		if fresh.resumed:
-			await fresh.send(CONTINUE)
-			await fresh.give_again(process.unread.left().values())
-		elif cut := self.journal.cut(conversation):
-			await self.deliver(to_hub.ENCODER.encode(receipts.Taken(cut=cut)).decode())
+			await prompts.switch_account(self, engine, told.retry_at)
 
 	def send_now(self, piece: to_runner.Copy | to_hub.Uncopy | to_hub.Child | to_hub.Event) -> bool:
 		""" Sends the hub a message from a thread, and says whether it went. """

@@ -8,8 +8,9 @@ from clairechan.engines.engine import Told
 from clairechan.engines.process import Process
 from clairechan.hub_protocol import to_hub, to_runner
 from clairechan.hub_protocol.connection import images_of
+from clairechan.hub_protocol.handoff import CONTINUE
 from clairechan.hub_protocol.receipts import Journal, Taken, Untaken
-from clairechan.runner import shell_tasks
+from clairechan.runner import limits, shell_tasks
 
 if TYPE_CHECKING:
 	from clairechan.runner.client import Agent, Runner
@@ -104,4 +105,25 @@ def receipts(journal: Journal, agent: Agent, told: Told) -> list[Taken]:
 	elif isinstance(told, to_hub.Reply | to_hub.Failed):
 		done = journal.end(agent.conversation, agent.unread.prompts())
 	return [Taken(done=done, cut=cut)] if done or cut else []
+
+
+async def switch_account(runner: Runner, process: Agent, reset: int) -> None:
+	""" Moves a conversation whose account refused its turn to another one, which goes on with it. """
+	conversation, name = process.conversation, process.account.name
+	runner.pool.exhaust(name, conversation, reset)
+	limits.rotate(runner)
+	runner.picked = {key: account for key, account in runner.picked.items() if (key, account) != (conversation, name)}
+	if runner.pool.for_model(name, "", runner.picked.get(conversation, "")) == process.account:
+		return
+
+	await process.close()
+	del runner.processes[conversation]
+	fresh = runner.process_of(conversation, process.session, name, process.choice, str(process.cwd))
+	LOG.info("Conversation %s goes on with the account %s", conversation[:8], fresh.account.name)
+	await fresh.start()
+	if fresh.resumed:
+		await fresh.send(CONTINUE)
+		await fresh.give_again(process.unread.left().values())
+	elif cut := runner.journal.cut(conversation):
+		await runner.deliver(to_hub.ENCODER.encode(Taken(cut=cut)).decode())
 
