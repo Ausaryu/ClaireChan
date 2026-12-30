@@ -63,6 +63,14 @@ def test_what_waits_comes_first_with_the_longest_waiting_on_top_and_the_terminal
 		assert page.run("document.getElementById('awaiting').hidden && !document.querySelector('#children .terminal')")
 
 
+def test_a_conversation_of_a_plugin_is_listed_in_its_tab_only(chrome: Devtools) -> None:
+	with driven(chrome, EVENTS[C1], ".hers", touch=False) as page:
+		tell(page, {"kind": "conversation", "id": "p1", "title": "Cockpit", "plugin": "cockpit", "updated": NOW})
+		assert "Cockpit" not in texts(page, "#list .label")
+		page.run("import('/static/js/plugins.js').then((module) => { module.showPlugin('cockpit'); })")
+		eventually(lambda: texts(page, "#plugin-talks .label") == ["Cockpit"], "its conversations above the tab")
+
+
 def test_a_session_of_a_terminal_is_read_in_a_dialog_that_goes_on_with_it(chrome: Devtools) -> None:
 	with driven(chrome, EVENTS[C1], ".hers", touch=False) as page:
 		page.run(f"""(() => {{

@@ -53,6 +53,8 @@ class Conversation:
 	""" Whether the user picked `account` by hand, until its machine tells that the conversation goes on with another. """
 	top_at: float = 0.0
 	""" When the user pinned it to the top of the list, 0 unless they did. """
+	plugin: str = ""
+	""" The plugin of the hub that started it, empty for any other: the page lists it in that plugin's tab only. """
 
 	def public(self) -> to_runner.Listed:
 		""" What a client is told of it. """

@@ -154,6 +154,11 @@ class Database:
 		for number in range(version, len(STEPS)):
 			self.step(number, number + 1)
 
+		# Outside the numbered steps, which go on being numbered without the plugins
+		if "plugin" not in {row["name"] for row in self.db.execute("PRAGMA table_info(conversations)")}:
+			with self.db:
+				self.db.execute("ALTER TABLE conversations ADD COLUMN plugin TEXT NOT NULL DEFAULT ''")
+
 	def step(self, number: int, version: int) -> None:
 		""" Runs a step, then stores `version` as `PRAGMA user_version`, in one transaction. A database made before the numbering
 		stays at 0 until it has all its columns, so that one stopped halfway goes on the same way. """

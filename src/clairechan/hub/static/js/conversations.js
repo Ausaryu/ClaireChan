@@ -319,12 +319,13 @@ function childSection(children) {
 const newest = (a, b) => b.updated - a.updated;
 
 function renderChildren() {
-	const children = [...state.conversations.values()].filter((item) => item.child && !item.top_at).sort(newest);
+	const children = [...state.conversations.values()].filter((item) => item.child && !item.plugin && !item.top_at).sort(newest);
 	$("children").replaceChildren(...(children.length ? childSection(children) : []), ...terminalSection());
 }
 
 export function renderList() {
-	const items = [...state.conversations.values()].filter((item) => !isVoice(item.id));
+	// Those a plugin started are listed in its tab, unless the user pinned one
+	const items = [...state.conversations.values()].filter((item) => !isVoice(item.id) && (!item.plugin || item.top_at));
 	// In the order they were pinned, so that each keeps its place, sister sessions among them
 	const pinned = items.filter((item) => item.top_at).sort((a, b) => a.top_at - b.top_at);
 	const others = items.filter((item) => !item.top_at && !item.child).sort(newest);
@@ -333,7 +334,19 @@ export function renderList() {
 		$("list").replaceChildren(...pinnedRows(pinned, conversationItem), ...dayRows(others, conversationItem));
 	}
 	renderChildren();
+	renderPluginTalks();
 	renderAwaiting();
+}
+
+// The conversations the plugin shown started, folded above its tab
+export function renderPluginTalks() {
+	const talks = [...state.conversations.values()].filter((item) => item.plugin === state.plugin).sort(newest);
+	const box = $("plugin-talks");
+	box.hidden = !talks.length;
+	const head = element("summary", "", `${t("conversations")} (${talks.length})`);
+	const list = element("div", "plugin-talk-list");
+	list.append(...talks.map(conversationItem));
+	box.replaceChildren(head, list);
 }
 
 export function renderBar() {

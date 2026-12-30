@@ -86,8 +86,8 @@ class Glance:
 
 	async def on_event(self, conversation: Conversation, event: to_hub.Events) -> None:
 		""" Follows what waits for the user, and what waits for the limits of a plan. A sister session answers to who started it,
-		and the voices of a round table to its convener: only what they ask is for the user. """
-		alone = not conversation.child and not self.hub.store.seated_at(conversation.id)
+		as one of a plugin does, and the voices of a round table to its convener: only what they ask is for the user. """
+		alone = not conversation.child and not conversation.plugin and not self.hub.store.seated_at(conversation.id)
 		retry_at = event.retry_at if isinstance(event, to_hub.Failed) and self.choices.resume and alone else 0
 		await self.wait(conversation.id, self.why(conversation.id, event, alone=alone and not retry_at))
 		if retry_at:

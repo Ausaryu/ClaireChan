@@ -6,7 +6,7 @@ import { state } from "./state.js";
 import { $, element } from "./dom.js";
 import { api, reason } from "./hub.js";
 import { nameTab, visited } from "./address.js";
-import { open, showPage } from "./conversations.js";
+import { open, renderPluginTalks, showPage } from "./conversations.js";
 import { notice } from "./thread.js";
 
 const REFRESH_MS = 30_000;
@@ -94,6 +94,7 @@ export async function showPlugin(name, path = "", how) {
 	state.plugin = name;
 	state.pluginPath = path;
 	showPage("plugin", how);
+	renderPluginTalks();
 	await listed.promise;
 	if (!plugins.has(name)) {
 		showPage("", "replace");

@@ -101,8 +101,12 @@ class HubPlugin:
 class Host:
 	""" What a plugin may do with the hub. """
 
-	def __init__(self, hub: Hub) -> None:
-		self.hub = hub
+	def __init__(self, hub: Hub, plugin: str = "") -> None:
+		self.hub, self.plugin = hub, plugin
+
+	async def changed(self) -> None:
+		""" Has the pages ask again what waits for the user, without waiting for their next look. """
+		await self.hub.broadcast(self.hub.glance.told())
 
 	def folder(self, name: str) -> Path:
 		""" The folder where the plugin `name` keeps its files, beside the hub's database. """
@@ -120,7 +124,7 @@ class Host:
 		if made is None:
 			made = self.hub.store.create(title)
 			choice = Choice.offered(model, effort)
-			made.runner, made.cwd, made.pinned = runner, cwd, True
+			made.runner, made.cwd, made.pinned, made.plugin = runner, cwd, True, self.plugin
 			made.model, made.effort = choice.model, choice.effort
 			self.hub.store.save(made)
 			await self.hub.broadcast(to_client.changed(made))
@@ -158,14 +162,13 @@ class Host:
 # Functions
 def load(hub: Hub) -> dict[str, HubPlugin]:
 	""" The plugins of the packages installed, by name, one that does not load or clashes left out. """
-	host = Host(hub)
 	found: dict[str, HubPlugin] = {}
 	for entry, cls in modules.loaded(GROUP):
 		if not (isinstance(cls, type) and issubclass(cls, HubPlugin)):
 			modules.problem(f"The plugin {entry.name} ({entry.value}) is no subclass of HubPlugin, so it is left out")
 			continue
 		try:
-			plugin = cls(host)
+			plugin = cls(Host(hub, cls.name))
 			# A tool a session cannot be told of would take every tool of the hub with it
 			for arguments in plugin.tools.values():
 				msgspec.json.schema(arguments)

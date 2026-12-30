@@ -9,6 +9,7 @@ import { accountLabel, windowName } from "./usage.js";
 import { notice } from "./thread.js";
 import { open, renderList, title } from "./conversations.js";
 import { showSession } from "./own-sessions.js";
+import { loadPlugins } from "./plugins.js";
 
 // What the hub tells at a glance: the conversations that wait for the user, the sessions run by hand, and what they chose
 
@@ -25,6 +26,8 @@ export function onOverview(told) {
 	seen();
 	renderList();
 	renderChoices();
+	// A plugin tells that what it waits for changed this way too
+	loadPlugins();
 }
 
 // The open conversation is read while it shows, what it asks still waiting for its answer
