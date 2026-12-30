@@ -178,6 +178,8 @@ export const en = {
 	progressTokens: "{0} tokens",
 	progressTask: "{0} task running",
 	progressTasks: "{0} tasks running",
+	restingTask: "{0} task running, Claude resumes at its end",
+	restingTasks: "{0} tasks running, Claude resumes at their end",
 	sessionMessages: "Messages between sessions",
 	noSessionMessages: "This conversation and the other sessions sent each other no message.",
 	toSession: "To the session {0}",

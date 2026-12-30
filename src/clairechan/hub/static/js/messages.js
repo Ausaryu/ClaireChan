@@ -11,6 +11,7 @@ import { onLocated } from "./attachments.js";
 import { onUsage, rememberLimits, renderUsage } from "./usage.js";
 import { contextOpen, followContext, renderContext, renderGauge } from "./context.js";
 import { $ } from "./dom.js";
+import { isResting } from "./progress.js";
 import { signInStatus, machineName, renderRunners, setRunners } from "./machines.js";
 import { visited } from "./address.js";
 import { isChild, isVoice, known, loadHistory, open, renderAll, renderBar, renderList, show } from "./conversations.js";
@@ -272,8 +273,10 @@ function onEvent({ conversation: id, event }) {
 	}
 	// Shown as the line of progress ticks, but for the prompts it says were not read
 	if (event.kind === "live") {
+		const rested = isResting(id);
 		state.live[id] = event;
 		if (id === state.current) markWaiting();
+		if (id === state.current && rested !== isResting(id)) renderThread(true);
 		return;
 	}
 	if (event.kind === "prompt" && state.live[id]) state.live[id] = { ...state.live[id], tokens: 0, quiet: undefined };

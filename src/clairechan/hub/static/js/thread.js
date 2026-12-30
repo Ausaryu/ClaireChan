@@ -8,7 +8,7 @@ import { faceImage, hubText, moment, stamp, t } from "./i18n.js";
 import { send } from "./hub.js";
 import { FOREIGN, copyButton, foreign, rich } from "./markdown.js";
 import { steps } from "./steps.js";
-import { backgroundButton, opening, progress } from "./progress.js";
+import { backgroundButton, isResting, opening, progress } from "./progress.js";
 import { renderAsk } from "./asks.js";
 import { dataUrl, fileButtons, picture } from "./attachments.js";
 import { unsettled, withdraw } from "./outbox.js";
@@ -110,7 +110,7 @@ export function renderThread(append = false) {
 	const writing = unrolled ? null : writingNode();
 	if (writing) nodes.push(writing);
 	if (state.conversations.get(state.current)?.child === "failed") nodes.push(element("div", "alert", t("childFailedNote")));
-	if (isBusy(state.current) || opening(state.current)) {
+	if (isBusy(state.current) || opening(state.current) || isResting(state.current)) {
 		const typing = element("div", "typing");
 		typing.append(element("span"), element("span"), element("span"), progress(state.current), backgroundButton(state.current));
 		nodes.push(typing);

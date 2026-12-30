@@ -2,6 +2,7 @@
 and what it does now. """
 # Imports
 import re
+import time
 
 import pytest
 from pwa_pages import Devtools, loaded, serve
@@ -99,6 +100,33 @@ def test_a_long_reasoning_counts_its_tokens_and_a_model_that_sends_nothing_stand
 		page.run(TELL % ("c1", "{ id: 2, kind: 'prompt', text: 'Next', at: Date.now() / 1000 }"))
 		assert re.fullmatch(r"\ds · Thinking", str(page.run(PROGRESS)))
 		assert not page.run(quiet)
+
+
+@pytest.mark.parametrize("screen", ["phone", "desktop"])
+def test_a_conversation_at_rest_tells_the_command_that_will_wake_it_until_it_ends(chrome: Devtools, screen: str) -> None:
+	command: JsonDict = {
+		"id": "b1", "command": "uv run pytest", "description": "Run the tests", "started": time.time() - 130, "ended": 0,
+		"status": "running", "code": None,
+	}
+	tasks: JsonDict = {"tasks": [command], "files": []}
+	server = serve({"/api/conversations/c1/events": HISTORY, "/api/conversations/c1/tasks": tasks}, MOCK)
+	line = "document.querySelector('.typing .progress')?.textContent || ''"
+	with opened(chrome, server, touch=screen == "phone") as page:
+		start(page, server.server_port, "c1")
+		assert page.run(line) == ""
+		page.run(TELL % ("c1", "{ kind: 'live', tokens: 10, tasks: 1 }"))
+		assert page.run(line) == "1 task running, Claude resumes at its end"
+		expected = r"1 task running, Claude resumes at its end · 2m \d+s · Run the tests"
+		eventually(lambda: re.fullmatch(expected, str(page.run(line))), "the line to tell the command")
+		assert not page.run("document.documentElement.scrollWidth > innerWidth")
+
+		page.run(TELL % ("c1", "{ id: 5, kind: 'prompt', text: 'Go on', at: Date.now() / 1000 }"))
+		assert str(page.run(line)).endswith("1 task running · Thinking")
+		page.run(TELL % ("c1", "{ id: 6, kind: 'reply', text: 'Still waiting.', at: Date.now() / 1000 }"))
+		assert str(page.run(line)).startswith("1 task running, Claude resumes")
+
+		command["status"] = "completed"
+		eventually(lambda: page.run(line) == "", "the line to leave with the command")
 
 
 @pytest.mark.parametrize(("screen", "conversation"), [("phone", "c1"), ("desktop", "child-1")])

@@ -3,11 +3,11 @@
 import { state } from "./state.js";
 import { element } from "./dom.js";
 import { t } from "./i18n.js";
-import { send } from "./hub.js";
+import { api, send } from "./hub.js";
 import { isBusy } from "./conversations.js";
 import { describe } from "./steps.js";
 import { showTasks } from "./tasks.js";
-import { notice } from "./thread.js";
+import { notice, renderThread } from "./thread.js";
 import { compact } from "./usage.js";
 import { written } from "./writing.js";
 
@@ -39,7 +39,7 @@ function waited(id) {
 const QUIET_AFTER_S = 30;
 
 /** @param {string} id */
-const isQuiet = (id) => (state.live[id]?.quiet || 0) >= QUIET_AFTER_S;
+const isQuiet = (id) => !isResting(id) && (state.live[id]?.quiet || 0) >= QUIET_AFTER_S;
 
 /** @param {Record<string, any>} last */
 function activity(last) {
@@ -59,8 +59,44 @@ export function opening(id) {
 	return rests ? (state.queues[id] || []).find((item) => item.state === "sent" || item.state === "taken") : undefined;
 }
 
+// Whether the turn ended while background commands run on, whose end starts another
+/** @param {string | null} id */
+export const isResting = (id) => Boolean(id && state.live[id]?.tasks) && !isBusy(id) && !opening(id);
+
+// The machine tells the commands with the steps of a turn only: at rest, the page asks it whether they still run
+const RESTING_CHECK_MS = 10_000;
+/** @type {{ id: string, at: number, task?: { started: number, description: string, command: string } }} */
+let checked = { id: "", at: 0 };
+
+/** @param {string} id */
+async function checkResting(id) {
+	if (document.hidden || (checked.id === id && Date.now() - checked.at < RESTING_CHECK_MS)) return;
+	checked = { id, at: Date.now(), task: checked.id === id ? checked.task : undefined };
+	const asked = checked;
+	try {
+		const told = await (await api(`/api/conversations/${encodeURIComponent(id)}/tasks?task=`)).json();
+		if (asked !== checked || !isResting(id)) return;
+		const running = told.tasks.filter((task) => task.status === "running");
+		checked.task = running.at(-1);
+		state.live[id] = { ...state.live[id], tasks: running.length };
+		if (!running.length && id === state.current) renderThread(true);
+	} catch {
+		// Its machine is away: the line stays as last told
+	}
+}
+
+/** @param {string} id */
+function restingLine(id) {
+	const { tasks } = state.live[id];
+	const task = checked.id === id ? checked.task : undefined;
+	return [
+		t(tasks > 1 ? "restingTasks" : "restingTask", tasks), task && clock(Date.now() / 1000 - task.started), task && (task.description || task.command),
+	].filter(Boolean).join(" \u00b7 ");
+}
+
 /** @param {string} id */
 function line(id) {
+	if (isResting(id)) return restingLine(id);
 	const events = state.events.get(id) || [];
 	const message = opening(id);
 	const turn = message ? [{ ...message, kind: "prompt" }] : events.slice(events.map((event) => event.kind).lastIndexOf("prompt"));
@@ -108,6 +144,7 @@ export function backgroundButton(id) {
 function tick() {
 	const node = document.querySelector(".typing .progress");
 	if (!node || !state.current) return;
+	if (isResting(state.current)) checkResting(state.current);
 	node.textContent = line(state.current);
 	node.classList.toggle("quiet", isQuiet(state.current));
 	/** @type {HTMLButtonElement} */
