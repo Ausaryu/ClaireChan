@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 import msgspec
 from stouputils.typing import JsonDict
 
+from clairechan.conversations.registry import title_of
 from clairechan.hub import accounts, becoming, deliveries, from_client, live_view, placement, runners, to_client
 from clairechan.hub.store import CHILD_STATES, UNTOLD, Conversation, Store
 from clairechan.hub.store.prompts import DONE, SENT, TAKEN, Prompt
@@ -90,6 +91,10 @@ async def adopt(hub: Hub, runner: str, message: to_hub.Adopt) -> None:
 	existing = hub.store.conversation(message.conversation)
 	title, sister = message.title.strip(), existing and (existing.child or existing.id in hub.changing)
 	if existing and not sister and (not title or existing.title == title):
+		return
+	# Named while the PC was away, which still holds the first words of its prompt
+	if existing and not sister and existing.title and title == title_of(hub.titles.first_prompt(existing.id)):
+		await hub.send_runner(runner, to_runner.Rename(conversation=existing.id, title=existing.title))
 		return
 
 	conversation = existing or Conversation(message.conversation, runner=runner, updated=time.time())
