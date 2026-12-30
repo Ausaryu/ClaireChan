@@ -1,7 +1,9 @@
 """ The user's Discord bot against a fake Discord: the history it keeps, what the tools read of it and what they may send. """
 # Imports
 import asyncio
+import contextlib
 import json
+import sqlite3
 import sys
 import threading
 from collections.abc import Callable, Iterator
@@ -18,7 +20,7 @@ from waiting import WAIT_S, eventually
 
 from clairechan.claude_code import DISCORD_TOKEN, environment, hooks
 from clairechan.face.actions import discord as group, tools
-from clairechan.face.actions.discord import reading, sending, service
+from clairechan.face.actions.discord import reading, sending, sent_files, service
 from clairechan.face.actions.discord.bot import Bot
 from clairechan.face.actions.discord.history import DM, SENDS, Channel, History, Message, Recipient
 from clairechan.face.actions.discord.service import SERVICE, State
@@ -103,6 +105,11 @@ def texts(channel: int, **more: str) -> list[str]:
 def ask(name: str, turn: str = "a turn", /, **arguments: object) -> str | None:
 	""" What the user is asked before a call. """
 	return sending.permission(f"mcp__clairechan__{name}", arguments, turn)
+
+
+def ask_for_user(name: str, /, **arguments: object) -> str | None:
+	""" What they are asked in a turn they asked for, where nothing of Discord was read. """
+	return sending.permission(f"mcp__clairechan__{name}", arguments, "a turn", by_user=True)
 
 
 def allow(user: int, name: str) -> None:
@@ -192,7 +199,9 @@ def test_a_recipient_is_added_only_by_their_exact_id_and_username_once_the_user_
 	assert json.loads(tool("discord_recipients"))["recipients"] == []
 
 	allow(ADA, "ada")
-	assert json.loads(tool("discord_recipients"))["recipients"] == [{"id": str(ADA), "username": "ada"}]
+	assert json.loads(tool("discord_recipients"))["recipients"] == [
+		{"id": str(ADA), "username": "ada", "without_asking": False},
+	]
 
 
 def test_a_private_message_asks_once_a_turn_and_each_time_with_a_file(server: FakeDiscord, tmp_path: Path) -> None:
@@ -226,6 +235,65 @@ def test_a_private_message_asks_once_a_turn_and_each_time_with_a_file(server: Fa
 	assert (hello.channel, hello.body["content"], hello.body["allowed_mentions"]["parse"]) == (100 + ADA, "Hello @everyone", [])
 	assert int(nothing.body["message_reference"]["message_id"]) == answered
 	assert notes.files == {"notes.txt": b"some notes"}
+
+
+def trust(user: str) -> None:
+	assert ask_for_user("discord_trust_recipient", user=user)
+	assert tool("discord_trust_recipient", user=user).startswith("What the user asks to send")
+
+
+def test_a_trusted_recipient_is_written_to_without_a_question_only_when_the_user_asked(server: FakeDiscord, tmp_path: Path) -> None:
+	turn_on()
+	allow(ADA, "ada")
+	path = tmp_path / "notes.txt"
+	path.write_bytes(b"some notes")
+	message = {"user": TO_ADA, "text": "Hello", "attachments": json.dumps([str(path)])}
+	assert ask_for_user("discord_send_dm", **message)
+	assert tool("discord_trust_recipient", user=TO_ADA) == "The user was not asked about this."
+	trust(TO_ADA)
+
+	assert ask_for_user("discord_send_dm", **message) is None
+	assert tool("discord_send_dm", **message).startswith("Sent as the message ")
+	assert tool("discord_send_dm", **message) == "The user was not asked about this."
+	# Nobody said yes, so that the rest of the turn, once Discord was read, has none to go on
+	assert ask("discord_send_dm", user=TO_ADA, text="Hello")
+	assert ask_for_user("discord_send_channel", channel=IN_GENERAL, text="Hello")
+	assert ask_for_user("discord_allow_recipient", user=str(ADA), username="ada")
+
+	key = tmp_path / "server.pem"
+	key.write_bytes(b"a key")
+	secret = message | {"attachments": json.dumps([str(key)])}
+	assert ask_for_user("discord_send_dm", **secret) is None
+	assert not tool("discord_send_dm", **secret).startswith("Sent")
+	assert len(server.sent) == 1
+
+
+def test_a_recipient_stays_trusted_under_a_new_name_until_the_user_takes_it_back(server: FakeDiscord) -> None:
+	turn_on()
+	allow(ADA, "ada")
+	trust(TO_ADA)
+	allow(ADA, "ada")
+	assert [person["without_asking"] for person in json.loads(tool("discord_recipients"))["recipients"]] == [True]
+	tool("discord_distrust_recipient", user=str(ADA))
+	assert ask_for_user("discord_send_dm", user=TO_ADA, text="Hello")
+
+	trust(TO_ADA)
+	tool("discord_remove_recipient", user=str(ADA))
+	allow(ADA, "ada")
+	assert ask_for_user("discord_send_dm", user=TO_ADA, text="Hello")
+
+
+def test_the_recipients_of_the_first_version_are_kept_and_none_is_trusted(tmp_path: Path) -> None:
+	path = tmp_path / "history.db"
+	History(path).close()
+	with contextlib.closing(sqlite3.connect(path)) as db, db:
+		db.execute("ALTER TABLE recipients DROP COLUMN trusted")
+		db.execute("INSERT INTO recipients VALUES (?, 'ada')", (ADA,))
+		db.execute("PRAGMA user_version = 1")
+	for _ in range(2):
+		history = History(path)
+		assert history.recipients() == [Recipient(ADA, "ada")]
+		history.close()
 
 
 def test_a_message_in_a_channel_asks_the_user_each_time(server: FakeDiscord) -> None:
@@ -401,7 +469,7 @@ def test_a_file_that_may_hold_a_secret_is_never_sent(tmp_path: Path, name: str) 
 	path.parent.mkdir(exist_ok=True)
 	path.touch()
 	with pytest.raises(service.RefusedError, match="never sent"):
-		sending.sendable(str(path))
+		sent_files.sendable(str(path))
 
 
 @pytest.mark.parametrize("text", [
@@ -409,18 +477,18 @@ def test_a_file_that_may_hold_a_secret_is_never_sent(tmp_path: Path, name: str) 
 ])
 def test_only_the_whole_path_of_a_file_of_a_drive_is_sent(text: str) -> None:
 	with pytest.raises(service.RefusedError, match="whole path"):
-		sending.sendable(text)
+		sent_files.sendable(text)
 
 
 def test_a_path_that_climbs_or_a_file_too_large_is_refused(tmp_path: Path) -> None:
 	(tmp_path / "in").mkdir()
 	secret, large = tmp_path / ".env", tmp_path / "large.bin"
 	secret.touch()
-	large.write_bytes(bytes(sending.FILES_BYTES + 1))
+	large.write_bytes(bytes(sent_files.FILES_BYTES + 1))
 	with pytest.raises(service.RefusedError, match="never sent"):
-		sending.sendable(str(tmp_path / "in" / ".." / ".env"))
+		sent_files.sendable(str(tmp_path / "in" / ".." / ".env"))
 	with pytest.raises(service.RefusedError, match="8 MB"):
-		sending.read_files([str(large)])
+		sent_files.read_files([str(large)])
 
 
 def test_a_search_ignores_case_and_accents_and_an_older_version_never_replaces_a_newer_one() -> None:

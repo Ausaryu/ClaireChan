@@ -17,7 +17,7 @@ from clairechan.app.sessions.session import Session
 from clairechan.claude_code import hooks
 from clairechan.conversations.registry import Conversation
 from clairechan.hub_protocol import to_hub
-from clairechan.hub_protocol.events import PICTURES
+from clairechan.hub_protocol.events import plain
 from clairechan.hub_protocol.handoff import told_again
 from clairechan.hub_protocol.receipts import Taken, Untaken
 from clairechan.link import PEER, to_face
@@ -237,11 +237,4 @@ class CutTurns:
 
 
 # Functions
-def plain(prompt: str) -> str:
-	""" What tells a prompt from another wherever it is read: without the files of its pictures, its white space made even.
-
-	>>> plain("Ajoute :\\r\\n\\tun prestige (pictures: a.png)") == plain("Ajoute :\\n    un prestige")
-	True
-	"""
-	return " ".join(prompt.partition(PICTURES)[0].split())
 

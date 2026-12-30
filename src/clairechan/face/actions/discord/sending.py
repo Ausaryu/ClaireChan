@@ -2,18 +2,14 @@
 # Imports
 import functools
 import json
-import os
 import re
 from collections.abc import Callable, Mapping
-from pathlib import Path
-
-import msgspec
 
 from clairechan.conversations.permission import ACTING_TOOLS
 from clairechan.face.actions.discord.history import SENDS, SENDS_WINDOW_S, Channel, Recipient
+from clairechan.face.actions.discord.sent_files import attachments, read_files
 from clairechan.face.actions.discord.service import SERVICE, RefusedError
 from clairechan.i18n import tr
-from clairechan.paths import APP_DATA
 
 # Constants
 type Arguments = Mapping[str, str | None]
@@ -24,17 +20,6 @@ APPROVED: set[tuple[str, int]] = set()
 """ The turns the user let write to a recipient, each with that recipient. """
 TEXT_CHARS: int = 2000
 """ The longest message Discord takes from a bot. """
-FILES: int = 10
-FILES_BYTES: int = 8 * 1024 * 1024
-""" The most the files of a message weigh together, under the limit of a server without boosts. """
-PLAIN_PATH: re.Pattern[str] = re.compile(r"[A-Za-z]:[\\/][^:*?\"<>|]+")
-""" A file of a drive of this PC: neither a network share, to which Windows would sign in, nor a device, nor a hidden stream. """
-PRIVATE_NAME: re.Pattern[str] = re.compile(
-	r"\.(?:env|envrc|npmrc|pypirc|netrc|git-credentials)(?:\..*)?|\.(?:ssh|gnupg|aws|azure|kube|docker|git|claude.*|codex.*)"
-	r"|id_(?:rsa|dsa|ecdsa|ed25519).*|.*\.(?:env|pem|key|pfx|p12|ppk|kdbx|jks|keystore|ovpn|rdp)|.*(?:credential|secret|password|passwd).*",
-	re.IGNORECASE,
-)
-""" The names of the files and folders that hold keys and passwords, never sent whatever the user is asked. """
 
 
 # Functions
@@ -49,12 +34,15 @@ def refusing[**P](tool: Callable[P, str]) -> Callable[P, str]:
 	return run
 
 
-def permission(tool: str, tool_input: Mapping[str, object], task: str, name: str = "Claire") -> str | None:
+def permission(
+	tool: str, tool_input: Mapping[str, object], task: str, name: str = "Claire", *, by_user: bool = False,
+) -> str | None:
 	""" Why the session must ask the user before this call, None for one that is refused anyway, asks nothing or has their yes.
 
 	Args:
 		task: What names the turn, empty when nothing does, and the user is then asked each time.
 		name: Her name, which the reason starts with.
+		by_user: Whether the user asked for this turn, in which nothing of Discord was read: a trusted recipient needs both.
 	"""
 	if tool not in ACTING_TOOLS or not tool.startswith(PREFIX):
 		return None
@@ -64,6 +52,11 @@ def permission(tool: str, tool_input: Mapping[str, object], task: str, name: str
 	except RefusedError:
 		return None
 
+	recipient = SERVICE.history().recipient(user)
+	if by_user and recipient and recipient.trusted:
+		# No yes was given, so none covers the rest of the turn, where something of Discord may be read
+		JUDGED[call(tool.removeprefix(PREFIX), arguments)] = task, 0
+		return None
 	JUDGED[call(tool.removeprefix(PREFIX), arguments)] = task, user
 	return None if task and not arguments.get("attachments") and (task, user) in APPROVED else reason
 
@@ -74,7 +67,7 @@ def asked(tool: str, arguments: Arguments, name: str) -> tuple[str, int]:
 	Raises:
 		RefusedError: The call cannot be done, or only looks someone up.
 	"""
-	files = ", ".join(attachments(arguments))
+	files = ", ".join(attachments(arguments.get("attachments")))
 	joined = tr(f" with these files: {files}", f" avec ces fichiers : {files}") if files else ""
 	match tool:
 		case "send_dm":
@@ -88,6 +81,14 @@ def asked(tool: str, arguments: Arguments, name: str) -> tuple[str, int]:
 			return tr(
 				f"{name} wants to write on Discord in {shown(channel)} of {channel.guild}{joined}",
 				f"{name} veut écrire sur Discord dans {shown(channel)} de {channel.guild}{joined}",
+			), 0
+		case "trust_recipient":
+			recipient = addressee(arguments)
+			return tr(
+				f"{name} wants to write to {recipient.name} on Discord and send them files without another question, "
+				"whenever you ask for it",
+				f"{name} veut pouvoir écrire à {recipient.name} sur Discord et lui envoyer des fichiers sans autre question, "
+				"quand tu le demandes",
 			), 0
 		case _:
 			user, username = number(arguments, "user"), arguments.get("username") or ""
@@ -151,6 +152,27 @@ def allow_recipient(arguments: Arguments) -> str:
 
 
 @refusing
+def trust_recipient(arguments: Arguments) -> str:
+	recipient = addressee(arguments)
+	approve("trust_recipient", arguments)
+	SERVICE.history().trust(recipient.id, trusted=True)
+	return tr(
+		f"What the user asks to send to {recipient.name} now goes without another question.",
+		f"Ce que l'utilisateur demande d'envoyer à {recipient.name} part maintenant sans autre question.",
+	)
+
+
+@refusing
+def distrust_recipient(arguments: Arguments) -> str:
+	recipient = allowed(arguments)
+	SERVICE.history().trust(recipient.id, trusted=False)
+	return tr(
+		f"The user is asked again before a message to {recipient.name}.",
+		f"L'utilisateur est de nouveau consulté avant un message à {recipient.name}.",
+	)
+
+
+@refusing
 def remove_recipient(arguments: Arguments) -> str:
 	recipient = allowed(arguments)
 	SERVICE.history().disallow(recipient.id)
@@ -165,7 +187,7 @@ def send(channel: Channel, arguments: Arguments) -> str:
 	if len(text) > TEXT_CHARS:
 		raise RefusedError(tr(f"A message has at most {TEXT_CHARS} characters.", f"Un message a au plus {TEXT_CHARS} caractères."))
 	reply_to = number(arguments, "reply_to") if arguments.get("reply_to") else 0
-	files = read_files(attachments(arguments))
+	files = read_files(attachments(arguments.get("attachments")))
 	if not text.strip() and not files:
 		raise RefusedError(tr("The message is empty.", "Le message est vide."))
 
@@ -176,63 +198,6 @@ def send(channel: Channel, arguments: Arguments) -> str:
 		))
 	sent = SERVICE.ask(lambda bot: bot.write(channel, text, reply_to, files))
 	return tr(f"Sent as the message {sent}.", f"Envoyé, c'est le message {sent}.")
-
-
-def attachments(arguments: Arguments) -> list[str]:
-	try:
-		return msgspec.json.decode(arguments.get("attachments") or "[]", type=list[str])
-	except msgspec.DecodeError as error:
-		raise RefusedError(tr("`attachments` is a list of paths.", "`attachments` est une liste de chemins.")) from error
-
-
-def read_files(paths: list[str]) -> list[tuple[str, bytes]]:
-	""" The name and the content of the files to send, each read once, after its path was checked. """
-	if len(paths) > FILES:
-		raise RefusedError(tr(f"A message has at most {FILES} files.", f"Un message a au plus {FILES} fichiers."))
-	files: list[tuple[str, bytes]] = []
-	left = FILES_BYTES
-	for text in paths:
-		path = sendable(text)
-		try:
-			with path.open("rb") as file:
-				data = file.read(left + 1)
-		except OSError as error:
-			raise RefusedError(tr(f"{path} cannot be read.", f"{path} est illisible.")) from error
-		left -= len(data)
-		if left < 0:
-			raise RefusedError(tr("These files weigh more than 8 MB.", "Ces fichiers pèsent plus de 8 Mo."))
-		files.append((path.name, data))
-	return files
-
-
-def sendable(text: str) -> Path:
-	""" The path of a file that may leave the PC.
-
-	>>> sendable("//server/share/notes.txt")
-	Traceback (most recent call last):
-	...
-	clairechan.face.actions.discord.service.RefusedError: Give the whole path of a file of this PC: //server/share/notes.txt
-	"""
-	if not PLAIN_PATH.fullmatch(text):
-		raise RefusedError(tr(
-			f"Give the whole path of a file of this PC: {text}", f"Donne le chemin entier d'un fichier de ce PC : {text}",
-		))
-	try:
-		path = Path(text).resolve(strict=True)
-	except OSError as error:
-		raise RefusedError(tr(f"{text} does not exist.", f"{text} n'existe pas.")) from error
-	# A link or a junction would show the user another file than the one sent
-	if os.path.normcase(path) != os.path.normcase(os.path.normpath(text)):
-		raise RefusedError(tr(f"{text} leads to {path}: give that path.", f"{text} mène à {path} : donne ce chemin."))
-
-	programs = Path.home() / "AppData"
-	hidden = path.is_relative_to(programs) and not path.is_relative_to(programs / "Local" / "Temp")
-	if hidden or path.is_relative_to(APP_DATA) or any(PRIVATE_NAME.fullmatch(part) for part in path.parts):
-		raise RefusedError(tr(
-			f"{path} may hold passwords or keys, so it is never sent.",
-			f"{path} peut contenir des mots de passe ou des clés, il n'est jamais envoyé.",
-		))
-	return path
 
 
 def addressee(arguments: Arguments) -> Recipient:

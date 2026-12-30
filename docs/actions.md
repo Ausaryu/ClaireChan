@@ -71,9 +71,10 @@ The conversations that run on another machine than the PC have the tools of `scr
 | `discord_online`, `discord_channels`, `discord_read_channel`, `discord_search` | (tool only) | Tell who is connected, list the channels and threads, and read or search the history your [Discord bot](configuration.md#your-discord-bot) keeps on this PC |
 | `discord_attachment` | (tool only) | Shows a picture or a text file joined to a message, and gives the link of any other file |
 | `discord_read_dms`, `discord_wait_dm` | (tool only) | Read the bot's private messages with an allowed recipient, or wait for their next one |
-| `discord_send_dm` | (tool only) | Writes to an allowed recipient in private, or replies, with files or not. You are asked once per turn and recipient, and each time there is a file |
+| `discord_send_dm` | (tool only) | Writes to an allowed recipient in private, or replies, with files or not. You are asked once per turn and recipient, and each time there is a file, unless you asked for it and trust this recipient |
 | `discord_send_channel` | (tool only) | Writes or replies in a channel, a thread or a post, with files or not. You are asked each time, with its name, its server and their ids |
 | `discord_recipients`, `discord_allow_recipient`, `discord_remove_recipient` | (tool only) | List the allowed recipients, add one by their exact id and username once you agreed, or take one off with the messages kept |
+| `discord_trust_recipient`, `discord_distrust_recipient` | (tool only) | Let what you ask to send to an allowed recipient go without another question once you agreed, or have you asked again |
 
 ## Tool matrix
 

@@ -211,10 +211,10 @@ class Core(QObject):
 		if origin and self.hub:
 			self.hub.expect(conversation, text, origin)
 
+		self.hooks.turns.expect(conversation.id, text, origin)
 		previous = self.pool.find(conversation.account).engine
 		session = self.session_of(conversation)
-		if previous != session.account.engine:
-			text = handoff(self.turns.get(conversation.id, [])) + text
+		text = (handoff(self.turns.get(conversation.id, [])) if previous != session.account.engine else "") + text
 		self.cut.asked(conversation, text)
 		if session.busy and self.hub:
 			self.hub.hold(conversation, text)

@@ -105,7 +105,10 @@ def search(arguments: Arguments) -> str:
 
 @refusing
 def recipients(_arguments: Arguments) -> str:
-	return told(recipients=[{"id": str(recipient.id), "username": recipient.name} for recipient in SERVICE.history().recipients()])
+	return told(recipients=[
+		{"id": str(recipient.id), "username": recipient.name, "without_asking": recipient.trusted}
+		for recipient in SERVICE.history().recipients()
+	])
 
 
 @refusing

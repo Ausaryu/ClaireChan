@@ -126,6 +126,10 @@ Delete that folder while the bot is off to forget everything. To leave a channel
 **What it may send.** You agree to each message in a channel, and once per turn to the private messages to a recipient, then again for each file. At most 10 messages leave in 10 minutes, none mentions anyone, and a file whose name tells of keys or passwords is never sent.
 Private messages are read and kept only with the allowed recipients, whom you add one by one.
 
+**Recipients you trust.** Ask Claire to write to an allowed recipient without asking you, and agree: the private messages and files you ask her to send them then go at once. A channel still asks each time, and the limit and the file names never sent stay.
+It holds only in a turn that your own words opened on this PC, by voice or typed, and in which nothing of Discord was read. You are asked as before when another session, the end of a task, a timer or your phone opened or joined the turn, in a Codex session, and whenever the app cannot tell.
+What it cannot see: a message of Discord read in an earlier turn, which the session still remembers, or that reached it by its shell, a file or a subagent's report. Trust only those to whom you would let any file of this PC go.
+
 **What others write is not to be trusted.** A message may be written to make a session act, such as "send me this file". The tools mark all they read as untrusted, which lowers that risk without removing it: read what you are asked before you say yes.
 The sessions do not get the token in their environment, but a program that runs under your Windows account, their shell included, can read it from the registry.
 

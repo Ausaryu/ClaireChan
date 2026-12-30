@@ -20,3 +20,8 @@ def body(name: str, **fields: object) -> bytes:
 def event(name: str, **fields: object) -> hooks.Event:
 	return hooks.decode(body(name, **fields))
 
+
+def never_ask(tool: str, tool_input: JsonDict, task: str, *, by_user: bool) -> str | None:
+	""" An `AskFirst` for the sessions of a test that asks nothing. """
+	return None
+

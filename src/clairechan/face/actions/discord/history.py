@@ -23,7 +23,7 @@ DM: str = "dm"
 SENDS: int = 10
 SENDS_WINDOW_S: float = 600.0
 """ She sends at most `SENDS` messages in this many seconds, whatever becomes of them. """
-VERSION: int = 1
+VERSION: int = 2
 """ `PRAGMA user_version` of `SCHEMA`. """
 SCHEMA: str = f"""
 CREATE TABLE channels (
@@ -37,10 +37,17 @@ CREATE TABLE messages (
 );
 CREATE INDEX messages_of_channel ON messages (channel, id);
 CREATE INDEX messages_of_author ON messages (author, id);
-CREATE TABLE recipients (id INTEGER PRIMARY KEY, name TEXT NOT NULL);
+CREATE TABLE recipients (id INTEGER PRIMARY KEY, name TEXT NOT NULL, trusted INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE sends (at REAL NOT NULL);
 PRAGMA user_version = {VERSION};
 """
+TRUSTED: str = """
+BEGIN;
+ALTER TABLE recipients ADD COLUMN trusted INTEGER NOT NULL DEFAULT 0;
+PRAGMA user_version = 2;
+COMMIT;
+"""
+""" What brings a database of the first version to the second. """
 MESSAGE: str = "id, channel, author, name, bot, text, edited, reply_to, attachments"
 CHANNEL: str = "id, guild, guild_id, name, kind, parent, newest, oldest, complete"
 
@@ -90,6 +97,8 @@ class Channel:
 class Recipient:
 	id: int
 	name: str
+	trusted: bool = False
+	""" Whether what the user asks to send them goes without another question. """
 
 
 class History:
@@ -101,8 +110,13 @@ class History:
 		self.db = sqlite3.connect(path, check_same_thread=False)
 		self.db.execute("PRAGMA journal_mode = WAL")
 		self.db.execute("PRAGMA foreign_keys = ON")
-		if self.db.execute("PRAGMA user_version").fetchone()[0] == 0:
-			self.db.executescript(SCHEMA)
+		match self.db.execute("PRAGMA user_version").fetchone()[0]:
+			case 0:
+				self.db.executescript(SCHEMA)
+			case 1:
+				self.db.executescript(TRUSTED)
+			case _:
+				pass
 
 	def close(self) -> None:
 		with self.changed:
@@ -235,14 +249,23 @@ class History:
 
 	def recipients(self) -> list[Recipient]:
 		with self.changed:
-			return [Recipient(*row) for row in self.db.execute("SELECT id, name FROM recipients ORDER BY name").fetchall()]
+			rows = self.db.execute("SELECT id, name, trusted FROM recipients ORDER BY name").fetchall()
+		return [Recipient(row[0], row[1], trusted=bool(row[2])) for row in rows]
 
 	def recipient(self, user: int) -> Recipient | None:
 		return next((recipient for recipient in self.recipients() if recipient.id == user), None)
 
 	def allow(self, recipient: Recipient) -> None:
+		""" Adds a recipient, never a trusted one, or records the new name of one, as trusted as they were. """
 		with self.changed, self.db:
-			self.db.execute("INSERT OR REPLACE INTO recipients VALUES (?, ?)", (recipient.id, recipient.name))
+			self.db.execute(
+				"INSERT INTO recipients (id, name) VALUES (?, ?) ON CONFLICT (id) DO UPDATE SET name = excluded.name",
+				(recipient.id, recipient.name),
+			)
+
+	def trust(self, user: int, *, trusted: bool) -> None:
+		with self.changed, self.db:
+			self.db.execute("UPDATE recipients SET trusted = ? WHERE id = ?", (trusted, user))
 
 	def disallow(self, user: int) -> None:
 		""" Takes a user off the recipients, with the private conversation kept with them. """
