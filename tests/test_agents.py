@@ -10,7 +10,7 @@ from PySide6.QtWidgets import QApplication
 
 from clairechan import claude_code
 from clairechan.claude_code import transcripts
-from clairechan.conversations import accounts as accounts_module
+from clairechan.conversations import account as account_module
 from clairechan.conversations.accounts import Account, Pool
 from clairechan.conversations.registry import Conversation, Registry
 from clairechan.face.actions.everyday import alarms
@@ -137,7 +137,7 @@ def test_a_new_claude_account_runs_with_the_users_rules_memory_instructions_and_
 	(home / "rules").mkdir(parents=True)
 	(home / "rules" / "python.md").write_text("Tabs.", encoding="utf-8")
 	(home / "settings.json").write_text('{"effortLevel": "high"}', encoding="utf-8")
-	monkeypatch.setattr(accounts_module, "CONFIG", home)
+	monkeypatch.setattr(account_module, "CONFIG", home)
 	own_skills = tmp_path / ".claude-pro" / "skills"
 	own_skills.mkdir(parents=True)
 	pool = Pool([Account("default"), Account("pro", tmp_path / ".claude-pro"), Account("codex", tmp_path / ".codex", engine="codex")])

@@ -3,8 +3,15 @@
 Discord is read through the accessibility tree, never through its API with the account's token, which Discord forbids to automate.
 """
 # Imports
+import sys
+
 from clairechan.face.actions.base import Action, Group, Parameter
-from clairechan.face.actions.desktop import consent, programs, service as desktop
+from clairechan.face.actions.desktop import consent, programs
+
+if sys.platform == "win32":
+	from clairechan.face.actions.desktop import service as desktop
+else:
+	from clairechan.face.actions.desktop import accessibility as desktop
 
 # Constants
 WINDOW: Parameter = Parameter(
@@ -42,13 +49,6 @@ ACTIONS: list[Action] = [
 		threaded=True,
 	),
 	Action(
-		name="look_window",
-		description="Shows you a window as a picture, even behind others, when read_window does not tell enough.",
-		run=lambda arguments: desktop.look_window(arguments["window"] or ""),
-		parameters={"window": WINDOW},
-		threaded=True,
-	),
-	Action(
 		name="press",
 		description="Presses a button, link, tab or check box of a window, without a mouse.",
 		run=lambda arguments: desktop.press(arguments["element"] or ""),
@@ -63,4 +63,13 @@ ACTIONS: list[Action] = [
 		threaded=True,
 	),
 ]
+if sys.platform == "win32":
+	# Wayland draws a window for no other program
+	ACTIONS.append(Action(
+		name="look_window",
+		description="Shows you a window as a picture, even behind others, when read_window does not tell enough.",
+		run=lambda arguments: desktop.look_window(arguments["window"] or ""),
+		parameters={"window": WINDOW},
+		threaded=True,
+	))
 

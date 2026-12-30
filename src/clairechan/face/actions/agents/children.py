@@ -96,7 +96,7 @@ class Children(QObject):
 			account: The Claude account it runs on, as `accounts.toml` names it, empty for the default login.
 		"""
 		login = next(
-			(entry for entry in accounts.Pool.load(accounts.FILE).accounts if entry.name == account and entry.engine == "claude"),
+			(entry for entry in accounts.Pool.held(accounts.FILE).accounts if entry.name == account and entry.engine == "claude"),
 			accounts.Account(accounts.DEFAULT),
 		)
 		path = Path(folder).resolve()
@@ -168,7 +168,7 @@ class Children(QObject):
 	def rescan(self) -> list[str]:
 		""" Follows every background session that works while nobody watches it, quietly, and gives their ids:
 		one she woke with a message after its turn had ended, or that worked across a restart. """
-		children = listed(accounts.Pool.load(accounts.FILE))
+		children = listed(accounts.Pool.held(accounts.FILE))
 		with self.lock:
 			found = [child_id for child_id, child in children.items() if child_id not in self.waiting and child.awake]
 		for child_id in found:
@@ -195,7 +195,7 @@ class Children(QObject):
 			self.configs.setdefault(child_id, config)
 			self.save()
 		if not watched:
-			first = News(child_id, name, accounts.Pool.load(accounts.FILE), config)
+			first = News(child_id, name, accounts.Pool.held(accounts.FILE), config)
 			for told in first.of(background.Row("working"), "running"):
 				self.changed.emit(from_face(child_id, told))
 			self.start_watching(child_id, name)
@@ -230,7 +230,7 @@ class Children(QObject):
 		telling the hub the steps its transcript gained since the last poll. """
 		began = time.time()
 		worked = False
-		news = News(child_id, name, accounts.Pool.load(accounts.FILE), self.configs.get(child_id))
+		news = News(child_id, name, accounts.Pool.held(accounts.FILE), self.configs.get(child_id))
 		asked: set[str] = set()
 		ended, unfollowed = False, self.unfollowed.get(child_id, 0)
 		while not ended:

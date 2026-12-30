@@ -12,7 +12,7 @@ from stouputils.typing import JsonDict
 from clairechan.claude_code import SESSION_ID, transcripts
 from clairechan.conversations import accounts, registry, usage_log
 from clairechan.conversations.usage_log import KINDS, USAGE_LOG, last_lines
-from clairechan.face.actions.desktop import service as desktop
+from clairechan.face.actions.desktop import approval
 from clairechan.face.actions.report import Report, Slice
 from clairechan.i18n import tr
 from clairechan.link import PEER, to_core
@@ -73,7 +73,7 @@ def log_usage(session_transcript: str, agent_id: str) -> None:
 
 def log_child_usage(session_id: str, name: str) -> None:
 	""" Appends to `USAGE_LOG` what a child session used so far, then what each of its own agents did. """
-	for transcript in accounts.Pool.load(accounts.FILE).transcripts(session_id):
+	for transcript in accounts.Pool.held(accounts.FILE).transcripts(session_id):
 		log_transcript(transcript, session_id, name, session_id)
 		for agent_id in transcripts.agent_ids(transcript):
 			log_usage(str(transcript), agent_id)
@@ -204,7 +204,7 @@ def describe_tool(name: str, tool_input: JsonDict) -> str:
 			return tr("hands off a task: ", "confie une tâche : ") + tool_input["description"]
 		case "AskUserQuestion":
 			return tool_input["questions"][0]["question"]
-		case "mcp__clairechan__press" | "mcp__clairechan__fill" if element := desktop.ELEMENTS.get(str(tool_input["element"])):
+		case "mcp__clairechan__press" | "mcp__clairechan__fill" if element := approval.ELEMENTS.get(str(tool_input["element"])):
 			verb = tr("presses ", "appuie sur ") if name.endswith("press") else tr("fills ", "remplit ")
 			return f"{verb}{element.label} ({Path(element.app).stem})"
 		case _:

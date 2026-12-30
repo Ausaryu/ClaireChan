@@ -25,11 +25,12 @@ def resumed(session: str, conversation: str, projects: Path) -> str:
 	return ""
 
 
-def pick(session: str, conversation: str, projects: Path) -> list[str]:
+def pick(session: str, conversation: str, projects: Path, fork: str = "") -> list[str]:
 	""" The options that have Claude Code resume a conversation on an account, as `resumed` decides, or start it.
 
+	A session a terminal has open, `fork`, goes on in a copy of it, which leaves the user's own as it is.
 	A new session takes the conversation's id, unless a stale transcript here holds that id: it then has one of its own. """
 	if found := resumed(session, conversation, projects):
-		return ["--resume", found]
+		return ["--resume", found, *(["--fork-session"] if found == fork else [])]
 	return ["--session-id", str(uuid.uuid4()) if transcripts.sessions(conversation, projects) else conversation]
 

@@ -1,6 +1,7 @@
 """ Her voice engines: picked by name, a package's among them, what each says of a line, and the mouth without vowels. """
 # Imports
 import io
+import sys
 import urllib.error
 import wave
 from pathlib import Path
@@ -50,6 +51,7 @@ def packages(monkeypatch: pytest.MonkeyPatch) -> dict[str, object]:
 	return found
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="the voices of Windows")
 def test_an_engine_is_picked_by_name_and_an_unknown_one_leaves_her_aivisspeech(packages: dict[str, object]) -> None:
 	assert type(engines.engine("")) is AivisSpeech
 	assert type(engines.engine("voicevox")) is Voicevox
@@ -62,7 +64,7 @@ def test_an_engine_is_picked_by_name_and_an_unknown_one_leaves_her_aivisspeech(p
 def test_a_package_adds_an_engine_and_a_broken_one_is_told(packages: dict[str, object]) -> None:
 	packages["parrot"] = Parrot
 	packages["broken"] = print
-	assert engines.names() == ["aivisspeech", "voicevox", "windows", "sapi", "broken", "parrot"]
+	assert engines.names() == [*engines.BUILT_IN, "broken", "parrot"]
 	assert type(engines.engine("parrot")) is Parrot
 	assert type(engines.engine("broken")) is AivisSpeech
 	assert modules.told() == ["The voice engine broken (broken:Engine) is not a Synthesizer"]
@@ -158,6 +160,7 @@ def test_the_windows_voice_says_a_line_and_her_mouth_follows_its_loudness(monkey
 	assert "N" in dict(spoken.timed()).values()
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="the voices of Windows")
 def test_what_she_says_of_a_line_follows_the_engine_and_the_language() -> None:
 	voice = Voice(None, 1.0, engine="windows", language="same")
 	assert voice.to_say("Done: ```rm -r build``` it is clean.") == "Done:  it is clean."
@@ -169,6 +172,7 @@ def test_what_she_says_of_a_line_follows_the_engine_and_the_language() -> None:
 	assert voice.translates
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="the voices of Windows")
 def test_a_new_engine_stops_the_one_before(monkeypatch: pytest.MonkeyPatch) -> None:
 	stopped: list[str] = []
 	def stop(engine: AivisSpeech) -> None:

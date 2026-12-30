@@ -4,6 +4,7 @@ import hashlib
 import io
 import re
 import subprocess
+import sys
 import urllib.error
 import zipfile
 from pathlib import Path
@@ -41,6 +42,7 @@ def program_folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 	return tmp_path
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="NeMo-Speech.cpp is set up for Windows only")
 def test_the_program_is_unpacked_only_once_its_archive_is_checked_even_over_a_folder_left_without_it(
 	program_folder: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -66,6 +68,7 @@ def test_the_program_is_unpacked_only_once_its_archive_is_checked_even_over_a_fo
 	]
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="NeMo-Speech.cpp is set up for Windows only")
 def test_no_network_is_a_diarization_error(program_folder: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 	def urlopen(url: str, timeout: float) -> Response:
 		raise urllib.error.URLError("no route to host")

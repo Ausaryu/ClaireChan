@@ -12,7 +12,7 @@ from clairechan.face.actions.session import claude
 from clairechan.i18n import tr
 
 # Constants
-MODELS = Pool.load().models
+MODELS = Pool.held().models
 GROUP: Group = Group("session", "Her session", vital=True)
 ACTIONS: list[Action] = [
 	Action(

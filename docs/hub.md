@@ -129,6 +129,13 @@ A runner runs the conversations the hub gives its machine, each a headless Claud
 It connects out to the hub over a WebSocket, with the token of `clairechan-hub pair <machine> --role runner`, kept in `runner.token` of its data folder or in `CLAIRECHAN_TOKEN`, and the URL of its `hub.toml`.
 It needs no display.
 
+A Linux machine takes one of two clients:
+
+- **The PC you sit at** runs the app, `uv run clairechan`, as on Windows: her face, her voice, the files dropped into the page. It is the machine `pc`.
+- **A machine that only works**, a server, WSL or a development box, runs `clairechan-runner <name>`, which needs neither a desktop nor a sound card.
+
+Only `pc` gets what needs a desktop, such as the dropped files. Rename a PC that was paired under another name, and never run both clients on it at once.
+
 | Where | How |
 | --- | --- |
 | The PC, with the app | Nothing to start: the app is the `pc` runner once `runner.token` exists. |

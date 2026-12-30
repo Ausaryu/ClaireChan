@@ -78,7 +78,7 @@ def session(
 ) -> Iterator[RemoteSession]:
 	""" The session on a `FakePty` that already shows Remote Control's address, then its prompt box,
 	its hooks followed as the core does. """
-	monkeypatch.setattr(remote_module, "PtyProcess", FakePty)
+	monkeypatch.setattr(remote_module, "spawn", FakePty.spawn)
 	monkeypatch.setattr(stp, "kill_process_tree", kill_nothing)
 	FakePty.spawned.clear()
 	config = replace(Config.load(), permission_wait_s=wait_s)
@@ -404,7 +404,7 @@ def test_a_real_pseudo_terminal_runs_the_session_through_cmd_and_takes_what_is_t
 	finally:
 		session.close()
 	# Its sockets closed with it, not left to the garbage collector: pywinpty forgets its descriptor once it closed them
-	eventually(lambda: session.pty.fd == -1, "the terminal's sockets to be closed")
+	eventually(lambda: session.pty.closed if sys.platform != "win32" else session.pty.fd == -1, "the terminal's sockets to be closed")
 
 
 @pytest.mark.parametrize("wait_s", [0.2])
@@ -457,7 +457,7 @@ def test_a_prompt_sent_while_the_session_starts_is_typed_once_it_is_ready(
 	app: QApplication, server: HookServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
 	""" As a phone's prompt to a conversation whose Claude Code the hub just had start. """
-	monkeypatch.setattr(remote_module, "PtyProcess", FakePty)
+	monkeypatch.setattr(remote_module, "spawn", FakePty.spawn)
 	monkeypatch.setattr(stp, "kill_process_tree", kill_nothing)
 	account = Account("default", tmp_path / "config")
 	session = RemoteSession(Conversation("c1"), account, server.url, "http://127.0.0.1:2", Config.load())

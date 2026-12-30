@@ -192,6 +192,7 @@
 	],
 	"test_the_pc_tells_the_hub_its_claude_accounts_as_it_connects_and_starts_new_conversations_on_the_one_picked": [
 		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}",
+		"hub runner>hub accounts: {codex_in_use: str, in_use: str, kind: str, models: {openai: [str]}, names: [str]}",
 		"hub runner>hub accounts: {kind: str, models: {openai: [str]}, names: [str]}",
 		"hub runner>hub agents: {agents: [], kind: str}",
 		"hub runner>hub appearance: {face: str, kind: str, name: str, skin: str}",

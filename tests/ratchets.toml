@@ -2,12 +2,12 @@
 "src/clairechan/app/core.py" = 421
 "src/clairechan/app/hub_link/bridge.py" = 359
 "src/clairechan/claude_code/stream.py" = 307
-"src/clairechan/face/actions/desktop/service.py" = 334
+"src/clairechan/face/actions/desktop/service.py" = 300
 "src/clairechan/face/avatar/__init__.py" = 522
 "src/clairechan/face/bubble/__init__.py" = 306
 "src/clairechan/face/markdown.py" = 384
-"src/clairechan/face/menu/__init__.py" = 580
-"src/clairechan/face/tray/__init__.py" = 433
+"src/clairechan/face/menu/__init__.py" = 571
+"src/clairechan/face/tray/__init__.py" = 432
 "src/clairechan/voice/listener.py" = 356
 
 [cast]
@@ -24,7 +24,7 @@
 "src/clairechan/face/bubble/__init__.py" = 1
 "src/clairechan/hub/push.py" = 1
 "src/clairechan/runner/client.py" = 2
-"src/clairechan/voice/mixer.py" = 5
+"src/clairechan/voice/core_audio.py" = 5
 
 [JsonDict]
 "src/clairechan/app/core.py" = 3

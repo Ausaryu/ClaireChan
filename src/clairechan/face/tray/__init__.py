@@ -1,7 +1,6 @@
 """ The tray icon: its menu, in submenus, and starting the app with Windows. """
 # Imports
 import json
-import os
 import threading
 from functools import partial
 
@@ -25,7 +24,7 @@ from clairechan.face.menu import Menu
 from clairechan.face.menu.rows import Checklist, Choice, Entry, KeyPicker, Row, Slider, Submenu, Switch
 from clairechan.face.tray.choices import offered, session_choices, tools_of
 from clairechan.face.tray.devices import chosen_devices, device_parts, voice_styles
-from clairechan.face.tray.startup import start_with_windows, starts_with_windows
+from clairechan.face.tray.startup import START_LABEL, open_file, start_with_windows, starts_with_windows
 from clairechan.matrix import SEPARATOR, Theme
 from clairechan.modules import characters, skins
 from clairechan.parts import part
@@ -88,8 +87,8 @@ HINTS: dict[str, str] = {
 		"on the PC and in the web app, before it is sent. Takes a little of your plan's usage.",
 	"Correct dictation": "Experimental. Claude Haiku fixes the glossary's words Whisper misheard in what Ctrl held with "
 		"the push to talk keys types, then typed a sentence at a time. Takes a little of your plan's usage.",
-	"Microphones": "What a meeting transcription records. Default: the one of Windows.",
-	"Speakers": "What a meeting transcription records. Default: the one of Windows.",
+	"Microphones": "What a meeting transcription records. Default: the one of the system.",
+	"Speakers": "What a meeting transcription records. Default: the one of the system.",
 	"Name the voices": "Experimental. After a meeting, writes a copy that tells the voices apart.",
 	"Close key": "Keys that do what the cross of her bubble does, from any window.",
 	"On click": "What a click on her does.",
@@ -104,7 +103,7 @@ HINTS: dict[str, str] = {
 	"Open the config": "Opens config.toml, which holds every setting.",
 	"View the log": "Opens her log, to see what went wrong.",
 	"Open the folder": "Opens the folder of her settings and data.",
-	"Start with Windows": "Starts her when you sign in.",
+	START_LABEL: "Starts her when you sign in.",
 }
 """ What each row of the menu says as the cursor stays on it, by its label. """
 
@@ -266,10 +265,10 @@ class Tray(QSystemTrayIcon):
 	@stp.overridable
 	def system(self) -> list[list[Row]]:
 		return [[
-			Entry("Open the config", "\ue713", lambda: os.startfile(USER_CONFIG)),
-			Entry("View the log", "\ue8a5", lambda: os.startfile(LOG_FILE)),
-			Entry("Open the folder", "\ue838", lambda: os.startfile(APP_DATA)),
-			Switch("Start with Windows", "\ue770", starts_with_windows(), start_with_windows),
+			Entry("Open the config", "\ue713", lambda: open_file(USER_CONFIG)),
+			Entry("View the log", "\ue8a5", lambda: open_file(LOG_FILE)),
+			Entry("Open the folder", "\ue838", lambda: open_file(APP_DATA)),
+			Switch(START_LABEL, "\ue770", starts_with_windows(), start_with_windows),
 		]]
 
 	@stp.overridable

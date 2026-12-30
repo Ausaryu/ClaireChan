@@ -1,6 +1,7 @@
 """ A spoken request kept open across pauses until its closing words or a long silence. """
 # Imports
 import ctypes
+import sys
 import threading
 import time
 from array import array
@@ -235,6 +236,7 @@ def test_releasing_the_keys_ends_listening_even_when_whisper_is_stuck_and_says_i
 	assert voice.handled.is_set()
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="SendInput is of Windows, `test_linux.py` types there")
 def test_a_dictation_is_typed_as_it_is_spoken_with_ctrl_lifted_and_never_said_to_her(monkeypatch: pytest.MonkeyPatch) -> None:
 	sent: list[str] = []
 	voice = listener(sent, monkeypatch)

@@ -1,9 +1,9 @@
 """ Claire's reactions to the session's hook events, and the queue that keeps commands from being typed during a turn. """
 # Imports
 import gc
+import sys
 import weakref
 import webbrowser
-from ctypes import windll
 from dataclasses import replace
 from pathlib import Path
 
@@ -145,10 +145,14 @@ def test_permission_is_asked_then_thanked(assistant: Assistant) -> None:
 
 def test_local_actions_skip_the_session(assistant: Assistant, monkeypatch: pytest.MonkeyPatch) -> None:
 	keys: list[int] = []
-	def press(key: int, _scan: int, flags: int, _extra: int) -> None:
+	def press(key: int, _scan: int = 0, flags: int = 0, _extra: int = 0) -> bool:
 		if not flags:
 			keys.append(key)
-	monkeypatch.setattr(windll.user32, "keybd_event", press)
+		return True
+	if sys.platform == "win32":
+		monkeypatch.setattr("ctypes.windll.user32.keybd_event", press)
+	else:
+		monkeypatch.setattr("clairechan.linux.typing.press", press)
 	sent = sent_by(assistant)
 	assistant.on_command("Coupe le son.")
 	assert keys == [VK_MUTE]

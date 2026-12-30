@@ -9,10 +9,11 @@ from clairechan.hub_protocol import shell_tasks, to_hub, to_runner
 
 if TYPE_CHECKING:
 	from clairechan.runner.client import Runner
+	from clairechan.runner.host import Host
 
 
 # Functions
-def transcript_of(runner: Runner, conversation: str) -> tuple[Path, str] | None:
+def transcript_of(runner: Host, conversation: str) -> tuple[Path, str] | None:
 	""" The transcript of a conversation's session on this machine, with the folder it works in, None for one of Codex. """
 	process = runner.processes.get(conversation)
 	entry = runner.known.get(conversation, to_runner.Listed(id=conversation))
@@ -24,7 +25,7 @@ def transcript_of(runner: Runner, conversation: str) -> tuple[Path, str] | None:
 	return (found[0], cwd) if found else None
 
 
-def running_since(runner: Runner, conversation: str) -> float:
+def running_since(runner: Host, conversation: str) -> float:
 	""" Since when the Claude Code of a conversation runs, as `Work.read` takes it: a sister session at work keeps its commands. """
 	if process := runner.processes.get(conversation):
 		return process.started_at
@@ -44,7 +45,7 @@ async def tell_live(runner: Runner, conversation: str) -> None:
 		await runner.send(to_hub.Event(conversation=conversation, event=told))
 
 
-async def running(runner: Runner, conversation: str) -> bool:
+async def running(runner: Host, conversation: str) -> bool:
 	""" Whether a background command of the conversation runs, which would end with its agent. """
 	if not (found := transcript_of(runner, conversation)):
 		return False

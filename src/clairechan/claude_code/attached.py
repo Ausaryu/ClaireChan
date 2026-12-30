@@ -1,18 +1,16 @@
 """ The terminal of a background session, opened out of sight with `claude attach` for as long as something is typed into it. """
 # Imports
-import os
-import sys
 import threading
 import time
-from collections.abc import Callable, Generator, Mapping
+from collections.abc import Callable, Generator
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol
 
 import pyte
 
 from clairechan.claude_code import background, environment, terminal
+from clairechan.claude_code.pty import spawn
 from clairechan.claude_code.typist import STEP_S, Typist
 
 # Constants
@@ -25,64 +23,12 @@ SUBMIT_S: float = 3.0
 
 
 # Classes
-class Terminal(Protocol):
-	""" A pseudo-terminal a program runs in. """
-
-	def read(self, size: int, /) -> str: ...
-
-	def write(self, text: str, /) -> object: ...
-
-	def close(self, *, force: bool) -> None: ...
-
-
 # The thread that reads the terminal writes `shown`
 @dataclass
 class Opened:
 	""" The terminal of a session, and its screen as last drawn. """
 	write: Callable[[str], object]
 	shown: str = ""
-
-
-if sys.platform == "win32":
-	from winpty import PtyProcess
-
-	def spawn(argv: list[str], env: Mapping[str, str], lines: int, columns: int) -> Terminal:
-		return PtyProcess.spawn([*terminal.UTF8, *argv], env=dict(env), dimensions=(lines, columns))
-else:
-	import codecs
-	import fcntl
-	import pty
-	import signal
-	import struct
-	import termios
-
-	class Forked:
-		""" The program as a child process whose terminal is the other end of `master`. """
-
-		def __init__(self, argv: list[str], env: Mapping[str, str], lines: int, columns: int) -> None:
-			self.decoder = codecs.getincrementaldecoder("utf-8")("replace")
-			self.pid, self.master = pty.fork()
-			if not self.pid:
-				# A program that does not start must never leave a second copy of this process running
-				with suppress(OSError):
-					os.execvpe(argv[0], argv, dict(env))
-				os._exit(127)
-			fcntl.ioctl(self.master, termios.TIOCSWINSZ, struct.pack("HHHH", lines, columns, 0, 0))
-
-		def read(self, size: int) -> str:
-			return self.decoder.decode(os.read(self.master, size))
-
-		def write(self, text: str) -> object:
-			return os.write(self.master, text.encode())
-
-		def close(self, *, force: bool) -> None:
-			with suppress(ProcessLookupError):
-				os.kill(self.pid, signal.SIGKILL if force else signal.SIGTERM)
-			os.waitpid(self.pid, 0)
-			os.close(self.master)
-
-	def spawn(argv: list[str], env: Mapping[str, str], lines: int, columns: int) -> Terminal:
-		return Forked(argv, env, lines, columns)
 
 
 # Functions

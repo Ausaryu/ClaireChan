@@ -11,7 +11,7 @@ from clairechan.conversations.token_log import Spent, TokenLog
 from clairechan.hub_protocol.spent import Tokens
 
 if TYPE_CHECKING:
-	from clairechan.runner.client import Runner
+	from clairechan.runner.host import Host
 
 # Constants
 LOG: logging.Logger = logging.getLogger("clairechan.runner")
@@ -21,7 +21,7 @@ BATCH: int = 500
 
 
 # Functions
-def folders(runner: Runner) -> tuple[list[Path], list[Path]]:
+def folders(runner: Host) -> tuple[list[Path], list[Path]]:
 	""" Where the transcripts of Claude Code and of Codex are, the machine's own logins among them. """
 	own = [account.config for account in runner.pool.accounts if account.engine == "codex" and account.config]
 	homes = dict.fromkeys([Path.home() / ".codex", *own])
@@ -35,7 +35,7 @@ def counted(claude: list[Path], codex: list[Path], *, everything: bool) -> list[
 		return log.spent() if everything else log.spent(changed) if changed else []
 
 
-async def follow(runner: Runner) -> None:
+async def follow(runner: Host) -> None:
 	""" Counts what the transcripts gained every `SCAN_S`. A hub that connects again is told all, having missed some perhaps. """
 	told_to = None
 	while True:

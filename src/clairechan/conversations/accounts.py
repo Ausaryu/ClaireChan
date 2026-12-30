@@ -20,6 +20,8 @@ LOG: logging.Logger = logging.getLogger("clairechan")
 FILE: Path = APP_DATA / "accounts.toml"
 """ One `[[account]]` table per account, with its `name`, its `engine` (`claude` by default or `codex`), the `config` folder
 it is logged in from and its `token_file`. Absent, the default account alone. """
+SLOTS: str = "slots.json"
+""" Beside `FILE`, what claude-swap last told of its accounts, for the processes that do not ask it. """
 DEFAULT: str = "default"
 """ The account Claude Code uses without `CLAUDE_CONFIG_DIR`. """
 NEARLY_FULL: float = 0.9
@@ -60,6 +62,14 @@ class Pool:
 	""" Until when, in Unix seconds, each account that hit its limits is left aside. """
 	refused: dict[str, str] = field(default_factory=dict[str, str])
 	""" The last account that refused a turn of each conversation, by its id, until the user picks one again. """
+
+	@classmethod
+	def held(cls, file: Path = FILE) -> Pool:
+		""" The accounts as the process that follows claude-swap last knew them. """
+		pool, kept = cls.load(file), file.with_name(SLOTS)
+		if kept.exists():
+			pool.hold(msgspec.json.decode(kept.read_bytes(), type=list[Slot]))
+		return pool
 
 	@classmethod
 	def load(cls, file: Path = FILE) -> Pool:

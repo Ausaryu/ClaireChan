@@ -42,7 +42,7 @@ class WindowsVoice(Synthesizer):
 			subprocess.run(
 				["powershell", "-NoProfile", "-NonInteractive", "-Command", SCRIPT],
 				input=text.encode(), env={**os.environ, "CLAIRECHAN_WAV": str(wav)}, check=True, timeout=TIMEOUT_S,
-				stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=subprocess.CREATE_NO_WINDOW,
+				stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
 			)
 			sound, rate = sf.read(wav, dtype="float32")
 		return Spoken(sound, rate)

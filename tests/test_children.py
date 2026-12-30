@@ -61,7 +61,7 @@ def test_a_process_that_ends_as_its_priority_is_lowered_leaves_the_others_lowere
 	lowered: list[int] = []
 	monkeypatch.setattr(psutil, "process_iter", running)
 	asked.lower_priority("ab12")
-	assert lowered == [psutil.IDLE_PRIORITY_CLASS]
+	assert lowered == [getattr(psutil, "IDLE_PRIORITY_CLASS", 19)]
 
 
 @pytest.mark.parametrize("wake", [True, False])

@@ -106,7 +106,9 @@ def on_rate_limit(core: Core, session: Session, reset: int) -> None:
 	core.pool.exhaust(session.account.name, conversation.id, reset)
 	if conversation.picked == session.account.name:
 		conversation.picked = ""
-	account = core.pool.for_model(session.account.name, "", conversation.picked)
+	if core.hub:
+		core.hub.machine.rotate()
+	account = core.pool.for_model(core.pool.seated(session.account.name), "", conversation.picked)
 	if account == session.account:
 		core.cut.turn_over(session)
 		return
@@ -142,7 +144,16 @@ def account_for(core: Core, conversation: Conversation) -> Account:
 			raise ValueError("This sister needs a ChatGPT account")
 		return core.pool.choose(conversation.account, engines=("codex",))
 	preferred = conversation.account if conversation.session else core.pool.preferred or conversation.account
-	return core.pool.for_model(preferred, conversation.model, conversation.picked)
+	return core.pool.for_model(core.pool.seated(preferred), conversation.model, conversation.picked)
+
+
+def leaves(core: Core, session: Session) -> bool:
+	""" Whether the turns moved off the account a session runs on, which it leaves once its background commands ended. """
+	conversation, account = session.conversation, session.account
+	# The terminals took its account over or left it, whose login then moved to another folder
+	displaced = account != core.pool.find(account.name)
+	kept = conversation.picked or conversation.parent or core.pool.seated(account.name) == account.name
+	return (displaced or not kept) and "tasks" not in conversation.pending
 
 
 def start_sessions(core: Core) -> None:
@@ -212,8 +223,7 @@ def session_of(core: Core, conversation: Conversation, account: Account | None =
 	hand_off = conversation.id == core.hooks.assistant
 	# Model and assistant changes must leave a running turn intact.
 	if live:
-		wanted = conversation.next_account
-		if live.occupied or (live.choice == conversation.choice and live.account.name == wanted and live.hand_off == hand_off):
+		if live.occupied or (suits(live, conversation) and live.hand_off == hand_off and not leaves(core, live)):
 			return live
 		core.drop(live)
 
@@ -223,7 +233,10 @@ def session_of(core: Core, conversation: Conversation, account: Account | None =
 
 	url = core.tools.urls["child"] if conversation.parent else core.tools.for_session(conversation.id)
 	engine = StreamSession if core.engine.terminal and account.engine == "codex" else core.engine
-	session = engine(conversation, account, core.hooks.url, url, core.listener.config, hub_servers(core), hand_off=hand_off)
+	session = engine(
+		conversation, account, core.hooks.url, url, core.listener.config, hub_servers(core), hand_off=hand_off,
+		fork=in_terminal(core, conversation),
+	)
 	session.hub_listens = core.hub is not None
 	session.happened.connect(core.on_happened)
 	session.stopped.connect(core.on_stopped)
@@ -232,6 +245,16 @@ def session_of(core: Core, conversation: Conversation, account: Account | None =
 		session.rested.connect(core.cut.on_rested)
 	core.sessions[conversation.id] = session
 	return session
+
+
+def suits(session: Session, conversation: Conversation) -> bool:
+	""" Whether a session runs on what was picked for its conversation. """
+	return session.choice == conversation.choice and session.account.name == conversation.next_account
+
+
+def in_terminal(core: Core, conversation: Conversation) -> bool:
+	""" Whether the user has the session of the conversation open in a terminal of theirs. """
+	return core.hub is not None and conversation.session in core.hub.machine.own.open
 
 
 def settle(core: Core, conversation: Conversation, account: Account) -> None:

@@ -6,6 +6,7 @@ import faulthandler
 import logging
 import os
 import signal
+import socket
 import sys
 import threading
 from collections.abc import Callable
@@ -14,7 +15,7 @@ from functools import partial
 from logging.handlers import RotatingFileHandler
 
 import stouputils as stp
-from PySide6.QtCore import QCoreApplication, QFileSystemWatcher, QTimer
+from PySide6.QtCore import QCoreApplication, QFileSystemWatcher, QSocketNotifier, QTimer
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from stouputils.typing import JsonDict
 
@@ -168,6 +169,20 @@ def report_previous_crash() -> None:
 		LOG.critical("The previous run crashed:\n%s", crash)
 
 
+def quit_when_told(app: QCoreApplication) -> None:
+	""" Has the app quit on SIGTERM, as the end of the user's session sends, closing her sessions: a Claude Code left alone exits
+	by itself, and Remote Control then drops its session from claude.ai's list. """
+	# Qt's event loop runs no Python handler by itself: the signal wakes it through a socket
+	woken, waker = socket.socketpair()
+	for end in (woken, waker):
+		end.settimeout(0)
+	signal.set_wakeup_fd(waker.fileno())
+	signal.signal(signal.SIGTERM, lambda _signal, _frame: app.quit())
+	notifier = QSocketNotifier(woken.fileno(), QSocketNotifier.Type.Read, app)
+	notifier.activated.connect(lambda: woken.recv(64))
+	app.aboutToQuit.connect(lambda: (signal.set_wakeup_fd(-1), waker.close(), woken.close()))
+
+
 def run() -> None:
 	APP_DATA.mkdir(parents=True, exist_ok=True)
 	logging.basicConfig(
@@ -188,6 +203,8 @@ def run() -> None:
 	signal.signal(signal.SIGINT, signal.SIG_DFL)
 
 	app = QCoreApplication(sys.argv)
+	if sys.platform != "win32":
+		quit_when_told(app)
 	garbage.collect_on_qt_thread()
 	# Her headless sessions' engines and the hub link run on it, to the end at quit
 	loop.loop()
@@ -239,7 +256,9 @@ def run() -> None:
 	saved = QTimer(singleShot=True, interval=SAVED_MS)
 	saved.timeout.connect(partial(core.reload_config, watcher))
 	watcher.fileChanged.connect(saved.start)
-	threading.Thread(target=listener.run, args=(microphone(),), daemon=True).start()
+	# Linux shows that a microphone is open, and a Bluetooth headset plays badly while its own is: hers waits for the keys there
+	needed = (lambda: listener.config.wake_phrase or listener.holding.is_set()) if sys.platform != "win32" else lambda: True
+	threading.Thread(target=listener.run, args=(microphone(needed),), daemon=True).start()
 	threading.Thread(
 		target=push_to_talk.watch,
 		args=(lambda: listener.config.push_to_talk, listener.holding, listener.ctrl_held, listener.press), daemon=True,
@@ -258,6 +277,7 @@ def run() -> None:
 		sister_texts.start()
 		shell_tasks.Beat(core.hub).start()
 		core.hub.link.start()
+		core.hub.machine.start()
 	if hub and settings.wsl:
 		runner = wsl.start()
 		app.aboutToQuit.connect(partial(wsl.stop, runner))

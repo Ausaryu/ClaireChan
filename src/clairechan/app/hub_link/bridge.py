@@ -9,7 +9,7 @@ from PySide6.QtCore import QObject, Signal
 from stouputils.typing import JsonDict
 
 from clairechan.app import loop
-from clairechan.app.hub_link import shell_tasks, sisters, waking
+from clairechan.app.hub_link import machine, shell_tasks, sisters, waking
 from clairechan.app.hub_link.link import MACHINE, HubLink
 from clairechan.app.hub_link.prompts import follow, on_choice, receipts, stop, take_prompt, took_sent, unqueue
 from clairechan.app.permissions import Permissions
@@ -87,6 +87,8 @@ class HubBridge(QObject):
 		""" The conversation the hub was last told her `voice` talks to, empty while it is blank. """
 		self.child_sessions: dict[str, to_hub.Child] = {}
 		""" Each child session with all of its steps, by its conversation's id. """
+		self.machine = machine.Machine(self)
+		""" The PC's terminals, tokens and accounts, followed as a runner follows those of its machine. """
 		self.teller = sisters.Teller(link.send, core.pool)
 		link.received.connect(self.on_message)
 		link.opened.connect(self.adopt_all)
@@ -134,10 +136,8 @@ class HubBridge(QObject):
 				unqueue(self, conversation, key)
 			case to_runner.SignIn():
 				loop.submit(self.sign_ins.handle(message, self.core.pool, self.signed_in))
-			case to_runner.Prefer(account=account):
-				self.core.pool.preferred, self.core.pool.rotation = account, message.kept
-			case to_runner.Limits():
-				self.link.refresh_limits(self.core.pool)
+			case to_runner.Prefer() | to_runner.Limits() | to_runner.ReadSession():
+				self.machine.on_message(message)
 			case to_runner.Tasks():
 				shell_tasks.answer(self, message)
 			case to_runner.Wake(to=to):
@@ -146,7 +146,7 @@ class HubBridge(QObject):
 				PEER.send(to_face.Background(title=tr(f"Round table {title}", f"Table ronde « {title} »"), reply=said, failed=False))
 			case (
 				to_runner.Rename() | to_runner.Focus() | to_runner.Unqueue() | to_runner.Copy() | to_runner.Carry() | to_runner.Video()
-				| to_runner.Locate() | to_runner.Reveal() | to_runner.ReadSession() | to_runner.Copied() | to_runner.Uncopy()
+				| to_runner.Locate() | to_runner.Reveal() | to_runner.Copied() | to_runner.Uncopy()
 				| to_runner.McpAnswer() | to_runner.McpCall() | to_runner.Transcribe() | to_runner.Followed() | to_runner.Concluded()
 			):
 				pass  # Of a conversation the PC does not hold, or kept and answered by the link before it reaches the Qt thread
@@ -233,7 +233,7 @@ class HubBridge(QObject):
 		self.tell_agent_usage()
 		self.link.send(account_list(self.core.pool))
 		self.on_focus()
-		self.link.refresh_limits(self.core.pool)
+		self.machine.refresh()
 
 	async def signed_in(self, message: to_hub.SignInStatus | to_hub.Accounts) -> None:
 		self.link.send(message)

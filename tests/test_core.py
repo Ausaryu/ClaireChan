@@ -1,5 +1,6 @@
 """ Her core, which routes the events of her conversations and switches their account, on sessions that play their part. """
 # Imports
+import sys
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
@@ -20,9 +21,11 @@ from clairechan.claude_code import hooks, mcp_servers, stream
 from clairechan.claude_code.thinking import Thought
 from clairechan.conversations.accounts import Account, Pool
 from clairechan.conversations.registry import Conversation, Registry
+from clairechan.conversations.rotation import Rotation, Seat
 from clairechan.face import actions
 from clairechan.hub_protocol import to_hub
 from clairechan.hub_protocol.handoff import told_again
+from clairechan.hub_protocol.overview import OwnSession
 from clairechan.link import to_core, to_face
 
 
@@ -230,7 +233,9 @@ def test_a_session_is_told_whether_the_hub_listens_as_it_starts(core: tuple[app_
 	core_, _peer = core
 	assert not core_.focused().hub_listens
 	core_.sessions.clear()
-	core_.hub = SimpleNamespace(link=SimpleNamespace(relay=SimpleNamespace(servers={})))  # type: ignore[assignment]
+	core_.hub = SimpleNamespace(  # type: ignore[assignment]
+		link=SimpleNamespace(relay=SimpleNamespace(servers={})), machine=SimpleNamespace(own=SimpleNamespace(open=set())),
+	)
 	assert core_.focused().hub_listens
 
 
@@ -323,8 +328,9 @@ def test_a_switch_set_from_the_hub_is_written_for_her_face_and_the_hub_gets_the_
 	tree = core_.matrix_tree()
 	assert tree["off"] == ["other/bot/send"]
 	assert {"id": "bot", "title": "bot", "tools": ["send"]} in tree["themes"][-1]["items"]
-	minecraft = next(theme for theme in tree["themes"] if theme["id"] == "minecraft")
-	assert "minecraft_quit" in minecraft["items"][0]["tools"]
+	if sys.platform == "win32":
+		minecraft = next(theme for theme in tree["themes"] if theme["id"] == "minecraft")
+		assert "minecraft_quit" in minecraft["items"][0]["tools"]
 	assert all(theme["id"] != "session" for theme in tree["themes"])
 
 
@@ -555,26 +561,53 @@ def test_a_conversation_the_hub_hands_over_keeps_an_account_near_its_limits_only
 
 @pytest.mark.parametrize(("clock", "account"), [(1_999, "pro"), (2_000, "max")])
 @pytest.mark.parametrize(("used", "failed"), [
-	({"five_hour": 0.95, "seven_day": 0.2}, None),
 	({"five_hour": 1.0, "seven_day": 0.2}, to_hub.Failed(text="rate_limit")),
 	({}, to_hub.Failed(text="rate_limit", retry_at=2_000)),
-], ids=["near", "refused", "refused without figures"])
+], ids=["refused", "refused without figures"])
 def test_a_closed_conversation_stays_on_its_account_once_the_limits_told_of_it_reset(
 	paired: tuple[app_module.Core, list[to_hub.Frame]], monkeypatch: pytest.MonkeyPatch,
-	used: dict[str, float], failed: to_hub.Failed | None, clock: int, account: str,
+	used: dict[str, float], failed: to_hub.Failed, clock: int, account: str,
 ) -> None:
 	core_, _told = paired
+	# Off, the accounts change at their limits only
+	core_.pool.rotation = Rotation(on=False)
 	now = SimpleNamespace(time=lambda: 1_000)
 	monkeypatch.setattr("clairechan.conversations.accounts.time", now)
 	other = core_.session_of(core_.registry.adopt("phone-1", "Site", "s1", account="max"))
 	resets = {"five_hour": 2_000, "seven_day": 9_000}
-	core_.on_happened(other, to_hub.Limits(used=used, allowed=not failed, account="max", resets=resets))
-	if failed:
-		core_.on_happened(other, failed)
-		QApplication.processEvents()
+	core_.on_happened(other, to_hub.Limits(used=used, allowed=False, account="max", resets=resets))
+	core_.on_happened(other, failed)
+	QApplication.processEvents()
 
 	now.time = lambda: clock
 	assert core_.session_of(core_.registry.adopt("phone-2", "Menu", "s2", account="max")).account.name == account
+
+
+def test_the_turns_of_the_pc_follow_the_account_the_rotation_took_but_for_those_held_on_theirs(
+	paired: tuple[app_module.Core, list[to_hub.Frame]],
+) -> None:
+	core_, _told = paired
+	free, held = (core_.registry.adopt(name, "Site", name, account="max") for name in ("free", "held"))
+	held.picked = "max"
+	core_.pool.seat = Seat("max")
+	assert [core_.session_of(each).account.name for each in (free, held)] == ["max", "max"]
+
+	core_.pool.seat = Seat("pro")
+	core_.sessions["free"].busy = True
+	assert core_.session_of(free).account.name == "max"
+	core_.sessions["free"].busy = False
+	free.pending = "tasks"
+	assert core_.session_of(free).account.name == "max"
+	free.pending = ""
+	assert [core_.session_of(each).account.name for each in (free, held)] == ["pro", "max"]
+
+
+def test_a_session_a_terminal_has_open_goes_on_in_a_copy_of_it(paired: tuple[app_module.Core, list[to_hub.Frame]]) -> None:
+	core_, _told = paired
+	assert core_.hub
+	core_.hub.machine.own.listed["s1"] = OwnSession("s1", "Site", "idle", 0.0, "")
+	mine, other = (core_.session_of(core_.registry.adopt(name, "Site", name)) for name in ("s1", "s2"))
+	assert (fake(mine).fork, fake(other).fork) == (True, False)
 
 
 def test_a_conversation_put_on_chatgpt_then_back_on_claude_is_told_what_was_said_each_time(

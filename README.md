@@ -5,7 +5,7 @@
 
 **Never out of reach of your Claude.**
 
-A voice and a face for Claude Code on Windows, on your own Claude subscription.
+A voice and a face for Claude Code on Windows and Linux, on your own Claude subscription.
 
 </div>
 
@@ -29,7 +29,7 @@ https://github.com/user-attachments/assets/eaba605c-bd97-4913-b3fb-a5d0db937cdc
 
 ## 🔧 Installation
 
-Windows 10 or 11 with a microphone, [uv](https://docs.astral.sh/uv/getting-started/installation/), and [Claude Code](https://code.claude.com/docs/en/setup) signed in to a Claude Pro or Max plan. An NVIDIA GPU with the [CUDA 12 runtime](https://developer.nvidia.com/cuda-downloads) makes her faster.
+Windows 10 or 11, or a Linux desktop, with a microphone, [uv](https://docs.astral.sh/uv/getting-started/installation/), and [Claude Code](https://code.claude.com/docs/en/setup) signed in to a Claude Pro or Max plan. An NVIDIA GPU with the [CUDA 12 runtime](https://developer.nvidia.com/cuda-downloads) makes her faster.
 
 ```powershell
 git clone https://github.com/Stoupy51/ClaireChan

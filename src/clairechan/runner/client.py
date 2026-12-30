@@ -177,6 +177,12 @@ class Runner:
 		self.told.discard(conversation)
 		self.picked.pop(conversation, None)
 		self.journal.end(conversation)
+		await self.let_go(conversation)
+
+	def at_work(self, conversation: str) -> bool:
+		return conversation in self.journal.saved.running.values()
+
+	async def let_go(self, conversation: str) -> None:
 		if process := self.processes.pop(conversation, None):
 			await process.close()
 
@@ -219,7 +225,6 @@ class Runner:
 		if isinstance(told, to_hub.Writing):
 			await self.texts.write(engine.conversation, told.text)
 			return
-
 		# A text its turn cut is told as it was left
 		events = [told := limits.sooner(self, engine.account, engine.conversation, told)]
 		if isinstance(told, to_hub.Said | to_hub.Reply | to_hub.Failed | to_hub.Died):
@@ -260,7 +265,6 @@ class Runner:
 		self.picked = {key: account for key, account in self.picked.items() if (key, account) != (conversation, name)}
 		if self.pool.for_model(name, "", self.picked.get(conversation, "")) == process.account:
 			return
-
 		await process.close()
 		del self.processes[conversation]
 		fresh = self.process_of(conversation, process.session, name, process.choice, str(process.cwd))

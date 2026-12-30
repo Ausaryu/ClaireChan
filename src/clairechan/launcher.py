@@ -32,7 +32,7 @@ SET_ASIDE: str = "CLAIRECHAN_SET_ASIDE"
 # Functions
 def role_python(role: str) -> str:
 	""" The Python that runs a role, its `Claire <role>` copy from `scripts/name_processes.py` when there is one. """
-	named = Path(sys.executable).with_name(f"Claire {role}.exe")
+	named = Path(sys.executable).with_name(f"Claire {role}.exe" if sys.platform == "win32" else f"Claire {role}")
 	return str(named if named.exists() else sys.executable)
 
 
@@ -68,7 +68,7 @@ def run_app(env: dict[str, str], *, relay: bool) -> tuple[bool, JsonDict, int]:
 	"""
 	app = subprocess.Popen(
 		[role_python("Core"), "-m", "clairechan.app"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-		text=True, env=env, creationflags=subprocess.CREATE_NO_WINDOW,
+		text=True, env=env, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
 	)
 	assert app.stdout
 	ready = False

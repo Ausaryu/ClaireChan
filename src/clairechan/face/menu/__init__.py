@@ -1,7 +1,6 @@
 """ The menu of her tray icon, on the warm paper of her bubble, which slides out by the icon and fades away once a row is picked.
 Its submenus slide out beside it, and a row says what it does as the cursor stays on it. """
 # Imports
-import ctypes
 import weakref
 from collections.abc import Mapping
 from typing import override
@@ -43,12 +42,13 @@ from clairechan.face.bubble.paper import BUTTON_RADIUS, paint_button, paint_pape
 from clairechan.face.effects import ACCENT
 from clairechan.face.markdown import INK
 from clairechan.face.menu.painting import (
-	ICONS,
 	MAX_OPTIONS,
 	MUTED,
 	OPTION,
+	mouse_down,
 	option_rects,
 	paint_hover,
+	paint_icon,
 	paint_options,
 	paint_slider,
 	paint_switch,
@@ -79,8 +79,6 @@ SLIDE_PX: float = 10.0
 HOVER_MS: int = 120
 WATCH_MS: int = 30
 """ How often the mouse buttons are read while the menu is up, to close it on a click anywhere else. """
-MOUSE_BUTTONS: tuple[int, ...] = (0x01, 0x02, 0x04)
-""" The virtual keys of the left, right and middle mouse buttons. """
 ESCAPE: tuple[int, ...] = (0x1B,)
 """ Pressed alone while a shortcut is recorded, it keeps the shortcut it had. """
 ERASERS: tuple[tuple[int, ...], ...] = ((0x08,), (0x2E,))
@@ -541,8 +539,7 @@ class Menu(QWidget):
 	@stp.overridable
 	def paint_row(self, painter: QPainter, row: Row, rect: QRectF, *, hovered: bool) -> None:
 		painter.setPen(ACCENT if hovered else MUTED)
-		painter.setFont(QFont(ICONS, 11))
-		painter.drawText(QRectF(rect.left() + 6, rect.top(), 24, rect.height()), Qt.AlignmentFlag.AlignCenter, row.glyph)
+		paint_icon(painter, row.glyph, QRectF(rect.left() + 6, rect.top(), 24, rect.height()), 11, Qt.AlignmentFlag.AlignHCenter)
 		painter.setPen(INK)
 		painter.setFont(QFont("Segoe UI", 10))
 		painter.drawText(rect.adjusted(38, 0, 0, 0), Qt.AlignmentFlag.AlignVCenter, row.label)
@@ -571,10 +568,4 @@ class Menu(QWidget):
 				paint_value(painter, "", rect, CHEVRON_RIGHT, hovered=hovered)
 			case Entry():
 				pass
-
-
-# Functions
-def mouse_down() -> bool:
-	""" Whether a mouse button is down, wherever the cursor is, which Qt only tells of its own windows. """
-	return any(ctypes.windll.user32.GetAsyncKeyState(button) & 0x8000 for button in MOUSE_BUTTONS)
 

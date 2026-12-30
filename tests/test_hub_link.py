@@ -6,7 +6,6 @@ import dataclasses
 import json
 import subprocess
 import sys
-import threading
 from collections.abc import Iterator
 from pathlib import Path
 from types import SimpleNamespace
@@ -30,7 +29,7 @@ from clairechan.app.permissions import OpenRequest, Permissions
 from clairechan.app.sessions import session as session_module
 from clairechan.app.sessions.cut import CutTurns
 from clairechan.app.sessions.session import Session
-from clairechan.claude_code import CONFIG_VAR, background, hooks, panels, terminal, transcripts
+from clairechan.claude_code import CONFIG_VAR, background, hooks, terminal, transcripts
 from clairechan.config import Config
 from clairechan.conversations import usage_log
 from clairechan.conversations.accounts import Account, Pool
@@ -178,13 +177,14 @@ def test_the_pc_answers_where_the_items_dropped_into_the_hubs_page_lie_without_t
 	# File Explorer is asked to select a file that is there, in one string since it does not read the argument quoted whole
 	opened: list[str] = []
 	monkeypatch.setattr(subprocess, "Popen", opened.append)
+	monkeypatch.setattr("clairechan.linux.files.reveal", lambda path: opened.append(path) is None)
 	shot = tmp_path / "my pictures" / "shot, one.png"
 	shot.parent.mkdir()
 	shot.write_bytes(b"")
 	there, gone = shot.as_posix(), str(tmp_path / "gone.png")
 	for path in (there, gone):
 		asyncio.run(link.handle(decoded({"kind": "reveal", "path": path})))
-	assert opened == [f'explorer.exe /select,"{shot}"']
+	assert opened == [f'explorer.exe /select,"{shot}"' if sys.platform == "win32" else shot]
 	assert [(sent["request"], sent["paths"]) for sent in socket.sent[1:]] == [(there, [there]), (gone, [])]
 	assert relayed == []
 
@@ -977,7 +977,7 @@ def test_the_pc_tells_the_hub_its_claude_accounts_as_it_connects_and_starts_new_
 	assert accounts["names"] == ["perso", "pro", "openai"]
 	assert accounts["models"] == {"openai": ["gpt-6.3-astra"]}
 	link_bridge.on_message(decoded({"kind": "prefer", "account": "pro"}))
-	assert core.pool.preferred == "pro"
+	eventually(lambda: core.pool.preferred == "pro", "the account to be taken")
 
 
 def test_the_hub_learns_as_the_pc_connects_which_account_holds_the_conversation_of_her_voice(
@@ -989,54 +989,6 @@ def test_the_hub_learns_as_the_pc_connects_which_account_holds_the_conversation_
 	core.registry.focus(conversation)
 	link_bridge.adopt_all()
 	assert [entry["event"] for entry in sent if "event" in entry] == [{"kind": "session", "session": "s1", "account": "pro"}]
-
-
-def test_each_claude_account_tells_the_hub_the_limits_of_its_own_login_and_one_with_a_token_alone_tells_none(
-	app: QApplication, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
-) -> None:
-	def usage(_flags: int, *, env: dict[str, str]) -> panels.PlanUsage:
-		used = panels.Limit(7 if env.get(CONFIG_VAR) == str(tmp_path / "second") else 40)
-		return panels.PlanUsage(used, used)
-
-	told: list[tuple[str, float]] = []
-
-	def tell(_conversation: str, event: to_hub.Limits) -> None:
-		told.append((event.account, event.used["five_hour"]))
-
-	monkeypatch.delenv(CONFIG_VAR, raising=False)
-	monkeypatch.setattr(panels, "plan_usage", usage)
-	link = HubLink("token", "wss://hub.test/ws/runner", local=tmp_path)
-	monkeypatch.setattr(link, "tell", tell)
-
-	accounts = [Account("first"), Account("second", tmp_path / "second"), Account("keyed", token=tmp_path / "token")]
-	link.refresh_limits(Pool(accounts))
-	for thread in threading.enumerate():
-		if thread.name == "limits":
-			thread.join(timeout=WAIT_S)
-	assert sorted(told) == [("first", 0.4), ("second", 0.07)]
-
-
-def test_the_limits_asked_again_while_they_are_read_start_no_second_reading(
-	app: QApplication, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
-) -> None:
-	started: list[int] = []
-	answered = threading.Event()
-
-	def usage(flags: int, **_: object) -> None:
-		started.append(flags)
-		answered.wait(WAIT_S)
-
-	monkeypatch.setattr(panels, "plan_usage", usage)
-	link, pool = HubLink("token", "wss://hub.test/ws/runner", local=tmp_path), Pool([Account("first")])
-	link.refresh_limits(pool)
-	link.refresh_limits(pool)
-	answered.set()
-	link.limits["first"].join(WAIT_S)
-	assert len(started) == 1
-
-	link.refresh_limits(pool)
-	link.limits["first"].join(WAIT_S)
-	assert len(started) == 2
 
 
 def test_the_pc_tells_the_hub_what_its_agents_used_as_it_connects_and_whenever_one_stops(

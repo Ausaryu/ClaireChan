@@ -1,5 +1,6 @@
 """ The tool matrix: three levels of switches, the actions and tools it leaves on, its file, and the groups packages add. """
 # Imports
+import sys
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
 
@@ -26,6 +27,7 @@ def names(*, child: bool = False) -> list[str]:
 	return [tool["name"] for tool in tools.listed(child=child)]
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="its programs run on a hidden desktop")
 def test_a_group_switched_off_leaves_the_tools_and_the_phrases_and_comes_back_with_its_tools(current: Path) -> None:
 	assert "minecraft_start" in names(child=True)
 	revision = actions.CURRENT[0].revision
@@ -52,6 +54,7 @@ def test_vital_groups_never_go_off(current: Path) -> None:
 	assert actions.route("Arrête tout.")
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="its programs run on a hidden desktop")
 def test_the_file_declares_themes_that_take_groups_and_servers_from_their_default_place(current: Path) -> None:
 	current.write_text(
 		'revision = 7\noff = ["games/minecraft/minecraft_quit"]\n\n'

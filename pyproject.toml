@@ -52,9 +52,10 @@ dev = [
 # The voice app of the PC: her ears, her voice, the windows of other applications, the terminal of the remote control mode
 pc = [
 	"faster-whisper>=1.2",
+	"jeepney>=0.9; sys_platform == 'linux'",
 	"numpy",
 	"py7zr>=1.1.4",
-	"pyte>=0.8.2; sys_platform == 'win32'",
+	"pyte>=0.8.2",
 	"pywinpty>=2.0; sys_platform == 'win32'",
 	"sherpa-onnx>=1.13",
 	"soundcard>=0.4.6",

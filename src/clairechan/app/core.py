@@ -386,7 +386,7 @@ class Core(QObject):
 		""" Keeps the hub current on the plan limits while turns or sister sessions run, which tell them only once they end. """
 		busy = any(session.busy for session in self.sessions.values())
 		if self.hub and (busy or any(child.state == "running" for child in self.hub.child_sessions.values())):
-			self.hub.link.refresh_limits(self.pool)
+			self.hub.machine.refresh()
 
 	def close(self) -> None:
 		""" Closes her sessions as the app quits, and waits a while for the engines that end theirs on the loop. """

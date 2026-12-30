@@ -6,6 +6,7 @@ With `--permission-prompt-tool stdio`, a permission is a `control_request` of su
 It waits for a `control_response`.
 """
 # Imports
+import asyncio
 import logging
 import math
 import time
@@ -23,6 +24,7 @@ from clairechan.app.sessions.prompt import SYSTEM_PROMPT
 from clairechan.claude_code import COMPACTED, hooks, partial, queued, stream
 from clairechan.codex import protocol
 from clairechan.config import Config
+from clairechan.conversations import logins
 from clairechan.conversations.permission import refusal
 from clairechan.engines.codex_process import CodexProcess
 from clairechan.engines.engine import UNANSWERED, Told
@@ -42,6 +44,7 @@ class HeadlessProcess(Process):
 
 	@override
 	async def start(self) -> None:
+		await asyncio.to_thread(logins.prepare, self.account)
 		await self.launch([*session.COMMAND, *stream.OPTIONS, partial.FLAG, *self.options], self.variables, errors=True)
 
 	@override

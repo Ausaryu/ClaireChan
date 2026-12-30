@@ -5,6 +5,9 @@ import logging
 import time
 from typing import TYPE_CHECKING
 
+import msgspec
+import stouputils as stp
+
 from clairechan.claude_code import swap
 from clairechan.claude_code.swap import Slot
 from clairechan.conversations import accounts, logins
@@ -16,7 +19,7 @@ from clairechan.hub_protocol import to_hub
 from clairechan.runner import limits, shell_tasks
 
 if TYPE_CHECKING:
-	from clairechan.runner.client import Runner
+	from clairechan.runner.host import Host
 
 # Constants
 LOG: logging.Logger = logging.getLogger("clairechan.runner")
@@ -49,7 +52,7 @@ class Terminals:
 		self.told: dict[str, tuple[object, float]] = {}
 		""" On which connection the limits of each account were last told, and when these were read. """
 
-	async def follow(self, runner: Runner) -> None:
+	async def follow(self, runner: Host) -> None:
 		""" Takes the accounts in as the runner starts, lists them now and then, and moves the terminals with the account in use. """
 		if not runner.pool.swaps:
 			return
@@ -65,14 +68,14 @@ class Terminals:
 				await self.look(runner)
 			await self.move(runner)
 
-	async def catch_up(self, runner: Runner) -> None:
+	async def catch_up(self, runner: Host) -> None:
 		""" Lists the accounts again when someone else moved the terminals since, before an agent starts on the wrong folder. """
 		own = logins.login_of(Account(DEFAULT))
 		if any(not slot.active and own == Login(slot.email, slot.organization_uuid) for slot in runner.pool.terminals):
 			async with self.asking:
 				await self.look(runner)
 
-	async def look(self, runner: Runner) -> None:
+	async def look(self, runner: Host) -> None:
 		slots = await asyncio.to_thread(swap.slots)
 		own = logins.login_of(Account(DEFAULT))
 		if slots is not None and own not in (self.added, Login()) and not any(slot.active for slot in slots):
@@ -86,7 +89,7 @@ class Terminals:
 		self.listed_at = time.monotonic()
 		await self.take(runner, slots)
 
-	async def take(self, runner: Runner, slots: list[Slot]) -> None:
+	async def take(self, runner: Host, slots: list[Slot]) -> None:
 		""" Takes what claude-swap told of its accounts, and tells the hub what changed. """
 		pool = runner.pool
 		before = limits.seats(runner)
@@ -103,6 +106,8 @@ class Terminals:
 				self.told[account.name] = (runner.socket, at)
 				await runner.send(to_hub.Event(conversation="", event=told))
 		if changed:
+			with stp.super_open(accounts.FILE.with_name(accounts.SLOTS), "wb") as file:
+				file.write(msgspec.json.encode(slots))
 			limits.changed(runner, before)
 
 	async def take_in(self, signed_in: list[Account]) -> None:
@@ -113,7 +118,7 @@ class Terminals:
 				sign_in.forget(account, accounts.FILE)
 				LOG.warning("claude-swap now holds the account %s", account.name)
 
-	async def move(self, runner: Runner) -> None:
+	async def move(self, runner: Host) -> None:
 		""" Moves the terminals once the account in use changed, never back when the user moved them since. """
 		pool = runner.pool
 		seat = pool.seat.account if pool.rotation.on and pool.rotation.terminals else ""
@@ -123,12 +128,11 @@ class Terminals:
 		slot = next((slot for slot in pool.terminals if seat and slot.number == account.slot), None)
 		if slot and not slot.active:
 			# On the terminals, its login leaves the folder its agents run on
-			agents = {name: agent for name, agent in runner.processes.items() if agent.account == account}
-			if any([name in runner.journal.saved.running.values() or await shell_tasks.running(runner, name) for name in agents]):
+			agents = [name for name, agent in runner.processes.items() if agent.account == account]
+			if any([runner.at_work(name) or await shell_tasks.running(runner, name) for name in agents]):
 				return
-			for name, agent in agents.items():
-				del runner.processes[name]
-				await agent.close()
+			for name in agents:
+				await runner.let_go(name)
 			if await asyncio.to_thread(swap.switch, slot):
 				LOG.warning("The terminals of this machine move to the account %s", seat)
 			await self.look(runner)

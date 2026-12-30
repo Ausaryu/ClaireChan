@@ -21,7 +21,7 @@ CATEGORIES: dict[str, str] = {
 def account_env(name: str | None) -> dict[str, str] | None:
 	if not name:
 		return None
-	account = Pool.load().find(name)
+	account = Pool.held().find(name)
 	return environment(account.config, account.token)
 
 

@@ -1,0 +1,88 @@
+""" What the PC app does of Linux: its keys, its files, the programs it starts and the terminal her sessions are typed into. """
+# Imports
+import sys
+import time
+from pathlib import Path
+
+import pytest
+
+if sys.platform == "win32":
+	pytest.skip("the desktop of Linux", allow_module_level=True)
+
+from clairechan.app.hub_link import explorer
+from clairechan.claude_code.pty import spawn
+from clairechan.face.actions.desktop import consent
+from clairechan.face.tray import startup
+from clairechan.hub_protocol.to_runner import Dropped
+from clairechan.linux import files, keys, programs, typing
+from clairechan.voice import dictation, mixer
+
+
+# Functions
+def test_a_file_dropped_into_the_page_is_found_by_its_name_size_and_date_wherever_it_lies(
+	tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+	deep = tmp_path / "Projets" / "site" / "photo.png"
+	deep.parent.mkdir(parents=True)
+	deep.write_bytes(b"12345")
+	(tmp_path / "photo.png").write_bytes(b"another one")
+	monkeypatch.setattr(files, "recent", list)
+	monkeypatch.setattr(files, "shown", list)
+	monkeypatch.setattr(files, "roots", lambda: [tmp_path])
+	dropped = Dropped(name="photo.png", size=5, modified=int(deep.stat().st_mtime * 1000))
+	absent = Dropped(name="photo.png", size=6, modified=0)
+	assert explorer.locate_shown([dropped, absent]) == [str(deep), ""]
+
+
+def test_a_shortcut_is_told_to_the_desktop_and_shown_with_the_same_keys() -> None:
+	ctrl, alt, space = 0x11, 0x12, 0x20
+	assert keys.trigger((ctrl, alt, space)) == "CTRL+ALT+space"
+	assert not keys.trigger((ctrl, alt))
+
+
+def test_a_dictation_is_typed_once_its_keys_are_let_go(monkeypatch: pytest.MonkeyPatch) -> None:
+	down, written = [True, True, False], list[tuple[str, int]]()
+	monkeypatch.setattr(dictation, "ctrl_down", lambda: down.pop(0))
+	monkeypatch.setattr(typing, "write", lambda text: written.append((text, len(down))))
+	dictation.type_text("Bonjour, ça va ?")
+	dictation.HANDS_OFF.submit(lambda: None).result(5)
+	assert written == [("Bonjour, ça va ?", 0)]
+
+
+def test_she_starts_with_the_session_until_told_not_to(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+	monkeypatch.setattr(programs, "AUTOSTART", tmp_path / "autostart" / "claire.desktop")
+	assert not startup.starts_with_windows()
+	startup.start_with_windows(enabled=True)
+	assert startup.starts_with_windows()
+	assert "Exec=" in programs.AUTOSTART.read_text(encoding="utf-8")
+	startup.start_with_windows(enabled=False)
+	assert not startup.starts_with_windows()
+
+
+def test_her_sound_has_her_name_in_the_mixer(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+	for name in ("PIPEWIRE_PROPS", "PIPEWIRE_ALSA", "PULSE_PROP"):
+		monkeypatch.setenv(name, "")
+	mixer.name_session("Ana Maria", tmp_path / "ana.png")
+	assert mixer.os.environ["PULSE_PROP"] == "application.name='Ana Maria'"
+	assert '"application.name": "Ana Maria"' in mixer.os.environ["PIPEWIRE_PROPS"]
+
+
+def test_a_program_in_a_hidden_terminal_reads_its_keys_and_ends_with_it(tmp_path: Path) -> None:
+	script = 'tty; stty size; pwd; read line; echo "got $line"; sleep 60'
+	terminal = spawn(["sh", "-c", script], {"PATH": "/usr/bin:/bin"}, 40, 100, str(tmp_path))
+	shown = ""
+	terminal.write("bonjour\n")
+	deadline = time.monotonic() + 10
+	while "got bonjour" not in shown and time.monotonic() < deadline:
+		shown += terminal.read(4096)
+	assert "/dev/pts/" in shown and "40 100" in shown and str(tmp_path) in shown and "got bonjour" in shown
+	assert terminal.isalive()
+	terminal.close(force=True)
+	assert not terminal.isalive()
+	terminal.close(force=True)
+
+
+def test_a_program_has_the_name_the_config_gives_it_on_windows() -> None:
+	assert consent.executable(1 << 30) == ""
+	assert consent.executable(mixer.os.getpid()).startswith("python")
+

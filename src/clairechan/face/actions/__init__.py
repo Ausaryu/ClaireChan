@@ -12,6 +12,7 @@ is skipped, and her face tells it.
 """
 # Imports
 import re
+import sys
 from dataclasses import replace
 from importlib import import_module
 from types import ModuleType
@@ -25,7 +26,9 @@ from clairechan.phrases import match_phrase
 # Constants
 ENTRY_GROUP: str = "clairechan.actions"
 BUILT_IN: tuple[str, ...] = (
-	"screen", "meeting", "conversations", "session", "agents", "dream", "keys", "everyday", "desktop", "minecraft", "hidden",
+	"screen", "meeting", "conversations", "session", "agents", "dream", "keys", "everyday", "desktop",
+	# They open programs on a desktop of their own, which only Windows has
+	*(("minecraft", "hidden") if sys.platform == "win32" else ()),
 )
 """ The modules of the built-in groups, in the order their phrases are tried. They are not entry points, so that an install
 whose metadata predates a new group still has it. """

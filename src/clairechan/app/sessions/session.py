@@ -84,11 +84,11 @@ class Session(QObject):
 
 	def __init__(
 		self, conversation: Conversation, account: Account, hooks_url: str, tools_url: str, config: Config,
-		hub_servers: dict[str, dict[str, str]] | None = None, *, hand_off: bool = False,
+		hub_servers: dict[str, dict[str, str]] | None = None, *, hand_off: bool = False, fork: bool = False,
 	) -> None:
 		super().__init__()
 		self.conversation, self.account, self.hooks_url, self.tools_url = conversation, account, hooks_url, tools_url
-		self.hand_off = hand_off
+		self.hand_off, self.fork = hand_off, conversation.session if fork else ""
 		self.hub_servers = hub_servers or {}
 		""" The MCP servers of the hub's tools, the mind maps, while the PC is the hub's runner. """
 		self.settings = APP_DATA / "sessions" / f"{conversation.id}.json"
@@ -211,7 +211,7 @@ class Session(QObject):
 	@stp.overridable
 	def resume(self) -> list[str]:
 		""" The options that pick the conversation: resumed once Claude Code has written it, started under its own id before. """
-		return resume.pick(self.conversation.session, self.conversation.id, self.account.projects)
+		return resume.pick(self.conversation.session, self.conversation.id, self.account.projects, self.fork)
 
 	def restart(self, config: Config) -> None:
 		""" Claude Code started again on the same conversation, to apply settings it reads only when it starts. """

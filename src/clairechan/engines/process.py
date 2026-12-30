@@ -40,10 +40,9 @@ class Process(Engine[stream.Event]):
 
 	async def start(self) -> None:
 		await asyncio.to_thread(logins.prepare, self.account)
-		pick = resume.pick(self.session, self.conversation, self.account.projects)
+		pick = resume.pick(self.session, self.conversation, self.account.projects, self.fork)
 		self.resumed = pick[0] == "--resume"
 		argv = [*COMMAND, *stream.OPTIONS, partial.FLAG, peers.REPLAY, *self.options, *pick]
-		argv += ["--fork-session"] if self.resumed and pick[1] == self.fork else []
 		await self.launch(argv, self.variables, errors=True)
 
 	async def give(self, name: str, text: str, images: Sequence[stream.Image]) -> None:

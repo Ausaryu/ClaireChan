@@ -17,7 +17,7 @@ from clairechan.hub_protocol.overview import Doing, OwnSession, OwnSessions, Rea
 from clairechan.hub_protocol.sisters import kept, moment_of
 
 if TYPE_CHECKING:
-	from clairechan.runner.client import Runner
+	from clairechan.runner.host import Host
 
 # Constants
 LOG: logging.Logger = logging.getLogger("clairechan.runner")
@@ -167,17 +167,17 @@ def held(accounts: Iterable[Account]) -> list[Account]:
 	return found if covered else [*found, Account("", engine="codex")]
 
 
-def ours(runner: Runner) -> set[str]:
+def ours(runner: Host) -> set[str]:
 	""" The sessions the hub already shows, as conversations or as sister sessions. """
 	known = {name for entry in runner.known.values() for name in (entry.session, entry.id)}
 	return known | {process.session for process in runner.processes.values()} | set(runner.processes)
 
 
-async def answer(runner: Runner, asked: ReadSession) -> None:
+async def answer(runner: Host, asked: ReadSession) -> None:
 	await runner.send(await asyncio.to_thread(runner.own.read, asked))
 
 
-async def follow(runner: Runner) -> None:
+async def follow(runner: Host) -> None:
 	""" Tells the hub the sessions of this machine each time one changes, and all of them once it is back. """
 	while True:
 		try:

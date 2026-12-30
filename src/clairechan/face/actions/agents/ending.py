@@ -74,7 +74,7 @@ class Ending:
 # Functions
 def read(name: str, child_id: str, session: str, *, failed: bool, quiet: bool, wake: bool, dream: bool = False) -> Ending:
 	""" Reads the child's transcript and the report its brief names, if it wrote one. """
-	paths = accounts.Pool.load(accounts.FILE).transcripts(session) if session else []
+	paths = accounts.Pool.held(accounts.FILE).transcripts(session) if session else []
 	turns = transcripts.exchanges(row for path in paths for row in transcripts.read_rows(path))
 	prompts = [text for kind, text in turns if kind == "prompt"]
 	reply = next((text for kind, text in reversed(turns) if kind == "reply"), "")

@@ -150,7 +150,7 @@ def digest() -> str:
 
 	state = read_state()
 	offsets: dict[str, int] = state.get("offsets", {})
-	folders = dict.fromkeys([PROJECTS, *accounts.Pool.load(accounts.FILE).own_projects])
+	folders = dict.fromkeys([PROJECTS, *accounts.Pool.held(accounts.FILE).own_projects])
 	claude = [[*folder.glob("*/*.jsonl"), *folder.glob("*/*/subagents/agent-*.jsonl")] for folder in folders]
 	rollouts = sorted(SESSIONS.glob("*/*/*/rollout-*.jsonl"))
 	reads: list[Digest] = []

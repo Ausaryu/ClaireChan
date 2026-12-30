@@ -107,7 +107,7 @@ def test_a_new_text_resizes_the_bubble_smoothly_instead_of_popping_it_out_again(
 
 def test_a_long_text_moves_a_little_on_every_frame_instead_of_jumping_a_pixel_at_a_time(app: QApplication) -> None:
 	bubble = Bubble()
-	bubble.say("Je préfère ne pas enquêter sur cette personne. " * 12, now=0.0)
+	bubble.say("Je préfère ne pas enquêter sur cette personne. " * 30, now=0.0)
 	bubble.revealed = 1e9
 
 	def frame(now: float) -> NDArray[np.int_]:
@@ -195,7 +195,7 @@ def test_a_markdown_table_is_laid_out_as_a_table_of_its_cells(
 def test_a_wider_bubble_wraps_a_long_reply_on_fewer_lines_and_a_taller_one_shows_more_of_it_at_once(app: QApplication) -> None:
 	def shown(bubble: Bubble) -> tuple[float, float, float]:
 		""" The width and height of the text area once the reply is typed, and how far it can scroll. """
-		bubble.say("Je préfère ne pas enquêter sur cette personne. " * 12, now=0.0)
+		bubble.say("Je préfère ne pas enquêter sur cette personne. " * 30, now=0.0)
 		bubble.revealed = 1e9
 		image = QImage(1200, 1000, QImage.Format.Format_ARGB32)
 		painter = QPainter(image)

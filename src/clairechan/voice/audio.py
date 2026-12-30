@@ -4,6 +4,12 @@ Whisper gets numpy arrays: faster-whisper's own decoding through PyAV crashes. O
 and cuBLAS from the CUDA Toolkit 12, which must be on the PATH.
 """
 # Imports
+import sys
+
+# Before soundcard: both set COM's thread mode on import, and `voice.core_audio` needs the one comtypes sets
+if sys.platform == "win32":
+	import comtypes
+
 import contextlib
 import functools
 import itertools
@@ -15,8 +21,6 @@ from collections.abc import Callable, Generator, Iterator
 from dataclasses import dataclass
 from typing import override
 
-# Before soundcard: both set COM's thread mode on import, and `voice.mixer` needs the one comtypes sets
-import comtypes
 import ctranslate2
 import numpy as np
 import soundcard as sc
@@ -109,8 +113,9 @@ def whisper_setup(name: str, *, gpu: bool | None = None) -> tuple[str, str, str]
 	return (model, "cuda", "int8_float16") if gpu else (model, "cpu", "int8")
 
 
-def microphone() -> Iterator[Audio]:
-	""" The microphone's frames, its stream opened again when it delivers none for `STALL_S`, as a restarted app's sometimes does. """
+def microphone(wanted: Callable[[], bool] = lambda: True) -> Iterator[Audio]:
+	""" The microphone's frames, silence while it is not `wanted`, its stream then closed. It is opened again when it delivers none
+	for `STALL_S`, as a restarted app's sometimes does. """
 	frames: queue.Queue[Audio] = queue.Queue()
 
 	def on_frame(data: Features, _count: int, _time: object, status: sd.CallbackFlags) -> None:
@@ -119,11 +124,16 @@ def microphone() -> Iterator[Audio]:
 		frames.put(data[:, 0].copy())
 
 	while True:
+		while not wanted():
+			time.sleep(FRAME / RATE)
+			yield np.zeros(FRAME, dtype=np.float32)
+		frames.queue.clear()
 		with sd.InputStream(samplerate=RATE, channels=1, dtype="float32", blocksize=FRAME, callback=on_frame), \
 				contextlib.suppress(queue.Empty):
 			LOG.info("Microphone opened")
-			while True:
+			while wanted():
 				yield frames.get(timeout=STALL_S)
+			continue
 		LOG.warning("Microphone silent for %.0f s, reopening", STALL_S)
 
 
@@ -206,12 +216,12 @@ def unknown_device(name: str, *, speakers: bool) -> str:
 	names = ", ".join(device_names(speakers=speakers))
 	if speakers:
 		return tr(
-			f'No speakers match "{name}". Windows has: {names}.',
-			f"Aucun haut-parleur ne correspond à « {name} ». Windows a : {names}.",
+			f'No speakers match "{name}". This computer has: {names}.',
+			f"Aucun haut-parleur ne correspond à « {name} ». Cet ordinateur a : {names}.",
 		)
 	return tr(
-		f'No microphone matches "{name}". Windows has: {names}.',
-		f"Aucun micro ne correspond à « {name} ». Windows a : {names}.",
+		f'No microphone matches "{name}". This computer has: {names}.',
+		f"Aucun micro ne correspond à « {name} ». Cet ordinateur a : {names}.",
 	)
 
 
@@ -221,7 +231,7 @@ def recorded(find: Callable[[], sc.Microphone]) -> Iterator[Audio]:
 	It is looked up and opened again when it fails, as an unplugged one does, with a frame of silence per try so the reader can stop.
 	"""
 	# soundcard reaches Core Audio from the thread that reads this, which refuses when the thread has not joined COM
-	with contextlib.suppress(OSError):
+	with contextlib.suppress(OSError, NameError):
 		comtypes.CoInitializeEx(comtypes.COINIT_MULTITHREADED)
 
 	# A muted microphone is reopened for as long as it is: only the start of its silence is logged

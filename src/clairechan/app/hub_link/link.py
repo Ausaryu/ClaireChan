@@ -20,10 +20,8 @@ from clairechan.app.hub_link import dictations
 from clairechan.app.hub_link.explorer import locate_shown, reveal
 from clairechan.app.hub_link.remote_tools import RemoteTools
 from clairechan.claude_code import PROJECTS, transcripts
-from clairechan.conversations.accounts import Account, Pool
 from clairechan.conversations.copies import Copies, Rules
 from clairechan.conversations.disk import lower_priority
-from clairechan.engines import claude_limits, codex_limits
 from clairechan.hub_protocol import to_hub, to_runner
 from clairechan.hub_protocol.connection import Socket, serve
 from clairechan.hub_protocol.copier import Copier, Sent
@@ -77,8 +75,6 @@ class HubLink(QObject):
 		self.copying: threading.Thread | None = None
 		self.missed: deque[to_hub.Event] = deque(maxlen=MISSED_MAX)
 		""" The replies, failures, expiries and deaths told while the hub was out of reach, in order, told again once it is back. """
-		self.limits: dict[str, threading.Thread] = {}
-		""" The last reading of each Claude account's limits, by its name: a request that comes during one takes its answer. """
 		self.remote_tools: RemoteTools | None = None
 		""" Her actions for the conversations of the other machines, set once her tools are served. """
 		self.listener: Listener | None = None
@@ -204,22 +200,6 @@ class HubLink(QObject):
 		self.writer.follow(())
 		while self.missed:
 			self.send(self.missed.popleft())
-
-	def refresh_limits(self, pool: Pool) -> None:
-		def tell_limits(account: Account) -> None:
-			if plan := claude_limits.plan_usage(account):
-				self.tell("", claude_limits.plan_limits(plan, account.name))
-
-		async def tell_codex_limits(account: Account) -> None:
-			if limits := await codex_limits.plan_limits(account):
-				self.tell("", limits)
-
-		for account in pool.accounts:
-			if account.engine == "codex":
-				asyncio.run_coroutine_threadsafe(tell_codex_limits(account), self.loop)
-			elif not ((reading := self.limits.get(account.name)) and reading.is_alive()):
-				self.limits[account.name] = threading.Thread(target=tell_limits, args=(account,), daemon=True, name="limits")
-				self.limits[account.name].start()
 
 	def tell(self, conversation: str, event: to_hub.Events | to_hub.Live | to_hub.Writing) -> None:
 		""" Tells the hub what happened in a conversation, and what it lacks of the text being written, which comes from its start.

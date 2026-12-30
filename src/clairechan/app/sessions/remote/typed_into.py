@@ -11,12 +11,12 @@ from typing import override
 
 import stouputils as stp
 from PySide6.QtCore import QTimer, Signal
-from winpty import PtyProcess
 
 from clairechan.app.sessions.remote.awaited import Model, Wait
 from clairechan.app.sessions.remote.joined import Joined
 from clairechan.app.sessions.session import Session
 from clairechan.claude_code import hooks, stream, terminal, usage
+from clairechan.claude_code.pty import Terminal
 from clairechan.claude_code.typist import STEP_S, Typist
 from clairechan.hub_protocol import to_hub
 from clairechan.hub_protocol.events import with_pictures
@@ -38,7 +38,7 @@ COMPACT_S: float = 600.0
 
 # Classes
 class TypedSession(Session):
-	pty: PtyProcess
+	pty: Terminal
 	screen: terminal.Screen
 	rested = Signal(object, object)
 	""" The turn that seemed to run was over, with the prompts it was to answer that the transcript does not show. """
@@ -90,7 +90,7 @@ class TypedSession(Session):
 			if text.startswith("/") and len(self.typist.waiting) < waiting:
 				QTimer.singleShot(COMMAND_WAIT_MS, partial(self.check_command, self.pty))
 
-	def check_command(self, pty: PtyProcess) -> None:
+	def check_command(self, pty: Terminal) -> None:
 		""" Ends a command that started no turn, which no hook tells, with what the screen shows of it, and closes its dialog. """
 		if pty is not self.pty or pty is self.closed or self.busy or not self.taking or self.typist.waiting:
 			return
@@ -104,7 +104,7 @@ class TypedSession(Session):
 		if self.typist.waiting and not self.busy:
 			QTimer.singleShot(SUBMIT_WAIT_MS, partial(self.check_submitted, self.pty, self.submitted))
 
-	def check_submitted(self, pty: PtyProcess, submitted_before: int) -> None:
+	def check_submitted(self, pty: Terminal, submitted_before: int) -> None:
 		""" Tells what the screen shows when no turn started since, and leaves the dialog it shows for the prompt to be typed. """
 		if pty is self.closed or pty is not self.pty or self.submitted != submitted_before or self.busy or not self.taking:
 			return
@@ -114,7 +114,7 @@ class TypedSession(Session):
 		if self.typist.waiting:
 			QTimer.singleShot(STUCK_WAIT_MS, partial(self.end_stuck, pty, self.typist.waiting[0]))
 
-	def end_stuck(self, pty: PtyProcess, text: str) -> None:
+	def end_stuck(self, pty: Terminal, text: str) -> None:
 		""" Kills a Claude Code that still does not take the text: `CutTurns` starts another after its death, and tells it again. """
 		if pty is self.closed or pty is not self.pty or self.busy or not self.taking or text not in self.typist.waiting:
 			return

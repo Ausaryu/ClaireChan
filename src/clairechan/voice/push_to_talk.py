@@ -6,10 +6,14 @@ Ctrl held with them asks for dictation: what they hold is typed instead of sent 
 import ctypes
 import logging
 import mmap
+import sys
 import threading
 import time
 from collections.abc import Callable
 from functools import cache
+
+if sys.platform != "win32":
+	from clairechan.linux import keys as linux_keys, shortcuts
 
 # Constants
 POLL_S: float = 0.02
@@ -97,6 +101,8 @@ class RelayState:
 def held(keys: tuple[int, ...], slot: int) -> bool:
 	""" Whether every key of a non-empty shortcut is down, read directly or, while a window run as administrator has the focus,
 	where Windows hides the keyboard from her, by the relay. """
+	if sys.platform != "win32":
+		return shortcuts.shortcuts().held(keys, slot)
 	if not keys:
 		return False
 	relayed = relayed_keys(keys[:KEYS_PER_SLOT], slot)
@@ -105,11 +111,15 @@ def held(keys: tuple[int, ...], slot: int) -> bool:
 
 def ctrl_down() -> bool:
 	""" Read directly only: the relay does not read Ctrl for her. """
+	if sys.platform != "win32":
+		return shortcuts.shortcuts().dictating()
 	return bool(ctypes.windll.user32.GetAsyncKeyState(CTRL) & DOWN)
 
 
 def keys_down() -> tuple[int, ...]:
 	""" The keys down, read directly only: a shortcut is recorded in her own menu, which has the focus. """
+	if sys.platform != "win32":
+		return linux_keys.down()
 	return tuple(key for key in PICKABLE if ctypes.windll.user32.GetAsyncKeyState(key) & DOWN)
 
 
@@ -208,6 +218,8 @@ def key_name(key: int) -> str:
 	>>> key_name(0x82)
 	'F19'
 	"""
+	if sys.platform != "win32":
+		return linux_keys.name(key)
 	if 0x70 <= key <= 0x87:
 		return f"F{key - 0x6F}"
 	scan = ctypes.windll.user32.MapVirtualKeyW(key, 0)

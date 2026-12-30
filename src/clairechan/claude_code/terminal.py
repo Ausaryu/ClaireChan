@@ -97,7 +97,7 @@ def session_name(title: str) -> str:
 def lower_priority(pid: int) -> None:
 	""" Puts a terminal just started below the user's programs, as the tests and builds its `claude` runs inherit it. """
 	with suppress(psutil.Error):
-		psutil.Process(pid).nice(psutil.BELOW_NORMAL_PRIORITY_CLASS)
+		psutil.Process(pid).nice(getattr(psutil, "BELOW_NORMAL_PRIORITY_CLASS", 10))
 
 
 def session_url(screen: str) -> str | None:

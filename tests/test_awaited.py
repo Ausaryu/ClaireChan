@@ -35,7 +35,7 @@ def test_the_hub_is_told_the_tokens_of_a_reasoning_and_since_when_nothing_came_b
 		""" Stands in for the end of a process the fake terminal never had. """
 
 	monkeypatch.setattr(HubLink, "tell", tell)
-	monkeypatch.setattr(remote_module, "PtyProcess", FakePty)
+	monkeypatch.setattr(remote_module, "spawn", FakePty.spawn)
 	monkeypatch.setattr(stp, "kill_process_tree", kill_nothing)
 	monkeypatch.setattr(shell_tasks, "SETTLE_S", 0)
 

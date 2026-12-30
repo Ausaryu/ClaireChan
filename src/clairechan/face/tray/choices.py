@@ -40,7 +40,7 @@ def session_choices(save: Callable[[str, str], None], config: Config) -> list[Ro
 	""" The model and effort of her session, then the model of her sister sessions, each saved as a setting of its own. """
 	versions = catalog.versions()
 	named = {model: f"{model.title()} {versions.get(model, '')}".rstrip() for model in MODELS}
-	models = tuple((model, named.get(model, model)) for model in Pool.load().models)
+	models = tuple((model, named.get(model, model)) for model in Pool.held().models)
 	return [
 		picker(save, "Session model", "\ue99a", "model", config.model, models),
 		picker(save, "Session effort", "\ue9d9", "effort", config.effort, EFFORT_CHOICES),

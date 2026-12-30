@@ -313,8 +313,10 @@ function showPicture() {
 	const where = /** @type {HTMLButtonElement} */ ($("viewer-path"));
 	where.textContent = viewer.path;
 	where.hidden = !viewer.path;
-	// Only a Windows path is a file of the PC, which alone can show it
-	where.disabled = !/^[a-z]:[\\/]/i.test(viewer.path) || !state.runners.includes("pc");
+	// Only the PC can show a file: a Windows path is one of it, as is any of a conversation working in a folder of a Linux one
+	const at = state.conversations.get(state.current);
+	const onPc = /^[a-z]:[\\/]/i.test(viewer.path) || (at?.runner === "pc" && (state.places[at.id]?.cwd || at.cwd || "").startsWith("/"));
+	where.disabled = !onPc || !state.runners.includes("pc");
 	/** @type {HTMLImageElement} */
 	const image = $("viewer-image");
 	image.removeAttribute("src");

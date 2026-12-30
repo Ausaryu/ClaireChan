@@ -1,7 +1,10 @@
 """ How a menu paints its rows' values, its sliders, switches and open lists. """
 # Imports
+import ctypes
+import sys
+
 from PySide6.QtCore import QPointF, QRectF, Qt
-from PySide6.QtGui import QColor, QFont, QLinearGradient, QPainter, QPen
+from PySide6.QtGui import QColor, QFont, QGuiApplication, QLinearGradient, QPainter, QPen
 
 from clairechan.face.bubble.paper import GOLD
 from clairechan.face.effects import ACCENT
@@ -21,9 +24,30 @@ MUTED: QColor = QColor(INK.red(), INK.green(), INK.blue(), 150)
 TRACK_LEFT: float = 132.0
 """ Where the slider's track starts, from the left of its row, past its icon and label. """
 CHECKED: str = "\ue73e"
+MOUSE_BUTTONS: tuple[int, ...] = (0x01, 0x02, 0x04)
+""" The virtual keys of the left, right and middle mouse buttons. """
 
 
 # Functions
+def paint_icon(painter: QPainter, icon: str, box: QRectF, size: int, align: Qt.AlignmentFlag = Qt.AlignmentFlag.AlignRight) -> None:
+	""" An icon of `size` points halfway up a box, at its right end or where `align` says. """
+	if sys.platform == "win32":
+		painter.setFont(QFont(ICONS, size))
+		painter.drawText(box, Qt.AlignmentFlag.AlignVCenter | align, icon)
+		return
+	from clairechan.linux import icons
+	pixels = round(size * 1.4)
+	left = box.right() - pixels if align == Qt.AlignmentFlag.AlignRight else box.center().x() - pixels / 2
+	icons.paint(painter, icon, QRectF(left, box.center().y() - pixels / 2, pixels, pixels))
+
+
+def mouse_down() -> bool:
+	""" Whether a mouse button is down, wherever the cursor is, which Qt only tells of its own windows. """
+	if sys.platform != "win32":
+		return QGuiApplication.mouseButtons() != Qt.MouseButton.NoButton
+	return any(ctypes.windll.user32.GetAsyncKeyState(button) & 0x8000 for button in MOUSE_BUTTONS)
+
+
 def paint_value(painter: QPainter, value: str, row: QRectF, chevron: str, *, hovered: bool) -> None:
 	""" `value` at the right end of a row, cut to `SHOWN_WIDTH`, before a `chevron` that tells a click shows more. """
 	painter.setPen(ACCENT if hovered else MUTED)
@@ -31,8 +55,7 @@ def paint_value(painter: QPainter, value: str, row: QRectF, chevron: str, *, hov
 	right = Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight
 	value = painter.fontMetrics().elidedText(value, Qt.TextElideMode.ElideRight, round(SHOWN_WIDTH))
 	painter.drawText(row.adjusted(0, 0, -26, 0), right, value)
-	painter.setFont(QFont(ICONS, 8))
-	painter.drawText(row.adjusted(0, 0, -8, 0), right, chevron)
+	paint_icon(painter, chevron, row.adjusted(0, 0, -8, 0), 8)
 
 
 def option_rects(row: QRectF, count: int, page: QRectF | None = None, first: int = 0) -> list[QRectF]:
@@ -70,8 +93,7 @@ def paint_options(painter: QPainter, listed: Listed, row: QRectF, page: QRectF, 
 		text = painter.fontMetrics().elidedText(listed.options[index], Qt.TextElideMode.ElideRight, round(box.width() - 34))
 		painter.drawText(box.adjusted(10, 0, -24, 0), Qt.AlignmentFlag.AlignVCenter, text)
 		if isinstance(listed, Checklist) and index in picked:
-			painter.setFont(QFont(ICONS, 8))
-			painter.drawText(box.adjusted(0, 0, -10, 0), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight, CHECKED)
+			paint_icon(painter, CHECKED, box.adjusted(0, 0, -10, 0), 8)
 
 	if len(listed.options) > len(boxes):
 		paint_scroll_bar(painter, whole, first / len(listed.options), len(boxes) / len(listed.options))

@@ -33,7 +33,7 @@ def do(children: Children, message: Asked) -> None:
 	""" Does what the hub asks of a sister session, and has the hub told why when it could not. """
 	prompt, why = message.prompt if isinstance(message, to_face.TellChild | to_face.MakeChild) else "", ""
 	try:
-		carry_out(children, message, accounts.Pool.load(accounts.FILE))
+		carry_out(children, message, accounts.Pool.held(accounts.FILE))
 	except sister_jobs.RefusedError as error:
 		why = str(error)
 	except Exception as error:
@@ -109,5 +109,5 @@ def lower_priority(child_id: str) -> None:
 		if any(Path(session).stem.startswith(child_id) for session in sessions):
 			# One that ended meanwhile must not keep the child it belonged to from being watched
 			with suppress(psutil.NoSuchProcess):
-				process.nice(psutil.IDLE_PRIORITY_CLASS)
+				process.nice(getattr(psutil, "IDLE_PRIORITY_CLASS", 19))
 

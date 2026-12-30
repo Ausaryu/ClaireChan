@@ -2,6 +2,7 @@
 # Imports
 import ctypes
 import json
+import sys
 from dataclasses import replace
 from pathlib import Path
 
@@ -126,6 +127,7 @@ def test_a_click_on_her_does_what_the_tray_picked_opening_the_session_unless_tol
 	windows.tray.hide()
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="the windows of Win32")
 @pytest.mark.parametrize(("style", "height", "fills"), [(WS_POPUP, 1.0, True), (WS_POPUP, 0.9, False), (WS_CAPTION, 1.0, False)])
 def test_only_a_window_that_hides_the_whole_screen_without_a_title_bar_lets_the_clicks_through_her(
 	style: int, height: float, *, fills: bool,

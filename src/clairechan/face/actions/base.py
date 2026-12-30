@@ -1,10 +1,11 @@
 """ What an action is, apart from the actions themselves, so that a group of actions, built in or from a package, imports it alone. """
 # Imports
+import sys
 from collections.abc import Callable, Mapping
-from ctypes import windll
 from dataclasses import dataclass, field
 
 from clairechan.face.actions.report import Answer
+from clairechan.i18n import tr
 from clairechan.link import PEER, to_core
 from clairechan.matrix import Group
 
@@ -57,6 +58,10 @@ def ask_core(message: to_core.Converse | to_core.Meeting) -> str:
 
 def press(*keys: int, said: str) -> str:
 	""" Presses the keys together and returns `said`. """
+	if sys.platform != "win32":
+		from clairechan.linux import typing
+		return said if typing.press(*keys) else tr("I may not press keys here.", "Je ne peux pas appuyer sur les touches ici.")
+	from ctypes import windll
 	for key in keys:
 		windll.user32.keybd_event(key, 0, 0, 0)
 	for key in reversed(keys):
