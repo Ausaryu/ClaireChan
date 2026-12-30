@@ -17,12 +17,16 @@ export function machineName(machine) {
 	return state.machines[machine] || machine;
 }
 
-// A machine's badge, of a color of its own taken from its id: WSL runs on the PC, so it takes the PC's
+// The hue of a machine's color, taken from its id: WSL runs on the PC, so it takes the PC's
+export function machineHue(machine) {
+	const host = machine === "wsl" ? "pc" : machine;
+	return String([...host].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) % 360, 7));
+}
+
+// A machine's badge, of its color
 export function machineBadge(machine) {
 	const badge = element("span", "env", machineName(machine));
-	const host = machine === "wsl" ? "pc" : machine;
-	const hue = [...host].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) % 360, 7);
-	badge.style.setProperty("--hue", hue);
+	badge.style.setProperty("--hue", machineHue(machine));
 	return badge;
 }
 
