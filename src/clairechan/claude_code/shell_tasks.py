@@ -63,10 +63,14 @@ class Origin(msgspec.Struct, frozen=True):
 	kind: str = "human"
 
 
-class Launch(msgspec.Struct, frozen=True, rename={"task": "backgroundTaskId", "output": "backgroundOutputPath"}):
-	""" What a tool returned, with the background command it left running, if any. """
+class Launch(msgspec.Struct, frozen=True, rename={
+	"task": "backgroundTaskId", "output": "backgroundOutputPath", "stopped": "task_id",
+}):
+	""" What a tool returned, with the background command it left running or stopped, if any. """
 	task: str = ""
 	output: str = ""
+	stopped: str = ""
+	""" The command the model stopped with `TaskStop`, whose end no notice tells. """
 
 
 class Row(msgspec.Struct, frozen=True, rename={
@@ -141,7 +145,7 @@ class Work:
 						break
 					self.offset += len(line)
 					# Most of a transcript is tool results, which only a background command makes worth decoding
-					if b'"tool_result"' not in line or b'"backgroundTaskId"' in line:
+					if b'"tool_result"' not in line or b'"backgroundTaskId"' in line or b'"task_id"' in line:
 						with suppress(msgspec.DecodeError):
 							self.follow(DECODER.decode(line))
 			tasks = [
@@ -157,6 +161,8 @@ class Work:
 			case Row(type="assistant", message=Message(id=message, content=list(blocks), usage=Usage(output_tokens=tokens))):
 				self.written[message] = tokens
 				self.calls |= {block.id: block for block in blocks if block.name in SHELLS}
+			case Row(type="user", result=Launch(stopped=str(stopped))) if stopped:
+				self.close(stopped, at, "stopped")
 			case Row(type="user", result=Launch(task=task, output=output), message=Message(content=[Block(tool_use_id=use), *_])):
 				if task and (call := self.calls.get(use)):
 					command, description = (str(call.input.get(key) or "") for key in ("command", "description"))
@@ -185,9 +191,11 @@ class Work:
 
 	def end(self, notices: str, at: float) -> None:
 		for notice in NOTICE.finditer(notices):
-			if (task := self.tasks.get(notice["id"])) and not task.ended:
-				code = int(notice["code"]) if notice["code"] else None
-				self.tasks[task.id] = replace(task, ended=at, status=notice["status"], code=code)
+			self.close(notice["id"], at, notice["status"], int(notice["code"]) if notice["code"] else None)
+
+	def close(self, task_id: str, at: float, status: str, code: int | None = None) -> None:
+		if (task := self.tasks.get(task_id)) and not task.ended:
+			self.tasks[task_id] = replace(task, ended=at, status=status, code=code)
 
 
 # Constants

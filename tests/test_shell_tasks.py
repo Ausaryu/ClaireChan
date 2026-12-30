@@ -76,6 +76,18 @@ def test_a_command_runs_until_its_notice_tells_its_status_exit_code_and_time(tmp
 	assert (other.id, other.status, other.code) == ("b2", RUNNING, None)
 
 
+def test_a_command_the_model_stops_ends_without_a_notice(tmp_path: Path) -> None:
+	stopped: JsonDict = {
+		"type": "user", "timestamp": LATER.format(5),
+		"message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "use-stop", "content": "Stopped"}]},
+		"toolUseResult": {"message": "Stopped", "task_id": "b1", "task_type": "local_bash", "command": "npm run dev"},
+	}
+	rows = [*launched("b1", "npm run dev", tmp_path), *launched("b2", "sleep 9", tmp_path), stopped]
+	transcript = write(tmp_path / "s1.jsonl", prompted(), *rows)
+	_tokens, [task, other] = Work(transcript).read(0)
+	assert (task.status, task.code, task.ended - task.started, other.status) == ("stopped", None, 3, RUNNING)
+
+
 def test_a_command_of_a_claude_code_that_stopped_before_telling_its_end_is_not_shown_as_running(tmp_path: Path) -> None:
 	transcript = write(tmp_path / "s1.jsonl", *launched("b1", "npm run dev", tmp_path, LONG_AGO), *launched("b2", "sleep 9", tmp_path))
 	work = Work(transcript)
