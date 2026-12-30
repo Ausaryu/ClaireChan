@@ -22,7 +22,7 @@ from PySide6.QtGui import QImage
 
 from clairechan.conversations.permission import ACTING_TOOLS
 from clairechan.face.actions.desktop.consent import APPROVED, access, executable, question, usable
-from clairechan.face.actions.desktop.elements import ELEMENTS, Element, changes, listing, tabs
+from clairechan.face.actions.desktop.elements import ELEMENTS, Element, beyond, changes, listing, tabs
 from clairechan.face.actions.desktop.presence import full_screen, idle_s, window_pid
 from clairechan.face.actions.report import Picture
 from clairechan.i18n import tr
@@ -99,6 +99,20 @@ def read_element(element: str) -> str:
 	control = listed(element).control
 	value = control.GetPattern(auto.PatternId.ValuePattern)
 	return value.Value if isinstance(value, auto.ValuePattern) and value.Value else control.Name
+
+
+@com
+def scroll(element: str, direction: str) -> str:
+	found = listed(element)
+	target = beyond(found, down=direction == "down")
+	item = target.GetPattern(auto.PatternId.ScrollItemPattern) if target else None
+	if not isinstance(item, auto.ScrollItemPattern):
+		raise RefusedError(tr("Its column of the page ends there.", "Sa colonne de la page s'arrête là."))
+	if found.control.FrameworkId == "Gecko":
+		item.ScrollIntoView(waitTime=0)
+	else:
+		in_front(item.ScrollIntoView)
+	return changes(found.window, found.app)
 
 
 @com

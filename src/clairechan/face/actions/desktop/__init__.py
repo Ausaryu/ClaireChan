@@ -48,6 +48,20 @@ ACTIONS: list[Action] = [
 		threaded=True,
 	),
 	Action(
+		name="scroll",
+		description="Scrolls a page by most of the window's height and lists what that shows, "
+		"as read_window only lists what is on screen.",
+		run=lambda arguments: desktop.scroll(arguments["element"] or "", arguments["direction"] or ""),
+		parameters={
+			"element": Parameter(
+				"The number of an element in the column to scroll: its last one listed to go down, its first one to go up.",
+				kind="integer", required=True,
+			),
+			"direction": Parameter("Where to go.", choices=("down", "up"), required=True),
+		},
+		threaded=True,
+	),
+	Action(
 		name="open_page",
 		description="Opens a web address in a new tab of the user's Firefox, and lists the page as read_window does. "
 		"The user is asked as for press.",

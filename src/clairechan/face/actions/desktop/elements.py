@@ -13,7 +13,7 @@ import uiautomation as auto
 from clairechan.i18n import tr
 
 if TYPE_CHECKING:
-	from comtypes.gen.UIAutomationClient import IUIAutomation, IUIAutomationElement
+	from comtypes.gen.UIAutomationClient import IUIAutomation, IUIAutomationCondition, IUIAutomationElement
 
 # Constants
 ELEMENTS: dict[str, Element] = {}
@@ -35,7 +35,7 @@ LOADING: str = "stop-button"
 """ Automation id of the button Firefox shows in place of Reload while a page loads. """
 SHOWN: tuple[int, ...] = (
 	auto.PropertyId.ControlTypeProperty, auto.PropertyId.NameProperty, auto.PropertyId.ValueValueProperty,
-	auto.PropertyId.AutomationIdProperty,
+	auto.PropertyId.AutomationIdProperty, auto.PropertyId.BoundingRectangleProperty,
 )
 """ Properties read in the same request as the elements: one call each would take seconds. """
 DESCENDANTS: int = 4
@@ -47,6 +47,8 @@ LISTED_TYPES: frozenset[str] = frozenset({
 MAX_LINES: int = 600
 MAX_TEXT: int = 200
 """ Letters of a name or a value kept in the listing. """
+SCROLL_PART: float = 0.4
+""" How far a scroll aims, in window heights: Firefox centers what it brings on screen, so past one half it skips lines. """
 
 
 # Classes
@@ -107,7 +109,7 @@ def number_elements(control: auto.Control, app: str) -> dict[str, str]:
 
 	numbered: dict[str, str] = {}
 	for shown in on_screen(control):
-		if label := describe(shown):
+		if (label := describe(shown)) and not in_closed_menu(shown):
 			runtime_id = tuple(shown.GetRuntimeId())
 			number = known.pop((runtime_id, label), None) or str(next(NUMBERS))
 			ELEMENTS[number] = Element(auto.Control(element=shown), app, label, window, runtime_id)
@@ -143,14 +145,49 @@ def wake(control: auto.Control) -> None:
 
 
 def on_screen(control: auto.Control) -> list[IUIAutomationElement]:
-	""" The window's elements shown on screen, in tree order, with their properties of `SHOWN` already read. """
+	""" The window's elements shown on screen. """
 	uia = automation()
-	request = uia.CreateCacheRequest()
+	shown = uia.CreatePropertyCondition(auto.PropertyId.IsOffscreenProperty, value=False)
+	return inside(uia.ElementFromHandle(control.NativeWindowHandle), shown)
+
+
+def beyond(element: Element, *, down: bool) -> auto.Control | None:
+	""" What to bring on screen to scroll the element's column of its page, None when it ends there. """
+	if not (window := auto.ControlFromHandle(element.window)):
+		return None
+	pages = [shown for shown in on_screen(window) if shown.CachedControlType == auto.ControlType.DocumentControl]
+	offscreen = automation().CreatePropertyCondition(auto.PropertyId.IsOffscreenProperty, value=True)
+
+	box = element.control.BoundingRectangle
+	hidden: dict[int, IUIAutomationElement] = {}
+	for other in itertools.chain.from_iterable(inside(page, offscreen) for page in pages):
+		area = other.CachedBoundingRectangle
+		distance = area.bottom - box.bottom if down else box.top - area.top
+		if distance > 0 and area.left < box.right and box.left < area.right:
+			hidden[distance] = other
+	if not hidden:
+		return None
+
+	reach = window.BoundingRectangle.height() * SCROLL_PART
+	near = [distance for distance in hidden if distance <= reach]
+	return auto.Control(element=hidden[max(near) if near else min(hidden)])
+
+
+def inside(element: IUIAutomationElement, condition: IUIAutomationCondition) -> list[IUIAutomationElement]:
+	""" The element's descendants that meet the condition, in tree order, with their properties of `SHOWN` already read. """
+	request = automation().CreateCacheRequest()
 	for property_id in SHOWN:
 		request.AddProperty(property_id)
-	shown = uia.CreatePropertyCondition(auto.PropertyId.IsOffscreenProperty, value=False)
-	found = uia.ElementFromHandle(control.NativeWindowHandle).FindAllBuildCache(DESCENDANTS, shown, request)
+	found = element.FindAllBuildCache(DESCENDANTS, condition, request)
 	return [found.GetElement(index) for index in range(found.Length)]
+
+
+def in_closed_menu(element: IUIAutomationElement) -> bool:
+	""" Whether it is an entry of a closed menu, which Firefox tells as shown though the menu is not. """
+	if element.CachedControlType != auto.ControlType.MenuItemControl:
+		return False
+	parent = automation().ControlViewWalker.GetParentElement(element)
+	return bool(parent and parent.CurrentIsOffscreen)
 
 
 def tabs(control: auto.Control) -> dict[tuple[int, ...], auto.Control]:
