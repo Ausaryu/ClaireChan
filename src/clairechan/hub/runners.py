@@ -112,7 +112,7 @@ async def on_message(hub: Hub, name: str, message: to_hub.Frame) -> None:
 		case to_hub.Child():
 			await children.on_child(hub, name, message)
 			await children.follow_asks(hub, name, message)
-		case to_hub.Located() | to_hub.Matrix() | to_hub.Appearance() | to_hub.Agents():
+		case to_hub.Located() | to_hub.Matrix() | to_hub.Appearance() | to_hub.Agents() | to_hub.Tell():
 			if name == "pc":
 				await pc_messages.on_message(hub, message)
 		case shell_asks.Printed():

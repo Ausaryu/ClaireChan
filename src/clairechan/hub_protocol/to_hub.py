@@ -124,6 +124,12 @@ class Focus(ToHub, tag="focus"):
 	conversation: str
 
 
+class Tell(ToHub, tag="tell"):
+	""" A session of the PC writes `text` to a conversation the PC does not hold, whose machine gives it. """
+	conversation: str
+	text: str
+
+
 class Event(ToHub, tag="event"):
 	conversation: str
 	event: Events | Live | Writing
@@ -273,7 +279,7 @@ class Died(Happened, tag="died"):
 
 # Constants
 Message = (
-	SignInStatus | Adopt | Copy | Uncopy | Mirror | Child | Located | Mcp | Matrix | Appearance | Agents | Accounts | Focus
+	SignInStatus | Adopt | Copy | Uncopy | Mirror | Child | Located | Mcp | Matrix | Appearance | Agents | Accounts | Focus | Tell
 )
 """ Every message of a runner but its events and the rest of `Frame`. The `copy` is the one the hub passes on to the PC as it is. """
 Events = (

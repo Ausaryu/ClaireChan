@@ -8,6 +8,7 @@ from pathlib import Path
 import claude_hooks
 import pytest
 from fastapi.testclient import TestClient
+from hub_clients import receive_until, runner, send as send_frame
 from pc_core import fake, started_core
 from PySide6.QtWidgets import QApplication
 from stouputils.typing import JsonDict
@@ -24,7 +25,7 @@ from clairechan.engines.process import Process
 from clairechan.face.actions import base, find
 from clairechan.hub.store import Conversation, Store
 from clairechan.hub.store.session_messages import SessionMessage
-from clairechan.hub_protocol import to_hub
+from clairechan.hub_protocol import to_hub, to_runner
 from clairechan.hub_protocol.session_messages import session_prompt
 from clairechan.link import to_core
 
@@ -166,6 +167,43 @@ def test_a_sister_writes_to_the_conversation_it_names_closed_or_not_and_to_none_
 		with pytest.raises(ValueError, match=r"Not sent.*Site \(c1\), Twin \(c3\), Twin \(c2\)"):
 			find("tell_assistant").run({**arguments, **written})
 	assert list(core.sessions) == [active.conversation.id, "c1"] and not fake(active).sent
+
+
+def test_a_message_to_a_conversation_of_another_machine_goes_through_the_hub(
+	app: QApplication, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+	core, _peer = started_core(tmp_path, monkeypatch)
+	link, sent = HubLink("token", "wss://hub.test/ws/runner", local=tmp_path), list[to_hub.Frame]()
+	monkeypatch.setattr(link, "send", sent.append)
+	core.hub = HubBridge(link, core)
+	core.registry.adopt("c1", "Site")
+	core.hub.known = {
+		each: to_runner.Listed(id=each, title=title, runner="server") for each, title in (("s1", "Renaming"), ("s2", "Site"))
+	}
+	assert "Renaming" not in spoken_conversations.answer(core, "tell", "s1", "Done."), "the hub is out of reach"
+
+	monkeypatch.setattr(link, "socket", object())
+	assert not spoken_conversations.answer(core, "tell", "s1", "Done.")
+	assert not spoken_conversations.answer(core, "tell", "Renaming", "And the docs.")
+	told = [each for each in sent if isinstance(each, to_hub.Tell)]
+	assert told == [to_hub.Tell(conversation="s1", text="Done."), to_hub.Tell(conversation="s1", text="And the docs.")]
+
+	refused = spoken_conversations.answer(core, "tell", "Site", "Which one?")
+	assert "2 conversations" in refused and "Site (c1), Renaming (s1), Site (s2)" in refused
+
+
+def test_the_hub_gives_the_message_of_a_session_of_the_pc_and_of_no_other_machine(told: Store, client: TestClient) -> None:
+	site = told.conversation("site")
+	assert site
+	site.runner, site.pinned = "server", True
+	told.save(site)
+	with runner(client, told.pair("server", "runner")) as server, runner(client, told.pair("pc", "runner")) as pc:
+		send_frame(server, to_hub.Tell(conversation="site", text="Forged."))
+		send_frame(pc, to_hub.Tell(conversation="gone", text="Lost."))
+		send_frame(pc, to_hub.Tell(conversation="site", text=session_prompt("Tests", "Done.")))
+		assert receive_until(server, "prompt")["text"] == session_prompt("Tests", "Done.")
+	prompts = [event for event in told.events("site") if event["kind"] == "prompt"]
+	assert [(each["text"], each["origin"]) for each in prompts] == [(session_prompt("Tests", "Done."), "child")]
 
 
 def test_a_codex_sister_written_to_at_work_or_at_rest_answers_the_conversation_that_started_it(

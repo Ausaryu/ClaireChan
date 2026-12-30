@@ -4793,6 +4793,29 @@
 				"title": "Tasks",
 				"type": "object"
 			},
+			"Tell": {
+				"description": "A session of the PC writes `text` to a conversation the PC does not hold, whose machine gives it. ",
+				"properties": {
+					"conversation": {
+						"type": "string"
+					},
+					"kind": {
+						"enum": [
+							"tell"
+						]
+					},
+					"text": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"kind",
+					"conversation",
+					"text"
+				],
+				"title": "Tell",
+				"type": "object"
+			},
 			"Theme": {
 				"properties": {
 					"id": {
@@ -5138,6 +5161,9 @@
 					"$ref": "#/$defs/Focus"
 				},
 				{
+					"$ref": "#/$defs/Tell"
+				},
+				{
 					"$ref": "#/$defs/McpAnswer"
 				},
 				{
@@ -5192,6 +5218,7 @@
 					"sign_in_status": "#/$defs/SignInStatus",
 					"taken": "#/$defs/Taken",
 					"tasks": "#/$defs/Tasks",
+					"tell": "#/$defs/Tell",
 					"tokens": "#/$defs/Tokens",
 					"transcribed": "#/$defs/Transcribed",
 					"uncopy": "#/$defs/Uncopy",
