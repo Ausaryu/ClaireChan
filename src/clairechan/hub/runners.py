@@ -106,8 +106,8 @@ async def on_message(hub: Hub, name: str, message: to_hub.Frame) -> None:
 			await hub.copying.on_uncopy(name, message)
 		case to_hub.Mirror():
 			await hub.copying.on_mirror(name, message)
-		case to_hub.Tasks(request=request) | to_hub.Transcribed(request=request) | to_hub.Branched(request=request):
-			if (waiting := hub.asked.get(request)) and not waiting.done():
+		case to_hub.Tasks() | to_hub.Transcribed() | to_hub.Branched() | to_hub.Browsed():
+			if (waiting := hub.asked.get(message.request)) and not waiting.done():
 				waiting.set_result(message)
 		case to_hub.VideoPiece(request=request):
 			if pieces := hub.videos.get(request):

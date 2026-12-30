@@ -82,6 +82,8 @@ export const state = {
 	table: "",
 	// The meeting the user asked for last, and whether this page records one
 	meeting: "",
+	/** The Discord channel the page shows, or none for their list */
+	discord: "",
 	recording: false,
 	// Whether each conversation's context panel was opened or closed on this device, by its own choice
 	contextChoice: JSON.parse(load(CONTEXT_KEY) || "{}"),

@@ -24,6 +24,7 @@ import { onDismissed } from "./live/model.js";
 import { onWork, setWorks } from "./live/works.js";
 import { followTables, onTables } from "./tables/page.js";
 import { draw as drawMeetings, onMeeting, refresh as refreshMeetings } from "./meetings/page.js";
+import { refresh as refreshDiscord } from "./discord/page.js";
 
 /** @param {Protocol.ToClient.Message} message */
 export function receive(message) {
@@ -69,6 +70,7 @@ export function receive(message) {
 			onLiveHello();
 			onTables(state.tables);
 			refreshMeetings();
+			refreshDiscord();
 			break;
 		case "conversation": {
 			followLive(message.id, message);
@@ -158,6 +160,7 @@ export function receive(message) {
 			renderBar();
 			renderThread();
 			drawMeetings();
+			refreshDiscord();
 			break;
 		case "event":
 			onEvent(message);

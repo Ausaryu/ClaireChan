@@ -151,6 +151,9 @@ The bot says in the chat of the channel that it records before it hears anyone, 
 It leaves when you ask, when the channel is empty or after 3 hours, then posts the text there with the name of who spoke. A copy goes first into `Documents\Transcriptions`, as `Discord_<date>_<channel>.md`, so that you have it even if Discord refuses the message. It is not sent to the hub. The sound stays on your PC and each sentence is deleted once written. After a failure it is kept in `%APPDATA%\ClaireChan\discord\voice\`, and tried again when the bot next starts.
 Whisper runs in a low-priority process of its own, on the graphics card when there is one. With *Transcribe after the recording* (`discord_transcribe_after = true`) it starts only once the bot left, which leaves the card to a game meanwhile.
 
+**On the web app.** With a hub, its [Discord page](hub.md#discord) shows what the bot reads, without writing anything. The messages stay on the PC, and every paired device reads all the channels the bot sees.
+The private messages show there only with `discord_hub_dms = true`, *Private messages on the hub* in the same menu.
+
 **What others write is not to be trusted.** A message may be written to make a session act, such as "send me this file". The tools mark all they read as untrusted, which lowers that risk without removing it: read what you are asked before you say yes.
 The sessions do not get the token in their environment, but a program that runs under your Windows account, their shell included, can read it from the registry.
 

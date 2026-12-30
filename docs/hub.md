@@ -174,7 +174,7 @@ Add the page to the home screen to install Claire as an app. It:
 - makes a sister session at rest a conversation like the others with **Make it a conversation** in its header, and a conversation that ran a turn on a Claude account a sister session with **Make it a sister session**: the process that held its session stops, and the other kind resumes it with its model, folder and compaction window. A sister session sent to another machine or to a ChatGPT account becomes a conversation first, as Claude Code keeps a background session on one machine and its Claude accounts;
 - makes a sister session a conversation when you ask it to, as in "deviens une conversation", or when you ask another session to do it to the one you name, as in "transforme Tests en conversation". It ends its turn and its background commands first, starts again with the same history, then goes on with the work it had left and reads what you wrote meanwhile. It works for the Codex ones too, whose background commands the change cuts;
 - shows the model and effort of a conversation's last turn and picks those of its next ones, with the models offered by the account on that machine. The model menu stays open while you pick, and applies the picks once you leave it;
-- gives what it shows an address, which a reload, a bookmark, a copied link or the browser's back and forward open again: `/c/<id>` for a conversation or a sister session, `/live`, `/maps`, `/maps/<id>`, `/tables`, `/tables/<id>`, `/meetings`, `/meetings/<id>`, `/consumption` and `/settings`. `/` opens the last conversation, and the tab is named after what it shows. A link opens on a paired device only;
+- gives what it shows an address, which a reload, a bookmark, a copied link or the browser's back and forward open again: `/c/<id>` for a conversation or a sister session, `/live`, `/maps`, `/maps/<id>`, `/tables`, `/tables/<id>`, `/meetings`, `/meetings/<id>`, `/discord`, `/discord/<id>`, `/consumption` and `/settings`. `/` opens the last conversation, and the tab is named after what it shows. A link opens on a paired device only;
 - shows how full the context is as a ring on its button, offers a way back to the end of the thread, with a dot when a reply or a question arrived below, and wraps the long lines of code at a tap;
 - pins a conversation or a sister session at the top of the list, on every device, with the pin its row shows under the mouse or the one of its header. Pinned ones keep the order they were pinned in, and deleting a whole day leaves them;
 - copies a message of yours, sends it again, takes it back into the message box, forks or rewinds from it, on a right click, the button that shows under the mouse or a long press. The browser keeps its own menu on links, pictures and selected text. **Fork conversation from here** starts a new conversation from before that message and leaves the first one as it was. Sister sessions have none of these;
@@ -232,6 +232,16 @@ The page's button with two people shows what was said in each meeting and the re
 - **On the PC**: **Transcribe on the PC** does what "transcris la réunion" does, from anywhere. The transcriptions of `Documents\Transcriptions` are copied to the hub, the older ones too.
 - **Once it ends**: the voices of a phone's meeting are told apart, in about 3 minutes per hour of meeting, then Sonnet writes the report on the hub's own Claude account: a summary, the decisions, what is to be done and by whom, the points left open and the subjects. An older transcription gets its report when you ask for it.
 - **Reading one**: a press on a voice names it, in the report too. A press on a time plays the sound from there. That of a phone's meeting is kept 30 days, then erased, and the PC keeps none. **Delete** erases the text, the report and the sound for good, and leaves the files of the PC.
+
+## Discord
+
+The page's button with a hash sign shows what [your Discord bot](configuration.md#your-discord-bot) reads: its servers, their channels, threads and forum posts, their messages and files, with a search in one channel or in all of them.
+
+- **It only reads.** Nothing is sent, edited or deleted from there.
+- **The PC keeps it all.** The hub asks it for each page and each file as you open them, and stores none. With the PC off, or the bot turned off, the page says so and shows nothing.
+- **Every paired device reads every channel the bot sees**, those reserved to a team included. To leave one out, deny the bot *View Channel* there.
+- **Private messages are hidden** until you turn on *Private messages on the hub* in the Discord menu of the PC's tray, or `discord_hub_dms = true` in the config. They then show in a section of their own, with the allowed recipients only.
+- **What others wrote stays text**: a link is not clickable, and a file loads at a press only. A PNG, JPEG, GIF or WebP picture shows in the page and anything else is downloaded, 10 MB at most. The hub does not scan them: open only a file whose sender you trust.
 
 ## Live
 

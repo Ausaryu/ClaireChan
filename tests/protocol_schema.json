@@ -3150,6 +3150,51 @@
 				"title": "Branched",
 				"type": "object"
 			},
+			"Browsed": {
+				"description": "The PC's answer. ",
+				"properties": {
+					"answer": {
+						"anyOf": [
+							{
+								"$ref": "#/$defs/Rooms"
+							},
+							{
+								"$ref": "#/$defs/Page"
+							},
+							{
+								"$ref": "#/$defs/Content"
+							},
+							{
+								"$ref": "#/$defs/Refused"
+							}
+						],
+						"discriminator": {
+							"mapping": {
+								"content": "#/$defs/Content",
+								"page": "#/$defs/Page",
+								"refused": "#/$defs/Refused",
+								"rooms": "#/$defs/Rooms"
+							},
+							"propertyName": "type"
+						}
+					},
+					"kind": {
+						"enum": [
+							"browsed"
+						]
+					},
+					"request": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"kind",
+					"request",
+					"answer"
+				],
+				"title": "Browsed",
+				"type": "object"
+			},
 			"Category": {
 				"description": "A part of what fills a context. ",
 				"properties": {
@@ -3268,6 +3313,29 @@
 				},
 				"required": [],
 				"title": "Choice",
+				"type": "object"
+			},
+			"Content": {
+				"properties": {
+					"data": {
+						"contentEncoding": "base64",
+						"type": "string"
+					},
+					"media": {
+						"type": "string"
+					},
+					"type": {
+						"enum": [
+							"content"
+						]
+					}
+				},
+				"required": [
+					"type",
+					"media",
+					"data"
+				],
+				"title": "Content",
 				"type": "object"
 			},
 			"Context": {
@@ -3458,7 +3526,7 @@
 								"$ref": "#/$defs/Waiting"
 							},
 							{
-								"$ref": "#/$defs/Said"
+								"$ref": "#/$defs/clairechan.hub_protocol.to_hub.Said"
 							},
 							{
 								"$ref": "#/$defs/Tool"
@@ -3511,7 +3579,7 @@
 								"prompt": "#/$defs/Prompt",
 								"reply": "#/$defs/Reply",
 								"result": "#/$defs/Result",
-								"said": "#/$defs/Said",
+								"said": "#/$defs/clairechan.hub_protocol.to_hub.Said",
 								"session": "#/$defs/Session",
 								"thought": "#/$defs/Thought",
 								"tool": "#/$defs/Tool",
@@ -3609,27 +3677,6 @@
 					"preview"
 				],
 				"title": "Field",
-				"type": "object"
-			},
-			"File": {
-				"description": "A file a command's output goes to. ",
-				"properties": {
-					"path": {
-						"type": "string"
-					},
-					"skipped": {
-						"type": "integer"
-					},
-					"text": {
-						"type": "string"
-					}
-				},
-				"required": [
-					"path",
-					"text",
-					"skipped"
-				],
-				"title": "File",
 				"type": "object"
 			},
 			"FileChange": {
@@ -3967,6 +4014,31 @@
 				"title": "Option",
 				"type": "object"
 			},
+			"Page": {
+				"properties": {
+					"messages": {
+						"items": {
+							"$ref": "#/$defs/clairechan.hub_protocol.discord.Said"
+						},
+						"type": "array"
+					},
+					"more": {
+						"type": "boolean"
+					},
+					"type": {
+						"enum": [
+							"page"
+						]
+					}
+				},
+				"required": [
+					"type",
+					"messages",
+					"more"
+				],
+				"title": "Page",
+				"type": "object"
+			},
 			"Picture": {
 				"description": "A picture pasted into a prompt, or linked by a reply from the file `path`: its media type, and its bytes in base64. ",
 				"properties": {
@@ -4197,6 +4269,24 @@
 				"title": "Recorded",
 				"type": "object"
 			},
+			"Refused": {
+				"properties": {
+					"reason": {
+						"type": "string"
+					},
+					"type": {
+						"enum": [
+							"refused"
+						]
+					}
+				},
+				"required": [
+					"type",
+					"reason"
+				],
+				"title": "Refused",
+				"type": "object"
+			},
 			"Reply": {
 				"properties": {
 					"images": {
@@ -4256,23 +4346,69 @@
 				"title": "Result",
 				"type": "object"
 			},
-			"Said": {
-				"description": "A text written between two tool calls. ",
+			"Room": {
 				"properties": {
-					"kind": {
-						"enum": [
-							"said"
-						]
+					"id": {
+						"type": "string"
 					},
-					"text": {
+					"kind": {
+						"type": "string"
+					},
+					"name": {
+						"type": "string"
+					},
+					"newest": {
+						"type": "string"
+					},
+					"parent": {
+						"type": "string"
+					},
+					"server": {
+						"type": "string"
+					},
+					"server_id": {
 						"type": "string"
 					}
 				},
 				"required": [
+					"id",
+					"server",
+					"server_id",
+					"name",
 					"kind",
-					"text"
+					"parent",
+					"newest"
 				],
-				"title": "Said",
+				"title": "Room",
+				"type": "object"
+			},
+			"Rooms": {
+				"properties": {
+					"online": {
+						"type": "boolean"
+					},
+					"private": {
+						"type": "boolean"
+					},
+					"rooms": {
+						"items": {
+							"$ref": "#/$defs/Room"
+						},
+						"type": "array"
+					},
+					"type": {
+						"enum": [
+							"rooms"
+						]
+					}
+				},
+				"required": [
+					"type",
+					"rooms",
+					"private",
+					"online"
+				],
+				"title": "Rooms",
 				"type": "object"
 			},
 			"Sentence": {
@@ -4434,7 +4570,7 @@
 				"properties": {
 					"files": {
 						"items": {
-							"$ref": "#/$defs/File"
+							"$ref": "#/$defs/clairechan.hub_protocol.shell_tasks.File"
 						},
 						"type": "array"
 					},
@@ -4779,6 +4915,121 @@
 				],
 				"title": "Writing",
 				"type": "object"
+			},
+			"clairechan.hub_protocol.discord.File": {
+				"properties": {
+					"id": {
+						"type": "string"
+					},
+					"name": {
+						"type": "string"
+					},
+					"size": {
+						"type": "integer"
+					},
+					"type": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"id",
+					"name",
+					"size",
+					"type"
+				],
+				"title": "File",
+				"type": "object"
+			},
+			"clairechan.hub_protocol.discord.Said": {
+				"properties": {
+					"at": {
+						"type": "number"
+					},
+					"author": {
+						"type": "string"
+					},
+					"bot": {
+						"type": "boolean"
+					},
+					"edited": {
+						"type": "boolean"
+					},
+					"files": {
+						"items": {
+							"$ref": "#/$defs/clairechan.hub_protocol.discord.File"
+						},
+						"type": "array"
+					},
+					"id": {
+						"type": "string"
+					},
+					"name": {
+						"type": "string"
+					},
+					"reply_to": {
+						"type": "string"
+					},
+					"room": {
+						"type": "string"
+					},
+					"text": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"id",
+					"room",
+					"author",
+					"name",
+					"bot",
+					"text",
+					"at",
+					"edited",
+					"reply_to",
+					"files"
+				],
+				"title": "Said",
+				"type": "object"
+			},
+			"clairechan.hub_protocol.shell_tasks.File": {
+				"description": "A file a command's output goes to. ",
+				"properties": {
+					"path": {
+						"type": "string"
+					},
+					"skipped": {
+						"type": "integer"
+					},
+					"text": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"path",
+					"text",
+					"skipped"
+				],
+				"title": "File",
+				"type": "object"
+			},
+			"clairechan.hub_protocol.to_hub.Said": {
+				"description": "A text written between two tool calls. ",
+				"properties": {
+					"kind": {
+						"enum": [
+							"said"
+						]
+					},
+					"text": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"kind",
+					"text"
+				],
+				"title": "Said",
+				"type": "object"
 			}
 		},
 		"schema": {
@@ -4871,6 +5122,9 @@
 						},
 						{
 							"$ref": "#/$defs/Printed"
+						},
+						{
+							"$ref": "#/$defs/Browsed"
 						}
 					],
 					"discriminator": {
@@ -4880,6 +5134,7 @@
 							"agents": "#/$defs/Agents",
 							"appearance": "#/$defs/Appearance",
 							"branched": "#/$defs/Branched",
+							"browsed": "#/$defs/Browsed",
 							"child": "#/$defs/Child",
 							"copy": "#/$defs/Copy",
 							"event": "#/$defs/Event",
@@ -5026,6 +5281,47 @@
 					"at"
 				],
 				"title": "Branch",
+				"type": "object"
+			},
+			"Browse": {
+				"description": "The hub asks the PC. ",
+				"properties": {
+					"kind": {
+						"enum": [
+							"browse"
+						]
+					},
+					"request": {
+						"type": "string"
+					},
+					"what": {
+						"anyOf": [
+							{
+								"$ref": "#/$defs/ListRooms"
+							},
+							{
+								"$ref": "#/$defs/ReadRoom"
+							},
+							{
+								"$ref": "#/$defs/OpenFile"
+							}
+						],
+						"discriminator": {
+							"mapping": {
+								"list_rooms": "#/$defs/ListRooms",
+								"open_file": "#/$defs/OpenFile",
+								"read_room": "#/$defs/ReadRoom"
+							},
+							"propertyName": "type"
+						}
+					}
+				},
+				"required": [
+					"kind",
+					"request",
+					"what"
+				],
+				"title": "Browse",
 				"type": "object"
 			},
 			"Carried": {
@@ -5569,6 +5865,21 @@
 				"title": "Limits",
 				"type": "object"
 			},
+			"ListRooms": {
+				"description": "The servers' channels and threads, with the private conversations when the PC shows them. ",
+				"properties": {
+					"type": {
+						"enum": [
+							"list_rooms"
+						]
+					}
+				},
+				"required": [
+					"type"
+				],
+				"title": "ListRooms",
+				"type": "object"
+			},
 			"Listed": {
 				"description": "A conversation as the hub lists it, the same record its clients are told. ",
 				"properties": {
@@ -5814,6 +6125,28 @@
 				"title": "Model",
 				"type": "object"
 			},
+			"OpenFile": {
+				"properties": {
+					"file": {
+						"type": "integer"
+					},
+					"message": {
+						"type": "integer"
+					},
+					"type": {
+						"enum": [
+							"open_file"
+						]
+					}
+				},
+				"required": [
+					"type",
+					"message",
+					"file"
+				],
+				"title": "OpenFile",
+				"type": "object"
+			},
 			"Opened": {
 				"description": "The page shows the terminal at this size, and is told all it printed. ",
 				"properties": {
@@ -5983,6 +6316,33 @@
 					"text"
 				],
 				"title": "Prompt",
+				"type": "object"
+			},
+			"ReadRoom": {
+				"description": "The last messages of a channel, or of every one without it, before the message `before` and holding `words` if any. ",
+				"properties": {
+					"before": {
+						"default": 0,
+						"type": "integer"
+					},
+					"room": {
+						"default": 0,
+						"type": "integer"
+					},
+					"type": {
+						"enum": [
+							"read_room"
+						]
+					},
+					"words": {
+						"default": "",
+						"type": "string"
+					}
+				},
+				"required": [
+					"type"
+				],
+				"title": "ReadRoom",
 				"type": "object"
 			},
 			"Rename": {
@@ -6429,12 +6789,16 @@
 				},
 				{
 					"$ref": "#/$defs/KeptTranscripts"
+				},
+				{
+					"$ref": "#/$defs/Browse"
 				}
 			],
 			"discriminator": {
 				"mapping": {
 					"background": "#/$defs/Background",
 					"branch": "#/$defs/Branch",
+					"browse": "#/$defs/Browse",
 					"carried": "#/$defs/Carried",
 					"carry": "#/$defs/Carry",
 					"child_prompt": "#/$defs/ChildPrompt",

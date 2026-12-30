@@ -72,6 +72,10 @@ const HUB_TEXTS = {
 	"The meeting could not be closed.": "meetingCloseFailed",
 	"The PC is not connected.": "meetingPcOff",
 	"The PC did not answer.": "meetingPcSilent",
+	"The Discord bot is off on the PC.": "discordBotOff",
+	"This channel is gone.": "discordRoomGone",
+	"This file is gone.": "discordFileGone",
+	"This file is too large to go through the hub.": "discordFileLarge",
 };
 export const hubText = (text) => (HUB_TEXTS[text] ? t(HUB_TEXTS[text]) : text);
 
@@ -95,6 +99,7 @@ function clocks() {
 	return {
 		day: new Intl.DateTimeFormat(LOCALE, { timeZone }), date: new Intl.DateTimeFormat(LOCALE, date), time,
 		today: new Intl.DateTimeFormat(LOCALE, short), earlier: new Intl.DateTimeFormat(LOCALE, { ...short, ...date }),
+		old: new Intl.DateTimeFormat(LOCALE, { ...short, ...date, year: "numeric" }),
 	};
 }
 
@@ -130,10 +135,11 @@ export function ago(seconds) {
 	return ELAPSED.format(-Math.floor(minutes / length), unit);
 }
 
-/** The time of a moment in the chosen time zone, with its day when it is not today. */
+/** The time of a moment in the chosen time zone, with its day when it is not today and its year when it is another. */
 export function moment(seconds) {
 	const date = new Date(seconds * 1000);
-	return (today(date) ? clock.today : clock.earlier).format(date);
+	if (today(date)) return clock.today.format(date);
+	return (date.getFullYear() === new Date().getFullYear() ? clock.earlier : clock.old).format(date);
 }
 
 export function stamp(at) {

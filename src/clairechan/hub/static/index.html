@@ -15,6 +15,7 @@
 	<link rel="stylesheet" href="/static/tables.css">
 	<link rel="stylesheet" href="/static/xterm/xterm.css">
 	<link rel="stylesheet" href="/static/meetings.css">
+	<link rel="stylesheet" href="/static/discord.css">
 	<script type="module" src="/static/js/main.js"></script>
 </head>
 <body>
@@ -44,6 +45,9 @@
 				</button>
 				<button class="icon small gear" id="open-meetings" type="button" aria-label="Meetings" title="Meetings" data-i18n-aria-label="meetings" data-i18n-title="meetings">
 					<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c.5-3.4 2.8-5 6-5s5.5 1.6 6 5M16 5a3.2 3.2 0 0 1 0 6M17.5 14.3c2 .6 3.2 2.2 3.5 4.7"/></svg>
+				</button>
+				<button class="icon small gear" id="open-discord" type="button" aria-label="Discord" title="Discord">
+					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 4L7 20M17 4l-2.5 16M4.5 9h16M3.5 15h16"/></svg>
 				</button>
 				<button class="icon small gear" id="open-live" type="button" aria-label="Live" title="Live" data-i18n-aria-label="live" data-i18n-title="live">
 					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2.5-6 5 12 2.5-6h4"/></svg>
@@ -498,6 +502,22 @@
 				</aside>
 			</div>
 		</main>
+		<main class="page" id="discord" aria-labelledby="discord-title" hidden>
+			<header class="bar">
+				<button class="icon" id="close-discord" type="button" aria-label="Back" title="Back" data-i18n-aria-label="mapBack" data-i18n-title="mapBack">
+					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+				</button>
+				<div class="title"><div id="discord-title"></div></div>
+				<button class="icon small" id="discord-again" type="button" aria-label="Refresh" title="Refresh" data-i18n-aria-label="discordAgain" data-i18n-title="discordAgain">
+					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.3M20 5v6h-6"/></svg>
+				</button>
+			</header>
+			<form class="discord-search" id="discord-search" role="search">
+				<input id="discord-words" type="search" enterkeyhint="search" autocomplete="off" maxlength="200" placeholder="Search" aria-label="Search" data-i18n-aria-label="discordSearch">
+			</form>
+			<p class="live-note" id="discord-told" role="status"></p>
+			<div class="page-body" id="discord-body"></div>
+		</main>
 		<main class="page meetings" id="meetings" aria-labelledby="meetings-title" hidden>
 			<header class="bar">
 				<button class="icon" id="close-meetings" type="button" aria-label="Back" title="Back" data-i18n-aria-label="mapBack" data-i18n-title="mapBack">
@@ -583,6 +603,9 @@
 			</button>
 			<button type="button" data-view="meetings" aria-label="Meetings" title="Meetings" data-i18n-aria-label="meetings" data-i18n-title="meetings">
 				<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c.5-3.4 2.8-5 6-5s5.5 1.6 6 5M16 5a3.2 3.2 0 0 1 0 6M17.5 14.3c2 .6 3.2 2.2 3.5 4.7"/></svg>
+			</button>
+			<button type="button" data-view="discord" aria-label="Discord" title="Discord">
+				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 4L7 20M17 4l-2.5 16M4.5 9h16M3.5 15h16"/></svg>
 			</button>
 			<button type="button" data-view="live" aria-label="Live" title="Live" data-i18n-aria-label="live" data-i18n-title="live">
 				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2.5-6 5 12 2.5-6h4"/></svg>

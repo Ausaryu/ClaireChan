@@ -288,10 +288,12 @@ def test_the_tray_menu_holds_the_settings_in_submenus_and_explains_each_of_them(
 
 @pytest.mark.parametrize(("language", "title", "settings", "rows"), [
 	("en", "Discord integration", "Settings", [
-		"Turn on", "No token in CLAIRECHAN_DISCORD_TOKEN", "Voice transcription", "Transcribe after the recording",
+		"Turn on", "Private messages on the hub", "No token in CLAIRECHAN_DISCORD_TOKEN", "Voice transcription",
+		"Transcribe after the recording",
 	]),
 	("fr", "Intégration Discord", "Paramètres", [
-		"Activer", "Pas de jeton dans CLAIRECHAN_DISCORD_TOKEN", "Transcription vocale", "Transcrire après l'enregistrement",
+		"Activer", "Messages privés sur le hub", "Pas de jeton dans CLAIRECHAN_DISCORD_TOKEN", "Transcription vocale",
+		"Transcrire après l'enregistrement",
 	]),
 ])
 def test_the_discord_menu_turns_the_bot_on_and_tells_its_state_in_the_language_heard(
@@ -323,7 +325,9 @@ def test_the_discord_menu_turns_the_bot_on_and_tells_its_state_in_the_language_h
 	for row in shown:
 		if isinstance(row, Switch):
 			row.toggled(not row.on)
-	assert saved == [("discord", "true"), ("discord_transcription", "true"), ("discord_transcribe_after", "true")]
+	assert saved == [
+		("discord", "true"), ("discord_hub_dms", "true"), ("discord_transcription", "true"), ("discord_transcribe_after", "true"),
+	]
 
 
 def test_the_recipients_of_the_bot_are_trusted_and_removed_from_the_menu(
@@ -334,7 +338,7 @@ def test_the_recipients_of_the_bot_are_trusted_and_removed_from_the_menu(
 	history.allow(Recipient(3, "bob"))
 	monkeypatch.setattr(SERVICE, "kept", history)
 	monkeypatch.setattr(i18n, "heard", "en")
-	discord = DiscordRows(QSystemTrayIcon(), lambda _setting, _on: None, after=False)
+	discord = DiscordRows(QSystemTrayIcon(), lambda _setting, _on: None, after=False, hub_dms=False)
 
 	def people() -> dict[str, list[Row]]:
 		assert discord.recipients.opening

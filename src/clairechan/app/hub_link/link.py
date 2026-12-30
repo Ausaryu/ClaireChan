@@ -16,7 +16,7 @@ from PySide6.QtCore import QObject, Signal
 from websockets.exceptions import WebSocketException
 
 from clairechan.app import loop
-from clairechan.app.hub_link import dictations, meetings
+from clairechan.app.hub_link import dictations, discord, meetings
 from clairechan.app.hub_link.explorer import locate_shown, reveal
 from clairechan.app.hub_link.remote_tools import RemoteTools
 from clairechan.app.sessions.remote import turns
@@ -140,6 +140,8 @@ class HubLink(QObject):
 			case to_runner.Branch() if self.pool:
 				# It starts Claude Code or Codex, which holds back nothing the hub asks meanwhile
 				loop.submit(self.branched(message, self.pool))
+			case to_runner.Browse():
+				loop.submit(discord.browse(message, self.send))
 			case _:
 				self.received.emit(message)
 
