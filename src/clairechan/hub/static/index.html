@@ -13,6 +13,7 @@
 	<link rel="stylesheet" href="/static/maps.css">
 	<link rel="stylesheet" href="/static/live.css">
 	<link rel="stylesheet" href="/static/tables.css">
+	<link rel="stylesheet" href="/static/xterm/xterm.css">
 	<script type="module" src="/static/js/main.js"></script>
 </head>
 <body>
@@ -92,6 +93,10 @@
 					<button class="icon small" id="tasks" type="button" aria-label="Background commands" title="Background commands" data-i18n-aria-label="tasks" data-i18n-title="tasks" hidden>
 						<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 10l3 2.5L7 15M12.5 15H16"/></svg>
 						<span data-i18n="tasks">Background commands</span>
+					</button>
+					<button class="icon small" id="shell" type="button" aria-label="Terminal" title="Terminal" data-i18n-aria-label="shell" data-i18n-title="shell" aria-pressed="false" hidden>
+						<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7l5 5-5 5M12 18h7"/></svg>
+						<span data-i18n="shell">Terminal</span>
 					</button>
 					<button class="icon small" id="session-messages" type="button" aria-label="Messages between sessions" title="Messages between sessions" data-i18n-aria-label="sessionMessages" data-i18n-title="sessionMessages" hidden>
 						<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h12v8H8l-3 3v-3H3zM18 9h3v8h-2v3l-3-3H9v-2"/></svg>
@@ -496,6 +501,20 @@
 				</aside>
 			</div>
 		</main>
+		<aside class="side shell-panel" id="shell-panel" aria-label="Terminal" data-i18n-aria-label="shell" hidden>
+			<div class="shell-grip" id="shell-grip"></div>
+			<header class="bar side-head">
+				<h2 data-i18n="shell">Terminal</h2>
+				<button class="icon small" id="end-shell" type="button" aria-label="End the terminal" title="End the terminal" data-i18n-aria-label="endShell" data-i18n-title="endShell">
+					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13"/></svg>
+				</button>
+				<button class="icon small" id="close-shell" type="button" aria-label="Close" title="Close" data-i18n-aria-label="close" data-i18n-title="close">
+					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+				</button>
+			</header>
+			<div class="shell-screen" id="shell-screen"></div>
+			<div class="shell-keys" id="shell-keys"></div>
+		</aside>
 		<aside class="side" id="context" aria-labelledby="context-title" hidden>
 			<header class="bar side-head">
 				<h2 id="context-title" data-i18n="context">Context</h2>

@@ -21,6 +21,8 @@ class Terminal(Protocol):
 
 	def write(self, text: str, /) -> object: ...
 
+	def setwinsize(self, rows: int, cols: int, /) -> object: ...
+
 	def close(self, *, force: bool) -> None: ...
 
 
@@ -46,7 +48,7 @@ else:
 			self.decoder = codecs.getincrementaldecoder("utf-8")("replace")
 			self.closed, self.closing = False, threading.Lock()
 			self.master, slave = pty.openpty()
-			fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", lines, columns, 0, 0))
+			self.setwinsize(lines, columns)
 			try:
 				# `setsid` gives it the terminal: code run here between a fork and its program may freeze a process with threads
 				self.process = subprocess.Popen(
@@ -58,6 +60,9 @@ else:
 			finally:
 				os.close(slave)
 			self.pid = self.process.pid
+
+		def setwinsize(self, rows: int, cols: int) -> None:
+			fcntl.ioctl(self.master, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
 
 		def isalive(self) -> bool:
 			return self.process.poll() is None

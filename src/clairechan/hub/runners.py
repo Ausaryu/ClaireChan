@@ -21,6 +21,7 @@ from clairechan.hub import (
 	queues,
 	replies,
 	security,
+	shells,
 	sign_in,
 	to_client,
 	voice,
@@ -114,6 +115,8 @@ async def on_message(hub: Hub, name: str, message: to_hub.Frame) -> None:
 		case to_hub.Located() | to_hub.Matrix() | to_hub.Appearance() | to_hub.Agents():
 			if name == "pc":
 				await pc_messages.on_message(hub, message)
+		case to_hub.Shell():
+			await shells.printed(hub, message)
 		case to_hub.SignInStatus():
 			await sign_in.on_status(hub, name, message)
 		case to_hub.Accounts():
@@ -221,6 +224,7 @@ async def on_event(hub: Hub, runner: str, conversation_id: str, event: to_hub.Ev
 	await live_view.on_steps(hub, conversation.id, [{"kind": kind} | told])
 	await queues.follow_turn(hub, conversation.id, kind, runner, str(fields.get("text", "")))
 	await course.follow(hub, conversation.id, {"kind": kind} | told)
+	await shells.follow(hub, runner, conversation.id, event)
 
 
 async def on_context(hub: Hub, conversation_id: str, event: to_hub.Context) -> None:

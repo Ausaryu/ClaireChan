@@ -58,6 +58,21 @@
 				"title": "Choose",
 				"type": "object"
 			},
+			"Closed": {
+				"description": "Ends the terminal. ",
+				"properties": {
+					"kind": {
+						"enum": [
+							"close"
+						]
+					}
+				},
+				"required": [
+					"kind"
+				],
+				"title": "Closed",
+				"type": "object"
+			},
 			"Context": {
 				"description": "The user opened what fills the conversation's context. ",
 				"properties": {
@@ -314,6 +329,29 @@
 					"name"
 				],
 				"title": "NameMachine",
+				"type": "object"
+			},
+			"Opened": {
+				"description": "The page shows the terminal at this size: started if there is none, and all it printed told. ",
+				"properties": {
+					"columns": {
+						"type": "integer"
+					},
+					"kind": {
+						"enum": [
+							"open"
+						]
+					},
+					"lines": {
+						"type": "integer"
+					}
+				},
+				"required": [
+					"kind",
+					"lines",
+					"columns"
+				],
+				"title": "Opened",
 				"type": "object"
 			},
 			"Picture": {
@@ -602,6 +640,47 @@
 				"title": "SendNow",
 				"type": "object"
 			},
+			"Shell": {
+				"description": "The client's terminal of a conversation, whose output it is told once it shows it. ",
+				"properties": {
+					"asked": {
+						"anyOf": [
+							{
+								"$ref": "#/$defs/Opened"
+							},
+							{
+								"$ref": "#/$defs/Typed"
+							},
+							{
+								"$ref": "#/$defs/Closed"
+							}
+						],
+						"discriminator": {
+							"mapping": {
+								"close": "#/$defs/Closed",
+								"open": "#/$defs/Opened",
+								"type": "#/$defs/Typed"
+							},
+							"propertyName": "kind"
+						}
+					},
+					"conversation": {
+						"type": "string"
+					},
+					"kind": {
+						"enum": [
+							"shell"
+						]
+					}
+				},
+				"required": [
+					"kind",
+					"conversation",
+					"asked"
+				],
+				"title": "Shell",
+				"type": "object"
+			},
 			"SignIn": {
 				"properties": {
 					"code": {
@@ -672,6 +751,24 @@
 					"conversation"
 				],
 				"title": "Stop",
+				"type": "object"
+			},
+			"Typed": {
+				"properties": {
+					"kind": {
+						"enum": [
+							"type"
+						]
+					},
+					"text": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"kind",
+					"text"
+				],
+				"title": "Typed",
 				"type": "object"
 			},
 			"Unclear": {
@@ -814,6 +911,9 @@
 					"$ref": "#/$defs/SignIn"
 				},
 				{
+					"$ref": "#/$defs/Shell"
+				},
+				{
 					"$ref": "#/$defs/Prompt"
 				},
 				{
@@ -925,6 +1025,7 @@
 					"rotate": "#/$defs/Rotate",
 					"seen": "#/$defs/Seen",
 					"send_now": "#/$defs/SendNow",
+					"shell": "#/$defs/Shell",
 					"sign_in": "#/$defs/SignIn",
 					"speak": "#/$defs/Speak",
 					"stop": "#/$defs/Stop",
@@ -2449,6 +2550,34 @@
 				"title": "Queued",
 				"type": "object"
 			},
+			"Ran": {
+				"description": "What became of a command run as root: its exit code and the end of its output, or no code and why it did not run. ",
+				"properties": {
+					"code": {
+						"anyOf": [
+							{
+								"type": "integer"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"command": {
+						"type": "string"
+					},
+					"output": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"command",
+					"code",
+					"output"
+				],
+				"title": "Ran",
+				"type": "object"
+			},
 			"Received": {
 				"description": "The hub has this prompt or verdict of the client, which stops sending it again. ",
 				"properties": {
@@ -2540,6 +2669,67 @@
 					"runners"
 				],
 				"title": "Runners",
+				"type": "object"
+			},
+			"Shell": {
+				"description": "What the terminal of a conversation printed, `reset` when it is all of it, and whether it `ended`. ",
+				"properties": {
+					"conversation": {
+						"type": "string"
+					},
+					"ended": {
+						"default": false,
+						"type": "boolean"
+					},
+					"kind": {
+						"enum": [
+							"shell"
+						]
+					},
+					"ran": {
+						"anyOf": [
+							{
+								"$ref": "#/$defs/Ran"
+							},
+							{
+								"type": "null"
+							}
+						],
+						"default": null
+					},
+					"reset": {
+						"default": false,
+						"type": "boolean"
+					},
+					"text": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"kind",
+					"conversation",
+					"text"
+				],
+				"title": "Shell",
+				"type": "object"
+			},
+			"ShellAsked": {
+				"description": "The session opens the terminal of its conversation, or has a command wait for the user's password there. ",
+				"properties": {
+					"conversation": {
+						"type": "string"
+					},
+					"kind": {
+						"enum": [
+							"shell_asked"
+						]
+					}
+				},
+				"required": [
+					"kind",
+					"conversation"
+				],
+				"title": "ShellAsked",
 				"type": "object"
 			},
 			"SignInStatus": {
@@ -2878,6 +3068,12 @@
 					"$ref": "#/$defs/Located"
 				},
 				{
+					"$ref": "#/$defs/Shell"
+				},
+				{
+					"$ref": "#/$defs/ShellAsked"
+				},
+				{
 					"$ref": "#/$defs/Queue"
 				},
 				{
@@ -2956,6 +3152,8 @@
 					"queue": "#/$defs/Queue",
 					"received": "#/$defs/Received",
 					"runners": "#/$defs/Runners",
+					"shell": "#/$defs/Shell",
+					"shell_asked": "#/$defs/ShellAsked",
 					"sign_in_status": "#/$defs/SignInStatus",
 					"tables": "#/$defs/TableList",
 					"takeover": "#/$defs/Takeover",
@@ -4163,6 +4361,34 @@
 				"title": "Question",
 				"type": "object"
 			},
+			"Ran": {
+				"description": "What became of a command run as root: its exit code and the end of its output, or no code and why it did not run. ",
+				"properties": {
+					"code": {
+						"anyOf": [
+							{
+								"type": "integer"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"command": {
+						"type": "string"
+					},
+					"output": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"command",
+					"code",
+					"output"
+				],
+				"title": "Ran",
+				"type": "object"
+			},
 			"Reply": {
 				"properties": {
 					"images": {
@@ -4310,6 +4536,48 @@
 					"cut"
 				],
 				"title": "SessionSteps",
+				"type": "object"
+			},
+			"Shell": {
+				"description": "What the terminal of a conversation printed, `reset` when it is all of it, and whether it `ended`. ",
+				"properties": {
+					"conversation": {
+						"type": "string"
+					},
+					"ended": {
+						"default": false,
+						"type": "boolean"
+					},
+					"kind": {
+						"enum": [
+							"shell"
+						]
+					},
+					"ran": {
+						"anyOf": [
+							{
+								"$ref": "#/$defs/Ran"
+							},
+							{
+								"type": "null"
+							}
+						],
+						"default": null
+					},
+					"reset": {
+						"default": false,
+						"type": "boolean"
+					},
+					"text": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"kind",
+					"conversation",
+					"text"
+				],
+				"title": "Shell",
 				"type": "object"
 			},
 			"SignInStatus": {
@@ -4807,6 +5075,9 @@
 		"schema": {
 			"anyOf": [
 				{
+					"$ref": "#/$defs/Shell"
+				},
+				{
 					"$ref": "#/$defs/SignInStatus"
 				},
 				{
@@ -4893,6 +5164,7 @@
 					"mirror": "#/$defs/Mirror",
 					"own_sessions": "#/$defs/OwnSessions",
 					"session_steps": "#/$defs/SessionSteps",
+					"shell": "#/$defs/Shell",
 					"sign_in_status": "#/$defs/SignInStatus",
 					"taken": "#/$defs/Taken",
 					"tasks": "#/$defs/Tasks",
@@ -5040,6 +5312,21 @@
 					"images"
 				],
 				"title": "ChildPrompt",
+				"type": "object"
+			},
+			"Closed": {
+				"description": "Ends the terminal. ",
+				"properties": {
+					"kind": {
+						"enum": [
+							"close"
+						]
+					}
+				},
+				"required": [
+					"kind"
+				],
+				"title": "Closed",
 				"type": "object"
 			},
 			"Concluded": {
@@ -5653,6 +5940,29 @@
 				"title": "Model",
 				"type": "object"
 			},
+			"Opened": {
+				"description": "The page shows the terminal at this size: started if there is none, and all it printed told. ",
+				"properties": {
+					"columns": {
+						"type": "integer"
+					},
+					"kind": {
+						"enum": [
+							"open"
+						]
+					},
+					"lines": {
+						"type": "integer"
+					}
+				},
+				"required": [
+					"kind",
+					"lines",
+					"columns"
+				],
+				"title": "Opened",
+				"type": "object"
+			},
 			"Picture": {
 				"description": "A picture pasted into a prompt: its media type, and its bytes in base64. ",
 				"properties": {
@@ -5901,6 +6211,58 @@
 				"title": "Rotation",
 				"type": "object"
 			},
+			"Shell": {
+				"description": "What is asked of the conversation's terminal, which starts in `cwd`. ",
+				"properties": {
+					"asked": {
+						"anyOf": [
+							{
+								"anyOf": [
+									{
+										"$ref": "#/$defs/Opened"
+									},
+									{
+										"$ref": "#/$defs/Typed"
+									},
+									{
+										"$ref": "#/$defs/Closed"
+									}
+								],
+								"discriminator": {
+									"mapping": {
+										"close": "#/$defs/Closed",
+										"open": "#/$defs/Opened",
+										"type": "#/$defs/Typed"
+									},
+									"propertyName": "kind"
+								}
+							},
+							{
+								"$ref": "#/$defs/Sudo"
+							}
+						]
+					},
+					"conversation": {
+						"type": "string"
+					},
+					"cwd": {
+						"default": "",
+						"type": "string"
+					},
+					"kind": {
+						"enum": [
+							"shell"
+						]
+					}
+				},
+				"required": [
+					"kind",
+					"conversation",
+					"asked"
+				],
+				"title": "Shell",
+				"type": "object"
+			},
 			"SignIn": {
 				"description": "The hub asks this machine to start a fresh provider login, or forwards its single-use code. ",
 				"properties": {
@@ -5955,6 +6317,25 @@
 				"title": "Stop",
 				"type": "object"
 			},
+			"Sudo": {
+				"description": "The session has a command run as root, in a new terminal where the user types their password each time. ",
+				"properties": {
+					"command": {
+						"type": "string"
+					},
+					"kind": {
+						"enum": [
+							"sudo"
+						]
+					}
+				},
+				"required": [
+					"kind",
+					"command"
+				],
+				"title": "Sudo",
+				"type": "object"
+			},
 			"Tasks": {
 				"description": "A client asks for the background commands of the conversation, with the output of `task` when it names one. ",
 				"properties": {
@@ -6003,6 +6384,24 @@
 					"sound"
 				],
 				"title": "Transcribe",
+				"type": "object"
+			},
+			"Typed": {
+				"properties": {
+					"kind": {
+						"enum": [
+							"type"
+						]
+					},
+					"text": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"kind",
+					"text"
+				],
+				"title": "Typed",
 				"type": "object"
 			},
 			"Uncopy": {
@@ -6262,6 +6661,9 @@
 				},
 				{
 					"$ref": "#/$defs/ReadSession"
+				},
+				{
+					"$ref": "#/$defs/Shell"
 				}
 			],
 			"discriminator": {
@@ -6293,6 +6695,7 @@
 					"read_session": "#/$defs/ReadSession",
 					"rename": "#/$defs/Rename",
 					"reveal": "#/$defs/Reveal",
+					"shell": "#/$defs/Shell",
 					"sign_in": "#/$defs/SignIn",
 					"stop": "#/$defs/Stop",
 					"table_concluded": "#/$defs/Concluded",

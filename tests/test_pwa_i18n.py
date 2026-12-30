@@ -98,6 +98,8 @@ const save = (key, value) => { saved[key] = value; };
 const CONTEXT_KEY = "claire.context-choice";
 const ROOMY = { matches: true };
 let asked = 0;
+const placeShell = () => false;
+const hideShell = () => false;
 const refreshContext = () => { asked += 1; };
 const state = { current: "a", page: "", contextChoice: {} };
 const seen = [];

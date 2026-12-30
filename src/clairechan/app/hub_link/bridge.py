@@ -136,7 +136,7 @@ class HubBridge(QObject):
 				unqueue(self, conversation, key)
 			case to_runner.SignIn():
 				loop.submit(self.sign_ins.handle(message, self.core.pool, self.signed_in))
-			case to_runner.Prefer() | to_runner.Limits() | to_runner.ReadSession():
+			case to_runner.Prefer() | to_runner.Limits() | to_runner.ReadSession() | to_runner.Shell():
 				self.machine.on_message(message)
 			case to_runner.Tasks():
 				shell_tasks.answer(self, message)

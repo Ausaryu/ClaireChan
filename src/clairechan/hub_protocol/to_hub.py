@@ -13,6 +13,7 @@ from clairechan.hub_protocol.logins import Accounts, SignInStatus
 from clairechan.hub_protocol.matrix_tree import Theme
 from clairechan.hub_protocol.overview import OwnSessions, SessionSteps
 from clairechan.hub_protocol.receipts import Taken, Untaken
+from clairechan.hub_protocol.shell_asks import Ran
 from clairechan.hub_protocol.shell_tasks import Live, Tasks
 from clairechan.hub_protocol.spent import Tokens
 from clairechan.hub_protocol.to_runner import Copy, McpAnswer, McpServer, Picture
@@ -73,6 +74,15 @@ class Located(ToHub, tag="located"):
 	""" The paths of the items a client dropped into its page, or of the file it asked to see, which only the PC can tell. """
 	request: str
 	paths: list[str]
+
+
+class Shell(ToHub, tag="shell"):
+	""" What the terminal of a conversation printed, `reset` when it is all of it, and whether it `ended`. """
+	conversation: str
+	text: str
+	reset: bool = False
+	ended: bool = False
+	ran: Ran | None = None
 
 
 class VideoPiece(ToHub, tag="video_piece"):
@@ -271,7 +281,9 @@ class Died(Happened, tag="died"):
 
 
 # Constants
-Message = SignInStatus | Adopt | Copy | Uncopy | Mirror | Child | Located | Mcp | Matrix | Appearance | Agents | Accounts | Focus
+Message = (
+	Shell | SignInStatus | Adopt | Copy | Uncopy | Mirror | Child | Located | Mcp | Matrix | Appearance | Agents | Accounts | Focus
+)
 """ Every message of a runner but its events and the rest of `Frame`. The `copy` is the one the hub passes on to the PC as it is. """
 Events = (
 	Prompt | Session | Usage | Context | Limits | Waiting | Said | Tool | Result | Asked | Answered | Expired | Place
