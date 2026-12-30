@@ -86,8 +86,8 @@ def asked(tool: str, arguments: Arguments, name: str) -> tuple[str, int]:
 		case "send_channel":
 			channel = of_server(arguments)
 			return tr(
-				f"{name} wants to write on Discord in #{channel.name} of {channel.guild}{joined}",
-				f"{name} veut écrire sur Discord dans #{channel.name} de {channel.guild}{joined}",
+				f"{name} wants to write on Discord in {shown(channel)} of {channel.guild}{joined}",
+				f"{name} veut écrire sur Discord dans {shown(channel)} de {channel.guild}{joined}",
 			), 0
 		case _:
 			user, username = number(arguments, "user"), arguments.get("username") or ""
@@ -246,9 +246,7 @@ def addressee(arguments: Arguments) -> Recipient:
 
 def allowed(arguments: Arguments) -> Recipient:
 	""" The recipient whose exact id the call gives, alone or after their name as in `ada (123)`. """
-	value = arguments.get("user") or ""
-	named = re.fullmatch(r".+ \(([0-9]+)\)", value)
-	if recipient := SERVICE.history().recipient(number({"user": named[1] if named else value}, "user")):
+	if recipient := SERVICE.history().recipient(named(arguments, "user")):
 		return recipient
 	raise RefusedError(tr(
 		"This person is not an allowed recipient: ask the user, then use discord_allow_recipient.",
@@ -257,10 +255,30 @@ def allowed(arguments: Arguments) -> Recipient:
 
 
 def of_server(arguments: Arguments) -> Channel:
-	channel = SERVICE.history().channel(number(arguments, "channel"))
-	if channel and channel.guild_id:
+	""" The channel a message goes to, whose name the call gives beside its id, as `addressee` has it of a recipient. """
+	channel = SERVICE.history().channel(named(arguments, "channel"))
+	if not channel or not channel.guild_id:
+		raise RefusedError(tr("No server channel has this id: list them.", "Aucun salon de serveur n'a cet identifiant : liste-les."))
+	expected = f"{shown(channel)} ({channel.id})"
+	if arguments.get("channel") == expected:
 		return channel
-	raise RefusedError(tr("No server channel has this id: list them.", "Aucun salon de serveur n'a cet identifiant : liste-les."))
+	raise RefusedError(tr(f'Give `channel` as "{expected}".', f"Donne `channel` sous la forme « {expected} »."))
+
+
+def shown(channel: Channel) -> str:
+	""" The name of a channel as Discord writes it, that of a thread or a post being a title.
+
+	>>> shown(Channel(1, "Lab", 3, "general", "text", 0)), shown(Channel(2, "Lab", 3, "An idea", "public_thread", 1))
+	('#general', 'An idea')
+	"""
+	return channel.name if channel.parent else f"#{channel.name}"
+
+
+def named(arguments: Arguments, name: str) -> int:
+	""" An id given alone or after the name of what it is, as in `ada (123)`. """
+	value = arguments.get(name) or ""
+	after = re.fullmatch(r".+ \(([0-9]+)\)", value)
+	return number({name: after[1] if after else value}, name)
 
 
 def number(arguments: Arguments, name: str) -> int:

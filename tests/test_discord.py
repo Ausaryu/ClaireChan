@@ -29,6 +29,8 @@ MISSED: int = 250
 """ More messages than two pages hold. """
 TO_ADA: str = f"ada ({ADA})"
 """ Ada as `discord_send_dm` takes her. """
+IN_GENERAL: str = f"#general ({GENERAL})"
+""" The channel as `discord_send_channel` takes it. """
 
 
 # Functions
@@ -229,7 +231,7 @@ def test_a_private_message_asks_once_a_turn_and_each_time_with_a_file(server: Fa
 def test_a_message_in_a_channel_asks_the_user_each_time(server: FakeDiscord) -> None:
 	turn_on()
 	allow(ADA, "ada")
-	message: dict[str, str | None] = {"channel": str(GENERAL), "text": "Hello"}
+	message: dict[str, str | None] = {"channel": IN_GENERAL, "text": "Hello"}
 	for _ in range(2):
 		assert ask("discord_send_channel", **message) == "Claire wants to write on Discord in #general of Lab"
 		assert tool("discord_send_channel", **message).startswith("Sent as the message ")
@@ -241,9 +243,26 @@ def test_a_message_in_a_channel_asks_the_user_each_time(server: FakeDiscord) -> 
 	assert tool("discord_send_channel", **private) == "No server channel has this id: list them."
 
 
+def test_a_message_names_its_channel_beside_the_id_for_the_user_to_read_when_asked(server: FakeDiscord) -> None:
+	post = server.start_thread("An idea (1)", archived=False)
+	turn_on()
+	for named, expected in [
+		(str(GENERAL), IN_GENERAL), (f"#staff ({GENERAL})", IN_GENERAL), (f"An idea (1) ({GENERAL})", IN_GENERAL),
+		(str(post), f"An idea (1) ({post})"), (f"#general ({post})", f"An idea (1) ({post})"),
+	]:
+		assert ask("discord_send_channel", channel=named, text="Hello") is None
+		assert tool("discord_send_channel", channel=named, text="Hello") == f'Give `channel` as "{expected}".'
+	assert server.sent == []
+
+	there = f"An idea (1) ({post})"
+	assert ask("discord_send_channel", channel=there, text="Hello") == "Claire wants to write on Discord in An idea (1) of Lab"
+	assert tool("discord_send_channel", channel=there, text="Hello").startswith("Sent as the message ")
+	assert [message["text"] for message in read("discord_read_channel", channel=there)] == ["Hello"]
+
+
 def test_an_approved_call_goes_through_with_the_arguments_its_hook_hands_back(server: FakeDiscord) -> None:
 	turn_on()
-	message: dict[str, str | None] = {"channel": str(GENERAL), "text": "Hello"}
+	message: dict[str, str | None] = {"channel": IN_GENERAL, "text": "Hello"}
 	reason = ask("discord_send_channel", **message)
 	assert reason
 	answer: JsonDict = json.loads(hooks.tool_decision("ask", reason, dict(message)))
@@ -252,7 +271,7 @@ def test_an_approved_call_goes_through_with_the_arguments_its_hook_hands_back(se
 
 def test_no_more_than_ten_messages_leave_in_ten_minutes_even_after_a_restart(server: FakeDiscord) -> None:
 	turn_on()
-	message: dict[str, str | None] = {"channel": str(GENERAL), "text": "Hello"}
+	message: dict[str, str | None] = {"channel": IN_GENERAL, "text": "Hello"}
 	for _ in range(SENDS):
 		ask("discord_send_channel", **message)
 		tool("discord_send_channel", **message)

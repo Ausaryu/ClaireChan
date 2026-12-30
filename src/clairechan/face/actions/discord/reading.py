@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from clairechan.face.actions.discord.history import FOLDER, Attached, Message
-from clairechan.face.actions.discord.sending import Arguments, allowed, number, refusing
+from clairechan.face.actions.discord.sending import Arguments, allowed, named, number, refusing
 from clairechan.face.actions.discord.service import SERVICE, RefusedError
 from clairechan.face.actions.report import Answer, Picture
 from clairechan.i18n import tr
@@ -76,7 +76,7 @@ def channels(arguments: Arguments) -> str:
 
 @refusing
 def read_channel(arguments: Arguments) -> str:
-	return page(number(arguments, "channel"), arguments)
+	return page(named(arguments, "channel"), arguments)
 
 
 @refusing

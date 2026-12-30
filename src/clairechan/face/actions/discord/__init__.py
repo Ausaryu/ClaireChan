@@ -99,7 +99,13 @@ ACTIONS: list[Action] = [
 		name="discord_send_channel",
 		description=f"Sends a message from the user's bot in a channel or a thread of a Discord server, for all to read. {LIMIT}",
 		run=sending.send_channel,
-		parameters={"channel": CHANNEL, **MESSAGE},
+		parameters={
+			"channel": Parameter(
+				"Its name then its id, both from discord_channels, as in `#general (123)`, or `An idea (123)` for a thread or a post.",
+				required=True,
+			),
+			**MESSAGE,
+		},
 		threaded=True,
 	),
 	Action(
