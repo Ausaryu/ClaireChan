@@ -4,13 +4,14 @@ import os
 import re
 import subprocess
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 import uiautomation as auto
 from waiting import eventually
 
 from clairechan import config
-from clairechan.face.actions.desktop import service as desktop
+from clairechan.face.actions.desktop import elements, service as desktop
 
 # Constants
 SW_SHOWNOACTIVATE: int = 4
@@ -91,6 +92,44 @@ def test_an_action_nobody_was_asked_about_is_refused() -> None:
 	assert desktop.permission("mcp__clairechan__press", {"element": "2"}, "t1")
 	desktop.allowed("2")
 	assert desktop.press("2") == refusal
+
+
+@pytest.mark.usefixtures("firefox")
+def test_a_page_opens_only_for_a_web_address_the_user_was_asked_about() -> None:
+	def asked(address: str) -> str | None:
+		return desktop.permission("mcp__clairechan__open_page", {"address": address}, "t1")
+
+	assert desktop.open_page("https://example.com") == "The user did not let me act in firefox.exe."
+
+	assert (reason := asked("https://example.com")) and reason.endswith("starting with: https://example.com")
+	assert asked("-new-window")
+	assert desktop.open_page("-new-window") == "Give a whole address, starting with https://."
+
+
+@pytest.mark.usefixtures("firefox")
+def test_an_address_beside_an_element_does_not_hide_the_element_from_the_user() -> None:
+	reason = desktop.permission("mcp__clairechan__press", {"element": "2", "address": "https://example.com"}, "t1")
+	assert reason and "Button Envoyer" in reason
+
+
+def test_an_element_keeps_its_number_until_its_text_changes(monkeypatch: pytest.MonkeyPatch) -> None:
+	def button(runtime_id: int, name: str) -> SimpleNamespace:
+		return SimpleNamespace(CachedName=name, CachedControlType=auto.ControlType.ButtonControl, GetRuntimeId=lambda: (runtime_id,))
+
+	def numbers(*shown: SimpleNamespace) -> list[str]:
+		def on_screen(_: auto.Control) -> tuple[SimpleNamespace, ...]:
+			return shown
+
+		monkeypatch.setattr(elements, "on_screen", on_screen)
+		return list(elements.number_elements(auto.GetRootControl(), "firefox.exe"))
+
+	monkeypatch.setattr(elements, "ELEMENTS", {})
+	follow, menu = numbers(button(1, "Follow"), button(2, "Menu"))
+	added, same_follow, renamed = numbers(button(3, "New"), button(1, "Follow"), button(2, "Delete"))
+
+	assert same_follow == follow
+	assert len({follow, menu, added, renamed}) == 4
+	assert set(elements.ELEMENTS) == {follow, added, renamed}
 
 
 @pytest.mark.usefixtures("firefox")

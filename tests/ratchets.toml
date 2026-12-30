@@ -2,7 +2,6 @@
 "src/clairechan/app/core.py" = 421
 "src/clairechan/app/hub_link/bridge.py" = 359
 "src/clairechan/claude_code/stream.py" = 307
-"src/clairechan/face/actions/desktop/service.py" = 323
 "src/clairechan/face/avatar/__init__.py" = 522
 "src/clairechan/face/bubble/__init__.py" = 306
 "src/clairechan/face/markdown.py" = 384
@@ -18,7 +17,6 @@
 [Any]
 "src/clairechan/claude_code/transcripts.py" = 1
 "src/clairechan/conversations/permission.py" = 1
-"src/clairechan/face/actions/desktop/service.py" = 1
 "src/clairechan/face/actions/hidden/__init__.py" = 1
 "src/clairechan/face/avatar/__init__.py" = 1
 "src/clairechan/face/bubble/__init__.py" = 1

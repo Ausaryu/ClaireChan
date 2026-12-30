@@ -1,64 +1,42 @@
 """ The windows of the user's applications, read and used through UI Automation without ever taking the focus from a game.
 
-Pressing a button of Firefox and filling a classic Windows field leave the focus where it is.
-Any other action brings its window to the front, as UI Automation gives the application that right,
+Firefox and the classic Windows fields leave the focus where it is.
+An action in any other application brings its window to the front, as UI Automation gives the application that right,
 so it waits until the user is away from keyboard and mouse.
 """
 # Imports
 import ctypes
 import functools
-import itertools
+import re
+import subprocess
 import time
 from _ctypes import COMError
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from ctypes import windll, wintypes
-from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING
 
-import comtypes.client
+import psutil
 import uiautomation as auto
 from PySide6.QtGui import QImage
 
 from clairechan.conversations.permission import ACTING_TOOLS
 from clairechan.face.actions.desktop.consent import APPROVED, access, executable, question, usable
+from clairechan.face.actions.desktop.elements import ELEMENTS, Element, changes, listing, tabs
 from clairechan.face.actions.desktop.presence import full_screen, idle_s, window_pid
 from clairechan.face.actions.report import Picture
 from clairechan.i18n import tr
 from clairechan.paths import CAPTURES
 
-if TYPE_CHECKING:
-	from comtypes.gen.UIAutomationClient import IUIAutomation, IUIAutomationElement
-
 # Constants
 COM: ThreadPoolExecutor = ThreadPoolExecutor(max_workers=1, initializer=auto.InitializeUIAutomationInCurrentThread)
 """ UI Automation's objects only work on the thread that made them, so every call goes through this one. """
-ELEMENTS: dict[str, Element] = {}
-""" What the last `read_window` listed, by the number it gave. """
-NUMBERS: itertools.count[int] = itertools.count(1)
-""" Never gives a number twice: another conversation may read a window between the question and the action. """
 JUDGED: dict[str, tuple[str, str]] = {}
-""" The turn and the application of each number `permission` judged, without which `allowed` lets nothing be done. """
-CHROMIUM: str = "Chrome_WidgetWin_1"
-""" Window class of Chromium and Electron (Edge, VS Code, Discord), which build a page's elements once asked, in about 3 s. """
-AWAKE: set[int] = set()
-""" Processes already asked for their elements. """
-ASLEEP_BELOW: int = 50
-""" Fewer elements than this in a Chromium window means it has not built its page yet, which shows hundreds. """
-WAKE_S: float = 4.0
-WAKE_POLL_S: float = 0.5
-SHOWN: tuple[int, ...] = (auto.PropertyId.ControlTypeProperty, auto.PropertyId.NameProperty, auto.PropertyId.ValueValueProperty)
-""" Properties `read_window` lists, read in the same request as the elements: one call each would take seconds. """
-DESCENDANTS: int = 4
-""" `TreeScope_Descendants`. """
-LISTED_TYPES: frozenset[str] = frozenset({
-	"Button", "CheckBox", "ComboBox", "Edit", "Hyperlink", "ListItem", "MenuItem", "RadioButton", "TabItem", "TreeItem",
-})
-""" Types of element listed even without a name, as she may act on them. """
-MAX_LINES: int = 600
-MAX_TEXT: int = 200
-""" Letters of a name or a value kept in the listing. """
+""" The turn and the application of each element number or address `permission` judged, without which nothing is done. """
+FIREFOX: str = "firefox.exe"
+WEB_ADDRESS: re.Pattern[str] = re.compile(r"https?://\S+")
+""" What `open_page` takes, never an option of Firefox's command line nor a file of the PC. """
+TAB_WAIT_S: float = 3.0
 CAPTURE: Path = CAPTURES / "window.png"
 """ Where `look_window` draws a window. """
 QUIET_S: float = 3.0
@@ -73,16 +51,6 @@ PW_RENDERFULLCONTENT: int = 2
 
 
 # Classes
-@dataclass(frozen=True)
-class Element:
-	""" Something `read_window` listed, which `press` and `fill` act on by its number. """
-	control: auto.Control
-	app: str
-	""" File name of its application's program, in lower case. """
-	label: str
-	""" Its type, name and value, as listed. """
-
-
 class RefusedError(Exception):
 	""" Why she cannot do what the tool asks, told to the session as the tool's answer. """
 
@@ -123,10 +91,33 @@ def list_windows() -> str:
 @com
 def read_window(window: str) -> str:
 	control, app = open_window(window)
-	if control.ProcessId not in AWAKE and control.ClassName == CHROMIUM:
-		wake(control)
-	AWAKE.add(control.ProcessId)
 	return listing(control, app)
+
+
+@com
+def read_element(element: str) -> str:
+	control = listed(element).control
+	value = control.GetPattern(auto.PatternId.ValuePattern)
+	return value.Value if isinstance(value, auto.ValuePattern) and value.Value else control.Name
+
+
+@com
+def open_page(address: str) -> str:
+	if not WEB_ADDRESS.fullmatch(address):
+		raise RefusedError(tr("Give a whole address, starting with https://.", "Donne une adresse entière, qui commence par https://."))
+	approve(address, FIREFOX)
+	control, app = open_window(FIREFOX)
+	before = tabs(control)
+	program = psutil.Process(control.ProcessId).exe()
+	keeping_front(lambda: subprocess.run([program, "-url-background", address], check=True, timeout=10))
+
+	deadline = time.monotonic() + TAB_WAIT_S
+	while not (new := [tab for runtime_id, tab in tabs(control).items() if runtime_id not in before]):
+		if time.monotonic() > deadline:
+			raise RefusedError(tr("No new tab shows in its front window.", "Aucun nouvel onglet dans sa fenêtre de devant."))
+		time.sleep(0.1)
+	new[-1].GetLegacyIAccessiblePattern().DoDefaultAction(waitTime=0)
+	return changes(control.NativeWindowHandle, app)
 
 
 @com
@@ -144,9 +135,10 @@ def press(element: str) -> str:
 	found = allowed(element)
 	done = tr(f"Pressed {found.label}.", f"J'ai appuyé sur {found.label}.")
 	if found.control.FrameworkId == "Gecko":
-		found.control.GetLegacyIAccessiblePattern().DoDefaultAction()
-		return done
-	return in_front(lambda: press_now(found.control), done)
+		found.control.GetLegacyIAccessiblePattern().DoDefaultAction(waitTime=0)
+	else:
+		in_front(lambda: press_now(found.control))
+	return f"{done}\n{changes(found.window, found.app)}"
 
 
 @com
@@ -154,13 +146,17 @@ def fill(element: str, text: str) -> str:
 	found = allowed(element)
 	done = tr(f"Wrote into {found.label}.", f"J'ai écrit dans {found.label}.")
 	hwnd = found.control.NativeWindowHandle
+	value = found.control.GetPattern(auto.PatternId.ValuePattern)
 	if hwnd and (found.control.ClassName == "Edit" or found.control.ClassName.startswith("RichEdit")):
 		windll.user32.SendMessageW(hwnd, WM_SETTEXT, 0, text)
-		return done
-	value = found.control.GetPattern(auto.PatternId.ValuePattern)
-	if not isinstance(value, auto.ValuePattern):
+	elif not isinstance(value, auto.ValuePattern):
 		raise RefusedError(tr(f"{found.label} takes no text.", f"{found.label} ne prend pas de texte."))
-	return in_front(lambda: value.SetValue(text), done)
+	elif found.control.FrameworkId == "Gecko":
+		# UI Automation's own pattern takes the focus first, for the same write
+		found.control.GetLegacyIAccessiblePattern().SetValue(text, waitTime=0)
+	else:
+		in_front(lambda: value.SetValue(text))
+	return f"{done}\n{changes(found.window, found.app)}"
 
 
 def permission(tool: str, tool_input: dict[str, object], task: str, name: str = "Claire") -> str | None:
@@ -172,12 +168,16 @@ def permission(tool: str, tool_input: dict[str, object], task: str, name: str = 
 	"""
 	if tool not in ACTING_TOOLS:
 		return None
-	number = str(tool_input.get("element"))
-	if not (found := ELEMENTS.get(number)):
+	if tool.endswith("open_page"):
+		target = label = str(tool_input.get("address"))
+		app = FIREFOX
+	elif found := ELEMENTS.get(target := str(tool_input.get("element"))):
+		app, label = found.app, found.label
+	else:
 		return None
 
-	JUDGED[number] = task, found.app
-	return question(task, found.app, found.label, name)
+	JUDGED[target] = task, app
+	return question(task, app, label, name)
 
 
 def open_window(window: str) -> tuple[auto.Control, str]:
@@ -194,63 +194,6 @@ def open_window(window: str) -> tuple[auto.Control, str]:
 	if not open_to_her:
 		raise RefusedError(tr(f"The user did not open {app} to me.", f"L'utilisateur ne m'a pas ouvert {app}."))
 	return control, app
-
-
-def listing(control: auto.Control, app: str) -> str:
-	""" The window's title and its elements, numbered for `press` and `fill`. """
-	ELEMENTS.clear()
-	lines = [f"{control.Name} ({app})"]
-	for element in on_screen(control):
-		if len(ELEMENTS) == MAX_LINES:
-			lines.append(tr("And more, not listed.", "Et d'autres, non listés."))
-			break
-		if label := describe(element):
-			number = str(next(NUMBERS))
-			ELEMENTS[number] = Element(auto.Control(element=element), app, label)
-			lines.append(f"[{number}] {label}")
-	return "\n".join(lines)
-
-
-def wake(control: auto.Control) -> None:
-	""" Waits until a Chromium window that has not built its page yet has built it, `WAKE_S` at most. """
-	deadline = time.monotonic() + WAKE_S
-	first = previous = len(on_screen(control))
-	while first < ASLEEP_BELOW and time.monotonic() < deadline:
-		time.sleep(WAKE_POLL_S)
-		count = len(on_screen(control))
-		if count == previous > first:
-			return
-		previous = count
-
-
-def on_screen(control: auto.Control) -> list[IUIAutomationElement]:
-	""" The window's elements shown on screen, in tree order, with their properties of `SHOWN` already read. """
-	uia = automation()
-	request = uia.CreateCacheRequest()
-	for property_id in SHOWN:
-		request.AddProperty(property_id)
-	shown = uia.CreatePropertyCondition(auto.PropertyId.IsOffscreenProperty, value=False)
-	found = uia.ElementFromHandle(control.NativeWindowHandle).FindAllBuildCache(DESCENDANTS, shown, request)
-	return [found.GetElement(index) for index in range(found.Length)]
-
-
-@functools.cache
-def automation() -> IUIAutomation:
-	""" UI Automation's own interface, for the cached requests that `uiautomation` leaves out. """
-	comtypes.client.GetModule("UIAutomationCore.dll")
-	from comtypes.gen.UIAutomationClient import CUIAutomation, IUIAutomation
-	return comtypes.client.CreateObject(CUIAutomation, interface=IUIAutomation)
-
-
-def describe(element: IUIAutomationElement) -> str:
-	""" Its type, name and value as listed, empty for a container with nothing to say. """
-	kind = auto.ControlTypeNames[element.CachedControlType].removesuffix("Control")
-	name = element.CachedName.strip()[:MAX_TEXT]
-	value = element.GetCachedPropertyValue(auto.PropertyId.ValueValueProperty) if kind in ("Edit", "ComboBox") else ""
-	text = value[:MAX_TEXT] if isinstance(value, str) else ""
-	if not (name or text or kind in LISTED_TYPES):
-		return ""
-	return f'{kind} "{name}"' + (f' = "{text}"' if text else "")
 
 
 def draw(hwnd: int) -> QImage:
@@ -272,18 +215,26 @@ def draw(hwnd: int) -> QImage:
 
 def allowed(element: str) -> Element:
 	""" The element `read_window` listed under this number, for a call `permission` judged and the user accepted if they had to. """
-	judged = JUDGED.pop(element, None)
-	if not (found := ELEMENTS.get(element)):
-		raise RefusedError(tr("No element has this number: read the window again.", "Aucun élément n'a ce numéro, relis la fenêtre."))
-	if not judged or not usable(found.app):
-		app = found.app
-		raise RefusedError(tr(f"The user did not let me act in {app}.", f"L'utilisateur ne me laisse pas agir dans {app}."))
-
-	APPROVED.add(judged)
+	found = listed(element)
+	approve(element, found.app)
 	return found
 
 
-def in_front(act: Callable[[], object], done: str) -> str:
+def listed(element: str) -> Element:
+	if not (found := ELEMENTS.get(element)):
+		raise RefusedError(tr("No element has this number: read the window again.", "Aucun élément n'a ce numéro, relis la fenêtre."))
+	return found
+
+
+def approve(target: str, app: str) -> None:
+	""" Lets one action through on what `permission` judged, and records the yes that covers the rest of the turn. """
+	judged = JUDGED.pop(target, None)
+	if not judged or not usable(app):
+		raise RefusedError(tr(f"The user did not let me act in {app}.", f"L'utilisateur ne me laisse pas agir dans {app}."))
+	APPROVED.add(judged)
+
+
+def in_front(act: Callable[[], object]) -> None:
 	""" Does what brings a window to the front, then gives the user their window back.
 
 	It waits until they leave keyboard and mouse alone, with nothing full screen, in an application of the config, never a game.
@@ -291,19 +242,22 @@ def in_front(act: Callable[[], object], done: str) -> str:
 	deadline = time.monotonic() + QUIET_WAIT_S
 	while idle_s() < QUIET_S or full_screen() or not access(window_pid(windll.user32.GetForegroundWindow()))[1]:
 		if time.monotonic() > deadline:
-			return tr(
+			raise RefusedError(tr(
 				"Not done, so as not to disturb the user: they kept using the keyboard or mouse, "
 				"or were in a full screen application or one the config does not list, such as a game.",
 				"Pas fait, pour ne pas déranger l'utilisateur : il utilisait le clavier ou la souris, "
 				"ou était dans une application en plein écran ou absente de la config, comme un jeu.",
-			)
+			))
 		time.sleep(0.2)
+	keeping_front(act)
 
+
+def keeping_front(act: Callable[[], object]) -> None:
+	""" Gives the user their window back when the action has put another in front. """
 	previous = windll.user32.GetForegroundWindow()
 	act()
 	if windll.user32.GetForegroundWindow() != previous and (window := auto.ControlFromHandle(previous)):
 		window.SetFocus()
-	return done
 
 
 def press_now(control: auto.Control) -> None:

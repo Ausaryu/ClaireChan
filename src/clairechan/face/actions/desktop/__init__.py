@@ -10,7 +10,7 @@ from clairechan.face.actions.desktop import programs, service as desktop
 WINDOW: Parameter = Parameter(
 	"Its program's file name, such as firefox.exe, for its frontmost window, or its id from list_windows.", required=True,
 )
-ELEMENT: Parameter = Parameter("Its number from the last read_window.", kind="integer", required=True)
+ELEMENT: Parameter = Parameter("Its number, which it keeps while its text stays the same.", kind="integer", required=True)
 GROUP: Group = Group("desktop", "Programs and windows", remote=True)
 ACTIONS: list[Action] = [
 	Action(
@@ -41,8 +41,24 @@ ACTIONS: list[Action] = [
 		threaded=True,
 	),
 	Action(
+		name="read_element",
+		description="The whole text of an element, such as a field, which read_window cuts at 200 letters.",
+		run=lambda arguments: desktop.read_element(arguments["element"] or ""),
+		parameters={"element": ELEMENT},
+		threaded=True,
+	),
+	Action(
+		name="open_page",
+		description="Opens a web address in a new tab of the user's Firefox, and lists the page as read_window does. "
+		"The user is asked as for press.",
+		run=lambda arguments: desktop.open_page(arguments["address"] or ""),
+		parameters={"address": Parameter("The whole address, starting with https://.", required=True)},
+		threaded=True,
+	),
+	Action(
 		name="press",
-		description="Presses a button, link, tab or check box of a window, without a mouse. "
+		description="Presses a button, link, tab or check box of a window, without a mouse, and lists what it changed there, "
+		"so do not read the window again. "
 		"The user is asked by itself when they must be, so call it without asking them first.",
 		run=lambda arguments: desktop.press(arguments["element"] or ""),
 		parameters={"element": ELEMENT},
@@ -50,7 +66,7 @@ ACTIONS: list[Action] = [
 	),
 	Action(
 		name="fill",
-		description="Writes text into a field of a window, in place of what it holds, without a keyboard. "
+		description="Writes text into a field of a window, in place of what it holds, without a keyboard, and lists what it changed. "
 		"The user is asked as for press.",
 		run=lambda arguments: desktop.fill(arguments["element"] or "", arguments["text"] or ""),
 		parameters={"element": ELEMENT, "text": Parameter("What to write.", required=True)},
