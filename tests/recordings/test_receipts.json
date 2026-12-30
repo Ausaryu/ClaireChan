@@ -22,7 +22,7 @@
 		"hub runner>hub taken: {kind: str, prompts: [str]}"
 	],
 	"test_a_prompt_the_hub_sends_twice_is_read_once_and_one_an_agent_left_comes_again": [
-		"hub runner>hub accounts: {kind: str, names: [str]}",
+		"hub runner>hub accounts: {in_use: str, kind: str, names: [str]}",
 		"hub runner>hub event/asked: {conversation: str, event: {detail: {fields: [{code: bool, full: str, key: str, label: str, preview: str}], hidden: number, name: str, questions: [], server: str, subtitle: str, tool: str}, input: {file_path: str}, kind: str, request: str, tool: str}, kind: str}",
 		"hub runner>hub event/context: {conversation: str, event: {agents: [], categories: [{id: str, kind: str, name: str, tokens: number}], kind: str, mcp_deferred: [str], mcp_tools: [], model: str, used: number, window: number}, kind: str}",
 		"hub runner>hub event/died: {conversation: str, event: {kind: str}, kind: str}",
