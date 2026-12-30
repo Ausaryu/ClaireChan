@@ -2,24 +2,30 @@
 
 import { state } from "../state.js";
 import { $, element } from "../dom.js";
-import { moment, t } from "../i18n.js";
+import { t } from "../i18n.js";
 import { api, reason } from "../hub.js";
 import { showPage } from "../conversations.js";
 import { nameTab } from "../address.js";
 import { drawMessage } from "./message.js";
+import { watchFaces } from "./faces.js";
+import { showMembers } from "./members.js";
+import { byNewest, drawRooms, drawRow, label, threadsOf } from "./rooms.js";
 
-// The Discord page, which only reads: the channels the user's bot sees, or the messages of one, or those a search found.
+// The Discord page, which only reads: the conversations the user's bot sees, the messages of one or those a search found, and who reads it.
 // The PC keeps them all and answers each time, so that nothing shows while it is off but what the page already had
 
-/** @typedef {{ id: string, server: string, server_id: string, name: string, kind: string, parent: string, newest: string }} Room */
 /** @typedef {import("./message.js").Message} Message */
 
-const EPOCH_MS = 1_420_070_400_000;
 const PAGE = 50;
+/** The messages one person writes within this time of one another go under one name */
+const TOGETHER_S = 420;
+/** How wide the page is, in pixels, for the messages to stand beside the conversations, and the members beside both */
+const PAIR = 620;
+const WIDE = 900;
 /** @type {HTMLInputElement} */
 const FIELD = $("discord-words");
 
-/** @type {{ rooms: Room[], private: boolean, online: boolean } | null} */
+/** @type {import("./rooms.js").Listing | null} */
 let listing = null;
 /** @type {Message[]} */
 let messages = [];
@@ -30,23 +36,43 @@ let words = "";
 let aimed = "";
 let error = "";
 let asks = 0;
+/** Whether the members show, as the user last asked: null until then, which shows them where there is room */
+/** @type {boolean | null} */
+let peopled = null;
 /** @type {Map<string, HTMLElement>} The messages drawn, by all they show, so that a picture opened in one stays there */
 let drawn = new Map();
 
 export function wireDiscord() {
 	$("open-discord").onclick = () => showDiscord();
-	$("close-discord").onclick = () => {
-		if (words) search("");
-		else if (state.discord) showDiscord();
-		else showPage("", "leave");
+	$("close-discord").onclick = back;
+	$("discord-again").onclick = refresh;
+	$("discord-who").onclick = () => {
+		peopled = !peopleShow();
+		arrange(true);
 	};
-	$("discord-again").onclick = () => showDiscord(state.discord);
 	$("discord-search").onsubmit = (event) => {
 		event.preventDefault();
 		search(FIELD.value.trim());
 		FIELD.blur();
 	};
 	document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+	new ResizeObserver(() => arrange(false)).observe($("discord"));
+}
+
+const wide = () => $("discord").clientWidth >= WIDE;
+const alone = () => $("discord").clientWidth < PAIR;
+
+/** Whether the members may show: a conversation is read, and the PC knows how to tell them */
+const tellable = () => Boolean(state.discord && !words && listing?.members && state.runners.includes("pc"));
+const peopleShow = () => tellable() && (peopled ?? wide());
+
+function back() {
+	if (peopleShow() && !wide()) {
+		peopled = null;
+		arrange(false);
+	} else if (words) search("");
+	else if (state.discord && alone()) showDiscord();
+	else showPage("", "leave");
 }
 
 /**
@@ -57,6 +83,8 @@ export function wireDiscord() {
 export function showDiscord(room = "", message = "") {
 	state.discord = /^\d+$/.test(room) ? room : "";
 	aimed = message;
+	// Over the messages, the members of the last conversation would hide this one
+	if (!wide()) peopled = null;
 	showPage("discord");
 	search("");
 }
@@ -65,6 +93,7 @@ export function showDiscord(room = "", message = "") {
 export function refresh() {
 	if (state.page !== "discord") return;
 	error = "";
+	arrange(true);
 	if (words || aimed || messages.length > PAGE) list();
 	else ask();
 }
@@ -122,6 +151,22 @@ async function load(before = "") {
 	else if (before) body.scrollTop = body.scrollHeight - bottom;
 }
 
+/**
+ * Sets out what the width of the page has room for
+ * @param {boolean} again whether to ask for the members once more
+ */
+function arrange(again) {
+	const page = $("discord");
+	if (page.hidden) return;
+	const people = peopleShow();
+	page.classList.toggle("wide", wide());
+	page.classList.toggle("alone", alone());
+	page.classList.toggle("peopled", people);
+	$("discord-who").hidden = !tellable();
+	$("discord-who").setAttribute("aria-expanded", String(people));
+	if (people) showMembers(state.discord, again);
+}
+
 function draw() {
 	if (state.page !== "discord") return;
 	const room = listing?.rooms.find(({ id }) => id === state.discord);
@@ -130,67 +175,25 @@ function draw() {
 	nameTab();
 	const off = !state.runners.includes("pc");
 	$("discord-told").textContent = off ? t("discordPcOff") : error || (listing && !listing.online ? t("discordOffline") : "");
-	if (words) $("discord-body").replaceChildren(...drawFound());
-	else if (state.discord) $("discord-body").replaceChildren(...drawRoom());
-	else $("discord-body").replaceChildren(...drawList());
-}
-
-function drawList() {
-	if (!listing) return [];
-	const servers = new Map(listing.rooms.filter(({ server }) => server).map(({ server_id, server }) => [server_id, server]));
-	const sections = [...servers].map(([id, name]) => (
-		drawSection(name, listing.rooms.filter((room) => room.server_id === id && !threadOf(room)))
-	));
-	const alone = listing.rooms.filter(({ server }) => !server);
-	const letters = drawSection(t("discordPrivate"), alone);
-	if (!listing.private || !alone.length) letters.append(element("p", "live-note", t(listing.private ? "discordNoPrivate" : "discordPrivateOff")));
-	if (!servers.size) sections.push(element("p", "live-note", t("discordNoServer")));
-	return [...sections, letters];
-}
-
-/**
- * @param {string} name
- * @param {Room[]} rooms
- */
-function drawSection(name, rooms) {
-	const section = element("section", "discord-server");
-	section.append(element("h2", "", name), drawCards(rooms));
-	return section;
-}
-
-/** @param {Room[]} rooms */
-function drawCards(rooms) {
-	const cards = element("div", "table-cards");
-	cards.append(...rooms.map((room) => ({ room, last: newest(room) })).sort((a, b) => b.last - a.last).map(({ room, last }) => {
-		const threads = threadsOf(room).length;
-		const button = /** @type {HTMLButtonElement} */ (element("button", "table-open"));
-		button.type = "button";
-		button.onclick = () => showDiscord(room.id);
-		button.append(element("strong", "", label(room)), element("time", "", last ? moment(last) : ""));
-		if (threads) button.append(element("span", "table-names", t(room.kind === "forum" ? "discordPosts" : "discordThreads", threads)));
-		const card = element("div", "table-card");
-		card.append(button);
-		return card;
-	}));
-	return cards;
+	$("discord").classList.toggle("reading", Boolean(state.discord || words));
+	arrange(false);
+	if (listing) drawRooms(listing, state.discord, showDiscord);
+	const nodes = words ? drawFound() : state.discord ? drawRoom() : [element("p", "live-note", listing?.rooms.length ? t("discordPick") : "")];
+	$("discord-body").replaceChildren(...nodes);
 }
 
 function drawRoom() {
-	const room = listing?.rooms.find(({ id }) => id === state.discord);
-	const threads = room ? threadsOf(room) : [];
+	const rooms = listing?.rooms || [];
+	const forum = rooms.find(({ id, kind }) => id === state.discord && kind === "forum");
+	if (forum) {
+		const posts = byNewest(rooms, threadsOf(rooms, forum));
+		return posts.length ? posts.map((post) => drawRow(rooms, post, showDiscord)) : [element("p", "live-note", t("discordEmpty"))];
+	}
 	/** @type {HTMLElement[]} */
 	const nodes = [];
-	if (threads.length) {
-		const forum = room.kind === "forum";
-		const box = /** @type {HTMLDetailsElement} */ ($("discord-threads") || element("details", "discord-threads"));
-		if (!box.id) box.open = forum;
-		box.id = "discord-threads";
-		box.replaceChildren(element("summary", "", t(forum ? "discordPosts" : "discordThreads", threads.length)), drawCards(threads));
-		nodes.push(box);
-	}
 	if (more) nodes.push(action("discordOlder", () => load(messages[0].id)));
-	nodes.push(...messages.map(drawOne));
-	if (read && !messages.length && !threads.length) nodes.push(element("p", "live-note", t("discordEmpty")));
+	nodes.push(...messages.map((message, index) => drawOne(message, messages[index - 1])));
+	if (read && !messages.length) nodes.push(element("p", "live-note", t("discordEmpty")));
 	if (aimed) nodes.push(action("discordLatest", () => showDiscord(state.discord)));
 	return nodes;
 }
@@ -208,19 +211,30 @@ function drawFound() {
 	});
 	if (read && !messages.length) nodes.push(element("p", "live-note", t("discordNothing")));
 	if (more) nodes.push(action("discordOlder", () => load(messages[0].id)));
+	if (state.discord) {
+		nodes.push(action("discordSearch", () => {
+			state.discord = "";
+			search(words);
+		}));
+	}
 	return nodes;
 }
 
-/** @param {Message} message */
-function drawOne(message) {
+/**
+ * @param {Message} message
+ * @param {Message} [previous] the one shown just above it
+ */
+function drawOne(message, previous) {
 	const people = new Map(messages.map(({ author, name }) => [author, name]));
 	const rooms = new Map(listing?.rooms.map(({ id, name }) => [id, name]));
-	const answered = messages.find(({ id }) => id === message.reply_to)?.name || (message.reply_to === "0" ? "" : t("discordSomeone"));
-	const fresh = drawMessage(message, { people, rooms, answered });
+	const answered = message.quoted || messages.find(({ id }) => id === message.reply_to);
+	const follows = previous?.author === message.author && message.at - previous.at < TOGETHER_S && message.reply_to === "0";
+	const fresh = drawMessage(message, { people, rooms }, answered, follows);
 	fresh.classList.toggle("aimed", message.id === aimed);
 	const key = fresh.outerHTML;
 	const node = drawn.get(key) || fresh;
 	drawn.set(key, node);
+	if (node === fresh && listing?.members) watchFaces(node);
 	return node;
 }
 
@@ -229,26 +243,8 @@ function drawOne(message) {
  * @param {() => void} act
  */
 function action(word, act) {
-	const button = /** @type {HTMLButtonElement} */ (element("button", "live-action", t(word)));
+	const button = element("button", "live-action", t(word));
 	button.type = "button";
 	button.onclick = act;
 	return button;
-}
-
-/** @param {Room} room */
-const label = (room) => (room.server && !threadOf(room) ? `#${room.name}` : room.name);
-
-/** @param {Room} room */
-const threadOf = (room) => room.kind.endsWith("thread");
-
-/** @param {Room} room */
-const threadsOf = (room) => listing.rooms.filter((thread) => threadOf(thread) && thread.parent === room.id);
-
-/**
- * When something was last written in a channel or its threads, in seconds, which the id of a message tells
- * @param {Room} room
- */
-function newest(room) {
-	const last = Math.max(...[room, ...threadsOf(room)].map((each) => Number(BigInt(each.newest) >> 22n)));
-	return last && (last + EPOCH_MS) / 1000;
 }

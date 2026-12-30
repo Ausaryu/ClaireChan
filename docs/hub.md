@@ -235,13 +235,16 @@ The page's button with two people shows what was said in each meeting and the re
 
 ## Discord
 
-The page's button with a hash sign shows what [your Discord bot](configuration.md#your-discord-bot) reads: its servers, their channels, threads and forum posts, their messages and files, with a search in one channel or in all of them.
+The page's button with the Discord logo shows what [your Discord bot](configuration.md#your-discord-bot) reads: its servers, their channels, threads and forum posts, their messages and files, with a search in one channel or in all of them.
+The conversations are on the left: the posts of the forums you added in the Discord menu of the PC, every other channel folded under **Hidden channels**, then the private messages. Hidden there only keeps the list short: anyone who opens the page can unfold it, and a search in all of them covers it.
+The conversation you pick is in the middle, and those who can read it are on the right with their status. A phone shows one at a time, the people behind a button.
 
 - **It only reads.** Nothing is sent, edited or deleted from there.
 - **The PC keeps it all.** The hub asks it for each page and each file as you open them, and stores none. With the PC off, or the bot turned off, the page says so and shows nothing.
-- **Every paired device reads every channel the bot sees**, those reserved to a team included. To leave one out, deny the bot *View Channel* there.
+- **Every paired device reads every channel the bot sees**, those reserved to a team included, with the names, pictures and status of their members. To leave one out, deny the bot *View Channel* there.
+- **The people are those with *View Channel***, by their roles and the channel's own permissions. A list names 500 of them and counts the others. A status is read when you open the conversation or refresh it, not as it changes.
 - **Private messages are hidden** until you turn on *Private messages on the hub* in the Discord menu of the PC's tray, or `discord_hub_dms = true` in the config. They then show in a section of their own, with the allowed recipients only.
-- **What others wrote stays text**: a link is not clickable, and a file loads at a press only. A PNG, JPEG, GIF or WebP picture shows in the page and anything else is downloaded, 10 MB at most. The hub does not scan them: open only a file whose sender you trust.
+- **What others wrote cannot run or load anything**: their Markdown is shown, their HTML stays text, and a link opens apart, to a web address only. Look at where it leads before you press it. A file loads at a press only. A PNG, JPEG, GIF or WebP picture shows in the page and anything else is downloaded, 10 MB at most. The hub does not scan them: open only a file whose sender you trust.
 
 ## Live
 

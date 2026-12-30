@@ -3165,12 +3165,16 @@
 								"$ref": "#/$defs/Content"
 							},
 							{
+								"$ref": "#/$defs/Members"
+							},
+							{
 								"$ref": "#/$defs/Refused"
 							}
 						],
 						"discriminator": {
 							"mapping": {
 								"content": "#/$defs/Content",
+								"members": "#/$defs/Members",
 								"page": "#/$defs/Page",
 								"refused": "#/$defs/Refused",
 								"rooms": "#/$defs/Rooms"
@@ -3719,6 +3723,38 @@
 				"title": "Focus",
 				"type": "object"
 			},
+			"Group": {
+				"properties": {
+					"count": {
+						"type": "integer"
+					},
+					"kind": {
+						"enum": [
+							"members",
+							"offline",
+							"online",
+							"role"
+						]
+					},
+					"members": {
+						"items": {
+							"$ref": "#/$defs/Member"
+						},
+						"type": "array"
+					},
+					"name": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"kind",
+					"name",
+					"count",
+					"members"
+				],
+				"title": "Group",
+				"type": "object"
+			},
 			"Item": {
 				"description": "A group of actions or a server of the matrix, with its tools. ",
 				"properties": {
@@ -3948,6 +3984,51 @@
 					"answer"
 				],
 				"title": "McpAnswer",
+				"type": "object"
+			},
+			"Member": {
+				"properties": {
+					"bot": {
+						"type": "boolean"
+					},
+					"id": {
+						"type": "string"
+					},
+					"name": {
+						"type": "string"
+					},
+					"status": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"id",
+					"name",
+					"bot",
+					"status"
+				],
+				"title": "Member",
+				"type": "object"
+			},
+			"Members": {
+				"properties": {
+					"groups": {
+						"items": {
+							"$ref": "#/$defs/Group"
+						},
+						"type": "array"
+					},
+					"type": {
+						"enum": [
+							"members"
+						]
+					}
+				},
+				"required": [
+					"type",
+					"groups"
+				],
+				"title": "Members",
 				"type": "object"
 			},
 			"Met": {
@@ -4207,6 +4288,23 @@
 				"title": "Question",
 				"type": "object"
 			},
+			"Quoted": {
+				"description": "The start of the message another one replies to. ",
+				"properties": {
+					"name": {
+						"type": "string"
+					},
+					"text": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"name",
+					"text"
+				],
+				"title": "Quoted",
+				"type": "object"
+			},
 			"Ran": {
 				"description": "What became of a command run as root: its exit code and the end of its output, or no code and `why`. ",
 				"properties": {
@@ -4384,6 +4482,24 @@
 			},
 			"Rooms": {
 				"properties": {
+					"forums": {
+						"anyOf": [
+							{
+								"items": {
+									"type": "string"
+								},
+								"type": "array"
+							},
+							{
+								"type": "null"
+							}
+						],
+						"default": null
+					},
+					"members": {
+						"default": false,
+						"type": "boolean"
+					},
 					"online": {
 						"type": "boolean"
 					},
@@ -4966,6 +5082,17 @@
 					"name": {
 						"type": "string"
 					},
+					"quoted": {
+						"anyOf": [
+							{
+								"$ref": "#/$defs/Quoted"
+							},
+							{
+								"type": "null"
+							}
+						],
+						"default": null
+					},
 					"reply_to": {
 						"type": "string"
 					},
@@ -5304,11 +5431,19 @@
 							},
 							{
 								"$ref": "#/$defs/OpenFile"
+							},
+							{
+								"$ref": "#/$defs/ListMembers"
+							},
+							{
+								"$ref": "#/$defs/OpenAvatar"
 							}
 						],
 						"discriminator": {
 							"mapping": {
+								"list_members": "#/$defs/ListMembers",
 								"list_rooms": "#/$defs/ListRooms",
+								"open_avatar": "#/$defs/OpenAvatar",
 								"open_file": "#/$defs/OpenFile",
 								"read_room": "#/$defs/ReadRoom"
 							},
@@ -5865,6 +6000,25 @@
 				"title": "Limits",
 				"type": "object"
 			},
+			"ListMembers": {
+				"description": "Who can read a channel or a private conversation. ",
+				"properties": {
+					"room": {
+						"type": "integer"
+					},
+					"type": {
+						"enum": [
+							"list_members"
+						]
+					}
+				},
+				"required": [
+					"type",
+					"room"
+				],
+				"title": "ListMembers",
+				"type": "object"
+			},
 			"ListRooms": {
 				"description": "The servers' channels and threads, with the private conversations when the PC shows them. ",
 				"properties": {
@@ -6123,6 +6277,24 @@
 					"conversation"
 				],
 				"title": "Model",
+				"type": "object"
+			},
+			"OpenAvatar": {
+				"properties": {
+					"type": {
+						"enum": [
+							"open_avatar"
+						]
+					},
+					"user": {
+						"type": "integer"
+					}
+				},
+				"required": [
+					"type",
+					"user"
+				],
+				"title": "OpenAvatar",
 				"type": "object"
 			},
 			"OpenFile": {

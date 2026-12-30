@@ -15,13 +15,14 @@ from typing import override
 import aiohttp
 import discord
 
-from clairechan.face.actions.discord import posting
+from clairechan.face.actions.discord import audience, posting
 from clairechan.face.actions.discord.catching_up import Reader
 from clairechan.face.actions.discord.forum import on_discord, settings
 from clairechan.face.actions.discord.forum.agent import Agent
 from clairechan.face.actions.discord.history import Channel, History, Message, Recipient
 from clairechan.face.actions.discord.recording import Transcriptions
 from clairechan.face.actions.discord.service import RefusedError, State, unanswered
+from clairechan.hub_protocol.discord import Content, Members
 from clairechan.i18n import tr
 
 # Constants
@@ -218,6 +219,15 @@ class Bot(discord.Client):
 				voice=member.voice.channel.name if member.voice and member.voice.channel else "",
 			) for guild in self.guilds for member in guild.members if member.status is not discord.Status.offline
 		]
+
+	async def audience(self, room: Channel) -> Members:
+		""" Who can read a channel, or the two of a private conversation. """
+		if recipient := None if room.guild_id else self.history.recipient(room.parent):
+			return audience.of_private(self, recipient)
+		return await audience.of_channel(self, room)
+
+	async def avatar(self, user: int) -> Content:
+		return await audience.avatar(self, user)
 
 	async def forum(self, link: str) -> tuple[settings.Guild, settings.Forum]:
 		return await on_discord.forum_at(self, link)

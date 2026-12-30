@@ -1,29 +1,101 @@
-/* The Discord page: the channels, then the messages of one */
+/* The Discord page: the conversations, the messages of one, and who can read it. page.js says which stand side by side */
 
-.discord-search { flex: none; padding: 12px 16px 0; }
+/* The brand allows its logo in black or white only, never in a color of the page */
+svg.discord-logo { fill: #fff; stroke: none; }
+@media (prefers-color-scheme: light) { svg.discord-logo { fill: #000; } }
+.bar > .discord-logo { flex: none; width: 24px; height: 24px; margin-right: 4px; }
+#discord-who[hidden] { display: none; }
+
+#discord-told { flex: none; padding: 12px 16px 0; }
+#discord-told:empty { display: none; }
+.discord-panes {
+	flex: 1; min-height: 0; display: grid; grid-template: "rooms search" auto "rooms read" minmax(0, 1fr) / clamp(230px, 27%, 300px) minmax(0, 1fr);
+}
+.wide.peopled .discord-panes { grid-template: "rooms search people" auto "rooms read people" minmax(0, 1fr) / clamp(230px, 27%, 300px) minmax(0, 1fr) 220px; }
+.alone .discord-panes { grid-template: "search" auto "read" minmax(0, 1fr) / minmax(0, 1fr); }
+
+/* The servers and the private messages, each scrolling on its own */
+#discord-rooms { grid-area: rooms; display: flex; flex-direction: column; min-width: 0; min-height: 0; border-right: 1px solid var(--line); }
+.alone #discord-rooms { grid-area: read; border-right: 0; }
+.alone.reading #discord-rooms, .alone:not(.reading) #discord-body { display: none; }
+#discord-rooms > div, #discord-members { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+#discord-rooms > div { overflow: hidden auto; overscroll-behavior: contain; padding: 8px 8px 12px; }
+#discord-servers { flex: 1 1 0; min-height: 0; }
+#discord-letters { flex: 0 1 auto; max-height: 40%; border-top: 1px solid var(--line); }
+.alone #discord-letters { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+#discord-rooms h2, #discord-members h2 { margin: 0; padding: 10px 8px 6px; font: 700 0.85rem/1.3 var(--display); overflow-wrap: anywhere; }
+#discord-rooms .live-note, #discord-members .live-note { padding: 4px 8px; overflow-wrap: anywhere; }
+.discord-room, #discord-rooms summary { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 6px 8px; border-radius: 8px; cursor: pointer; }
+.discord-room { border: 0; background: none; color: var(--text); font: inherit; font-size: 0.9rem; text-align: left; }
+.discord-room:hover, #discord-rooms summary:hover { background: var(--raised); }
+.discord-room[aria-current] { background: var(--accent-soft); font-weight: 600; }
+.discord-room span, #discord-rooms summary span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.discord-room time, #discord-rooms small { flex: none; color: var(--muted); font-size: 0.75rem; font-weight: 400; font-variant-numeric: tabular-nums; }
+#discord-rooms summary { color: var(--muted); font-size: 0.85rem; font-weight: 600; list-style: none; }
+#discord-rooms summary::-webkit-details-marker { display: none; }
+#discord-rooms summary::before { content: ""; flex: none; width: 6px; height: 6px; margin: 0 2px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); }
+#discord-rooms [open] > summary::before { transform: rotate(45deg); }
+.discord-hidden { margin-top: 8px; }
+.discord-threads .discord-room { padding-left: 26px; }
+@media (pointer: coarse) { .discord-room, #discord-rooms summary { min-height: 44px; } }
+
+.discord-search { grid-area: search; min-width: 0; padding: 12px 16px; }
 .discord-search input {
-	display: block; width: 100%; max-width: 760px; min-height: 44px; margin: 0 auto; padding: 8px 14px; border: 1px solid var(--line); border-radius: 12px;
+	display: block; width: 100%; min-height: 40px; padding: 6px 14px; border: 1px solid var(--line); border-radius: 12px;
 	background: var(--raised); color: var(--text); font: inherit; font-size: 1rem; outline: none;
 }
 .discord-search input:focus { border-color: var(--accent); }
-#discord-told { flex: none; width: 100%; max-width: 760px; margin: 0 auto; padding: 12px 16px 0; }
-#discord-told:empty { display: none; }
-#discord .page-body > * { flex: none; width: 100%; max-width: 760px; margin: 0 auto; }
-#discord .page-body > .live-action { width: auto; min-height: 40px; }
-.discord-server { display: flex; flex-direction: column; gap: 8px; }
-.discord-server h2 { margin: 8px 0 0; font: 700 1rem/1.3 var(--display); overflow-wrap: anywhere; }
-#discord .table-open { min-height: 48px; align-items: center; }
-#discord .table-open .table-names { grid-column: 1 / -1; }
-.discord-threads summary { padding: 10px 0; font-weight: 600; cursor: pointer; }
-.discord-message { min-width: 0; padding: 4px 12px; border-left: 3px solid var(--line); border-radius: 2px; }
-.discord-message.aimed { border-color: var(--accent); background: var(--accent-soft); }
+
+#discord-body { grid-area: read; min-width: 0; gap: 0; padding: 0 0 calc(16px + env(safe-area-inset-bottom)); overflow-x: hidden; }
+#discord-body > * { flex: none; }
+#discord-body > .live-note { padding: 8px 16px; }
+#discord-body > .live-action { align-self: center; min-height: 40px; margin: 8px 16px; }
+#discord-body > .discord-room { padding: 8px 16px; border-radius: 0; }
+.discord-message { display: flex; gap: 12px; min-width: 0; padding: 10px 16px 2px; }
+.discord-message > div { flex: 1; min-width: 0; }
+.discord-message > div:first-child { padding-left: 48px; }
+.discord-message:has(> div:first-child) { padding-top: 2px; }
+.discord-message.aimed { background: var(--accent-soft); }
 .discord-message header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; color: var(--muted); font-size: 0.8rem; }
-.discord-message strong { color: var(--text); font-size: 0.92rem; overflow-wrap: anywhere; }
-.discord-bot { padding: 1px 6px; border-radius: 6px; background: var(--raised); font-size: 0.7rem; }
-.discord-reply { margin: 0; color: var(--muted); font-size: 0.8rem; overflow-wrap: anywhere; }
-.discord-text { margin: 3px 0 0; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.discord-message strong { min-width: 0; overflow-wrap: anywhere; }
+.discord-message header strong { color: var(--text); font-size: 0.92rem; }
+.discord-message small { color: var(--muted); font-size: 0.75rem; }
+.discord-bot { flex: none; padding: 1px 6px; border-radius: 6px; background: var(--raised); color: var(--muted); font-size: 0.7rem; }
+.discord-reply { margin: 0 0 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 0.8rem; }
+.discord-reply > span:first-child { font-weight: 600; }
+.discord-reply a { color: inherit; }
+.discord-text { padding: 0; border-radius: 0; }
+.discord-text blockquote + blockquote { margin-top: -8px; }
 .discord-file { margin-top: 8px; }
 .discord-file .live-action { max-width: 100%; min-height: 40px; text-align: left; overflow-wrap: anywhere; }
 .discord-file img { display: block; max-width: 100%; max-height: 70vh; border-radius: 10px; }
-.discord-found { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
-.discord-found > * { max-width: 100%; }
+.discord-found { padding-top: 10px; }
+.discord-found > .live-action { width: 100%; min-height: 36px; padding: 6px 16px 0 64px; border: 0; color: var(--accent-strong); text-align: left; overflow-wrap: anywhere; }
+.discord-found > .live-action:hover { text-decoration: underline; }
+.discord-found .discord-message { padding-top: 2px; }
+
+.discord-face {
+	flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; overflow: hidden;
+	background: var(--raised); color: var(--muted); font-size: 0.9rem; font-weight: 600;
+}
+.discord-face img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+/* Who can read the conversation, beside it where the page is wide, else over it */
+#discord-members {
+	display: none; grid-area: search / read / read / read; min-width: 0; padding: 8px 8px calc(16px + env(safe-area-inset-bottom));
+	overflow: hidden auto; overscroll-behavior: contain; border-left: 1px solid var(--line); background: var(--bg);
+}
+.peopled #discord-members { display: block; }
+.peopled:not(.wide) #discord-members { z-index: 1; justify-self: end; width: min(100%, 280px); }
+.wide #discord-members { grid-area: people; }
+.alone.peopled #discord-members { width: 100%; border-left: 0; }
+.alone.peopled :is(#discord-search, #discord-body) { visibility: hidden; }
+#discord-members ul { margin: 0; padding: 0; list-style: none; }
+#discord-members li { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 4px 8px; font-size: 0.9rem; }
+#discord-members li:has([data-status="offline"]) .discord-name { color: var(--muted); }
+#discord-members .discord-face { width: 32px; height: 32px; }
+.discord-status { align-self: flex-end; flex: none; width: 12px; height: 12px; margin: 0 0 -1px -20px; border: 2px solid var(--bg); border-radius: 50%; background: var(--muted); }
+.discord-status[data-status="online"] { background: var(--ok); }
+.discord-status[data-status="idle"] { background: oklch(0.78 0.15 80); }
+.discord-status[data-status="dnd"] { background: var(--danger); }
+.discord-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

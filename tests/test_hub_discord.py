@@ -11,12 +11,30 @@ from hub_clients import receive_until, runner, send
 
 from clairechan.hub import discord as service
 from clairechan.hub.store import Store
-from clairechan.hub_protocol.discord import Answer, Browse, Browsed, Content, File, ListRooms, OpenFile, Page, ReadRoom, Refused, Said
+from clairechan.hub_protocol.discord import (
+	Answer,
+	Browse,
+	Browsed,
+	Content,
+	File,
+	Group,
+	ListMembers,
+	ListRooms,
+	Member,
+	Members,
+	OpenAvatar,
+	OpenFile,
+	Page,
+	Quoted,
+	ReadRoom,
+	Refused,
+	Said,
+)
 
 # Constants
 SAID: Said = Said(
 	id="1234567890123456789", room="12", author="7", name="Ada", bot=False, text="<b>Hello</b>", at=1_790_000_000.5, edited=False,
-	reply_to="0", files=[File("9", "a.svg", 12, "image/svg+xml")],
+	reply_to="5", files=[File("9", "a.svg", 12, "image/svg+xml")], quoted=Quoted("Bob", "Hi"),
 )
 
 
@@ -30,7 +48,7 @@ def pool() -> Iterator[ThreadPoolExecutor]:
 def test_a_paired_device_alone_reads_what_the_pc_answers(store: Store, client: TestClient, pool: ThreadPoolExecutor) -> None:
 	phone, pc = store.pair("phone", "client"), store.pair("pc", "runner")
 	headers = {"Authorization": f"Bearer {phone}"}
-	for path in ("rooms", "messages", "file?message=1&file=2"):
+	for path in ("rooms", "messages", "file?message=1&file=2", "members?room=1", "avatar?user=1"):
 		address = f"/api/discord/{path}"
 		assert client.get(address).status_code == 401
 		assert client.get(address, headers={"Authorization": f"Bearer {pc}"}).status_code == 401
@@ -49,6 +67,12 @@ def test_a_paired_device_alone_reads_what_the_pc_answers(store: Store, client: T
 		assert asked == ReadRoom(12, 34, "hello")
 		assert page.json() == {"type": "page", "messages": [msgspec.to_builtins(SAID)], "more": True}
 		assert page.headers["cache-control"] == "no-store"
+		listed = Members([Group("online", "", 1, [Member("7", "Ada", bot=False, status="idle")])])
+		asked, members = read("members?room=12", listed)
+		assert (asked, members.json()) == (ListMembers(12), msgspec.to_builtins(listed))
+		assert members.headers["cache-control"] == "no-store"
+		asked, avatar = read("avatar?user=7", Content("image/png", b"face"))
+		assert (asked, avatar.content, avatar.headers["cache-control"]) == (OpenAvatar(7), b"face", "no-store")
 		asked, refused = read("rooms", Refused("The Discord bot is off on the PC."))
 		assert (asked, refused.status_code, refused.json()) == (ListRooms(), 409, {"error": "The Discord bot is off on the PC."})
 

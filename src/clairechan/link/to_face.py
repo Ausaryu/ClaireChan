@@ -6,7 +6,7 @@ import msgspec
 from stouputils.typing import JsonDict
 
 from clairechan.claude_code.hooks import Event
-from clairechan.hub_protocol.discord import ListRooms, OpenFile, ReadRoom
+from clairechan.hub_protocol.discord import ListMembers, ListRooms, OpenAvatar, OpenFile, ReadRoom
 from clairechan.hub_protocol.to_runner import Listed
 from clairechan.link import Reply
 
@@ -248,7 +248,7 @@ class RestartWanted(ToFace, tag="restart_wanted"):
 
 class Browse(ToFace, tag="browse"):
 	""" The hub's page reads what the Discord bot keeps, which her face answers as JSON. """
-	what: ListRooms | ReadRoom | OpenFile
+	what: ListRooms | ReadRoom | OpenFile | ListMembers | OpenAvatar
 	ask: int = 0
 
 

@@ -3,14 +3,18 @@
 import { element } from "../dom.js";
 import { moment, t } from "../i18n.js";
 import { api, reason } from "../hub.js";
+import { drawFace } from "./faces.js";
+import { drawLine, drawText } from "./text.js";
 
 // A message of a Discord server as the page draws it. Strangers wrote its text, its names and its files:
 // they only ever enter the page as text, or as a picture of a type that holds no script
 
 /** @typedef {{ id: string, name: string, size: number, type: string }} File */
+/** @typedef {{ name: string, text: string }} Quoted */
 /**
  * @typedef {{
  *   id: string, room: string, author: string, name: string, bot: boolean, text: string, at: number, edited: boolean, reply_to: string, files: File[],
+ *   quoted?: Quoted | null,
  * }} Message
  */
 
@@ -18,36 +22,40 @@ const PICTURES = ["image/png", "image/jpeg", "image/gif", "image/webp"];
 
 /**
  * @param {Message} message
- * @param {{ people: Map<string, string>, rooms: Map<string, string>, answered: string }} names the people and channels
- * by their ids, and who wrote the message it answers
+ * @param {import("./text.js").Names} names
+ * @param {Quoted | undefined} answered the message it answers, when it is known
+ * @param {boolean} follows whether it goes under the name of the message above it
  */
-export function drawMessage(message, { people, rooms, answered }) {
+export function drawMessage(message, names, answered, follows) {
 	const node = element("article", "discord-message");
+	const said = element("div");
 	node.dataset.message = message.id;
-	const header = element("header");
-	header.append(element("strong", "", message.name));
-	if (message.bot) header.append(element("span", "discord-bot", t("discordBot")));
-	header.append(element("time", "", moment(message.at)));
-	if (message.edited) header.append(element("span", "", t("discordEdited")));
-	if (answered) node.append(element("p", "discord-reply", t("discordReply", answered)));
-	node.append(header);
-	if (message.text) node.append(element("p", "discord-text", plain(message.text, people, rooms)));
-	node.append(...message.files.map((file) => drawFile(message.id, file)));
+	if (message.reply_to !== "0") said.append(drawQuote(answered, names));
+	if (follows) node.title = moment(message.at);
+	else {
+		const header = element("header");
+		header.append(element("strong", "", message.name));
+		if (message.bot) header.append(element("span", "discord-bot", t("discordBot")));
+		header.append(element("time", "", moment(message.at)));
+		node.append(drawFace(message.author, message.name));
+		said.append(header);
+	}
+	if (message.text) said.append(drawText(element("div", "msg discord-text"), message.text, names));
+	if (message.edited) said.append(element("small", "", t("discordEdited")));
+	said.append(...message.files.map((file) => drawFile(message.id, file)));
+	node.append(said);
 	return node;
 }
 
 /**
- * The text with the names of what Discord writes by its id
- * @param {string} text
- * @param {Map<string, string>} people
- * @param {Map<string, string>} rooms
+ * @param {Quoted | undefined} answered
+ * @param {import("./text.js").Names} names
  */
-function plain(text, people, rooms) {
-	return text
-		.replace(/<a?:(\w+):\d+>/g, ":$1:")
-		.replace(/<@!?(\d+)>/g, (_whole, id) => `@${people.get(id) || t("discordSomeone")}`)
-		.replace(/<#(\d+)>/g, (_whole, id) => `#${rooms.get(id) || t("discordSomewhere")}`)
-		.replace(/<t:(\d{1,11})(?::\w)?>/g, (_whole, seconds) => moment(Number(seconds)));
+function drawQuote(answered, names) {
+	const quote = element("p", "discord-reply");
+	if (!answered) quote.textContent = t("discordReplyLost");
+	else quote.append(element("span", "", t("discordReply", answered.name)), " ", drawLine(element("span"), answered.text, names));
+	return quote;
 }
 
 /**

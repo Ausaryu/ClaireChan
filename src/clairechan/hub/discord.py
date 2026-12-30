@@ -56,7 +56,7 @@ def add_discord(app: FastAPI, authorize: Callable[[HTTPConnection, str], Device 
 				return JSONResponse({"error": reason}, status_code=409, headers=PRIVATE)
 			case discord.Content(media=kind, data=data):
 				return Response(data, media_type=kind if kind in PICTURES else "application/octet-stream", headers=SAVED)
-			case discord.Rooms() | discord.Page():
+			case discord.Rooms() | discord.Page() | discord.Members():
 				return Response(msgspec.json.encode(told.answer), media_type="application/json", headers=PRIVATE)
 			case _:
 				assert_never(told.answer)
@@ -74,4 +74,12 @@ def add_discord(app: FastAPI, authorize: Callable[[HTTPConnection, str], Device 
 	@app.get("/api/discord/file")
 	async def file(connection: HTTPConnection, message: Id, file: Id) -> Response:
 		return await asked(connection, discord.OpenFile(message, file))
+
+	@app.get("/api/discord/members")
+	async def members(connection: HTTPConnection, room: Id) -> Response:
+		return await asked(connection, discord.ListMembers(room))
+
+	@app.get("/api/discord/avatar")
+	async def avatar(connection: HTTPConnection, user: Id) -> Response:
+		return await asked(connection, discord.OpenAvatar(user))
 

@@ -22,7 +22,12 @@ from clairechan.hub_protocol.discord import (
 	Browsed,
 	Content,
 	File,
+	Group,
+	ListMembers,
 	ListRooms,
+	Member,
+	Members,
+	OpenAvatar,
 	OpenFile,
 	Page,
 	ReadRoom,
@@ -34,16 +39,29 @@ from clairechan.hub_protocol.discord import (
 
 # Constants
 pytestmark: pytest.MarkDecorator = pytest.mark.browser
-HOSTILE: str = '<img src=x onerror="window.__hacked = 1"><script>window.__hacked = 1</script>'
+HOSTILE: str = '<img src=x onerror="window.hacked = 1"><script>window.hacked = 1</script>'
 """ What someone of a server may write, or name themself, a channel or a file. """
+TRAPS: str = "\n".join((
+	"![cat](https://evil.example/pixel.png) ![own](/api/images/0123456789abcdef0123456789abcdef.png)",
+	"[run](javascript:window.hacked=1) [data](data:text/html,<script>window.hacked=1</script>) \ue000",
+	f"[https://bank.example](https://evil.example/login) **{HOSTILE}**",
+	f"```html\n{HOSTILE}\n```",
+))
+MARKDOWN: str = "\n".join((
+	"# Rules", "**bold** *slanted* ~~gone~~ `<@7>` <@7> <https://example.org/a_b>", "- one", "- two", "",
+	"```js", ">>> <@7>", "```", ">>> first", "second",
+))
 FIRST: int = 1_440_000_000_000_000_000
 GENERAL, HELP, POST, HACKED, ADA = "11", "12", "13", "14", "15"
 SHOWN: str = """({
 	title: document.getElementById("discord-title").textContent, path: location.pathname, errors: window.__errors,
-	told: document.getElementById("discord-told").textContent, body: document.getElementById("discord-body").innerText,
+	told: document.getElementById("discord-told").textContent, body: document.querySelector(".discord-panes").innerText,
 	texts: [...document.querySelectorAll(".discord-text")].map((text) => text.textContent),
 	aimed: document.querySelector(".discord-message.aimed .discord-text")?.textContent ?? "",
-	hacked: window.__hacked ?? 0, foreign: document.querySelectorAll("#discord :is(script, iframe, a, img[src='x'])").length,
+	hacked: window.hacked ?? 0,
+	foreign: [...document.querySelectorAll("#discord :is(script, iframe, a, img)")].filter((each) => (each.tagName === "A"
+		? !/^https?:$/.test(each.protocol) || each.target !== "_blank" || each.rel !== "noopener noreferrer"
+		: !each.src?.startsWith("blob:"))).length,
 	wide: [...document.querySelectorAll("#discord, #discord *")].filter((each) => each.checkVisibility()
 		&& each.getBoundingClientRect().right > innerWidth + 1).map((each) => each.id || each.className),
 })"""
@@ -57,6 +75,8 @@ class FakePc:
 	def __init__(self, hub: Hub) -> None:
 		self.hub = hub
 		self.private = False
+		self.forums: list[str] | None = None
+		self.more: list[Room] = []
 		self.said: list[Said] = [message(number, GENERAL, f"Line {number}") for number in range(120)]
 		self.said += [
 			message(120, POST, "Answer for <@7> in <#11>", reply_to="5"),
@@ -83,7 +103,15 @@ class FakePc:
 					Room(HACKED, HOSTILE, "2", HOSTILE, "text", "0", self.said[121].id),
 				]
 				letters = [Room(ADA, "", "0", "ada", "dm", "0", self.said[122].id)] if self.private else []
-				return Rooms([*rooms, *letters], private=self.private, online=True)
+				return Rooms([*rooms, *letters, *self.more], private=self.private, online=True, members=True, forums=self.forums)
+			case ListMembers():
+				ada, bob = Member("7", "Ada", bot=False, status="dnd"), Member("8", HOSTILE, bot=False, status="offline")
+				claire = Member("9", "Claire", bot=True, status="online")
+				return Members([Group("role", HOSTILE, 1, [ada]), Group("online", "", 1, [claire]), Group("offline", "", 40, [bob])])
+			case OpenAvatar(user=7):
+				return Content("image/png", (STATIC / "icon-192.png").read_bytes())
+			case OpenAvatar():
+				return Refused("No picture.")
 			case ReadRoom(room=room, before=before, words=words):
 				found = [
 					said for said in self.said
@@ -127,8 +155,8 @@ def shown(page: Gestures) -> JsonDict:
 def click(page: Gestures, text: str) -> None:
 	""" Presses the button of the page that starts with `text`. """
 	script = f"""(() => {{
-		const buttons = [...document.querySelectorAll("#discord-body button")];
-		const found = buttons.find((each) => each.textContent.startsWith({json.dumps(text)}));
+		const buttons = [...document.querySelectorAll(".discord-panes button")];
+		const found = buttons.find((each) => each.checkVisibility() && each.textContent.startsWith({json.dumps(text)}));
 		found?.scrollIntoView({{ block: "center" }});
 		return found;
 	}})()"""
@@ -170,12 +198,35 @@ def test_a_channel_is_read_back_and_a_result_opens_it_there(
 		click(page, "Latest messages")
 		reads(page, "Line 70", "Line 119", 50)
 
-		page.press("document.getElementById('close-discord')")
-		eventually(lambda: shown(page)["path"] == "/discord", "the list")
-		click(page, "#help")
-		eventually(lambda: "Posts: 1" in str(shown(page)["body"]), "the posts")
+		if screen == "phone":
+			page.press("document.getElementById('close-discord')")
+			eventually(lambda: shown(page)["path"] == "/discord", "the list")
 		click(page, "How do I start?")
 		reads(page, "Answer for @Ada in #general", "Answer for @Ada in #general", 1)
+
+
+@pytest.mark.parametrize("screen", ["phone", "pc"])
+def test_the_list_shows_the_chosen_forums_and_folds_the_other_channels(
+	chrome: Devtools, store: Store, app: FastAPI, pc: FakePc, screen: str,
+) -> None:
+	pc.forums = [HELP]
+	rows = "[...document.querySelectorAll('#discord-rooms button')].filter((each) => each.checkVisibility()).map((each) => each.title)"
+	with on_hub(chrome, app, store, touch=screen == "phone", path="discord") as page:
+		eventually(lambda: page.run(rows) == ["How do I start?"], "the posts of the chosen forum alone")
+		page.press("document.querySelector('.discord-hidden > summary')")
+		eventually(lambda: page.run(rows) == ["How do I start?", "#general", f"#{HOSTILE}"], "every channel")
+		click(page, "#general")
+		reads(page, "Line 70", "Line 119", 50)
+
+	# The address of a hidden channel shows where it lies
+	with on_hub(chrome, app, store, touch=screen == "phone", path=f"discord/{GENERAL}") as page:
+		reads(page, "Line 70", "Line 119", 50)
+		assert page.run("document.querySelector('.discord-hidden').open")
+
+		pc.forums = []
+		page.run("document.dispatchEvent(new Event('visibilitychange'))")
+		note = "document.getElementById('discord-servers').textContent"
+		eventually(lambda: str(page.run(note)).startswith("No forum chosen."), "that no forum is chosen")
 
 
 def test_what_strangers_wrote_runs_nothing_and_their_pictures_show(chrome: Devtools, store: Store, app: FastAPI, pc: FakePc) -> None:
@@ -195,6 +246,80 @@ def test_what_strangers_wrote_runs_nothing_and_their_pictures_show(chrome: Devto
 		page.run("document.dispatchEvent(new Event('visibilitychange'))")
 		reads(page, HOSTILE, "One more", 2)
 		assert page.run(f"{picture}.checkVisibility()")
+
+
+def test_the_markdown_of_a_message_is_drawn_and_hostile_markdown_stays_text(
+	chrome: Devtools, store: Store, app: FastAPI, pc: FakePc,
+) -> None:
+	pc.said += [message(130, HACKED, TRAPS), message(131, HACKED, MARKDOWN)]
+	with on_hub(chrome, app, store, touch=True, path=f"discord/{HACKED}") as page:
+		eventually(lambda: page.run("document.querySelectorAll('.discord-text').length") == 3, "the messages")
+		shown(page)
+		trapped = "document.querySelectorAll('.discord-text')[1]"
+		text = str(page.run(f"{trapped}.textContent"))
+		assert "![cat](https://evil.example/pixel.png)" in text.replace("cat (evil.example)", "[cat](https://evil.example/pixel.png)")
+		assert "[run](javascript:window.hacked=1)" in text
+		assert "https://bank.example (evil.example)" in text, "a link that names another site tells where it goes"
+		assert HOSTILE in text
+		assert "\ue000" not in text
+		assert page.run(f"{trapped}.querySelectorAll('img, button.picture').length") == 0
+		assert page.run("""(() => {
+			const text = document.querySelectorAll(".discord-text")[2];
+			const read = (selector) => [...text.querySelectorAll(selector)].map((each) => each.textContent);
+			return ["h3", "strong", "em", "s", "p code", "a", "li", "pre", "blockquote"].map(read);
+		})()""") == [
+			["Rules"], ["bold"], ["slanted"], ["gone"], ["<@7>"], ["https://example.org/a_b"], ["one", "two"],
+			[">>> <@7>\n"], ["first", "second"],
+		]
+		assert "@Ada" in str(page.run("document.querySelectorAll('.discord-text')[2].textContent"))
+
+
+@pytest.mark.parametrize("screen", ["phone", "pc"])
+def test_who_reads_a_channel_shows_beside_it_or_over_it_on_a_phone(
+	chrome: Devtools, store: Store, app: FastAPI, pc: FakePc, screen: str,
+) -> None:
+	assert pc.said
+	panel = "document.getElementById('discord-members')"
+	with on_hub(chrome, app, store, touch=screen == "phone", path=f"discord/{GENERAL}") as page:
+		reads(page, "Line 70", "Line 119", 50)
+		if screen == "phone":
+			assert not page.run(f"{panel}.checkVisibility()")
+			page.press("document.getElementById('discord-who')")
+		else:
+			page.call("Emulation.setDeviceMetricsOverride", {"width": 1400, "height": 900, "deviceScaleFactor": 1, "mobile": False})
+		eventually(lambda: "(40)" in str(page.run(f"{panel}.innerText")), "the members")
+		assert page.run(f"[...{panel}.querySelectorAll('h2')].map((each) => each.textContent)") == [
+			f"{HOSTILE} (1)", "Online (1)", "Offline (40)",
+		]
+		assert page.run(f"[...{panel}.querySelectorAll('.discord-status')].map((each) => each.ariaLabel)") == [
+			"Do not disturb", "Online", "Offline",
+		]
+		assert "And 39 more" in str(page.run(f"{panel}.innerText"))
+		eventually(lambda: page.run(f"{panel}.querySelector('img')?.naturalWidth") == 192, "the picture of Ada")
+		assert page.run(f"{panel}.querySelectorAll('img').length") == 1, "the others keep their initial"
+		shown(page)
+		page.press("document.getElementById('close-discord')" if screen == "phone" else "document.getElementById('discord-who')")
+		eventually(lambda: not page.run(f"{panel}.checkVisibility()"), "the members to go")
+		assert shown(page)["path"] == f"/discord/{GENERAL}"
+
+
+@pytest.mark.parametrize("screen", ["phone", "pc"])
+def test_the_channels_and_the_private_messages_scroll_each_on_their_own(
+	chrome: Devtools, store: Store, app: FastAPI, pc: FakePc, screen: str,
+) -> None:
+	pc.private = True
+	pc.more = [Room(str(100 + number), "Lab", "1", f"channel-{number}", "text", "0", "0") for number in range(40)]
+	pc.more += [Room(str(200 + number), "", "0", f"friend-{number}", "dm", "0", "0") for number in range(40)]
+	with on_hub(chrome, app, store, touch=screen == "phone", path="discord") as page:
+		eventually(lambda: "friend-39" in str(shown(page)["body"]), "the list")
+		for zone, other in (("discord-servers", "discord-letters"), ("discord-letters", "discord-servers")):
+			assert page.run(f"""(() => {{
+				const [zone, other] = ["{zone}", "{other}"].map((id) => document.getElementById(id));
+				zone.scrollTop = 200;
+				const moved = [zone.scrollTop, other.scrollTop, document.scrollingElement.scrollTop];
+				zone.scrollTop = 0;
+				return moved;
+			}})()""") == [200, 0, 0]
 
 
 def test_the_page_tells_a_pc_that_is_off_and_private_messages_that_are_hidden(
