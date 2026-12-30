@@ -51,7 +51,8 @@ async def on_message(hub: Hub, machine: str, message: to_hub.Mcp | to_runner.Mcp
 			return
 		case to_hub.Mcp(server="maps"):
 			listed = tools.described(tools.TOOLS | table_tools.TOOLS | shells.TOOLS)
-			own = Server("clairechan-maps", listed, partial(call, hub, machine), table_tools.INSTRUCTIONS)
+			instructions = f"{shells.INSTRUCTIONS} {table_tools.INSTRUCTIONS}"
+			own = Server("clairechan-maps", listed, partial(call, hub, machine), instructions)
 			answer = await answer_rpc(own, message.request)
 		case to_hub.Mcp():
 			if await hand_to_pc(hub, machine, message):

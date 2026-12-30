@@ -101,6 +101,16 @@ def test_a_command_that_would_not_show_as_it_is_is_refused(client: TestClient, s
 		assert isinstance(answer, to_runner.McpAnswer) and json.loads(bytes(answer.answer))["result"]["isError"]
 
 
+def test_a_session_is_told_of_the_terminal_as_it_starts(client: TestClient, store: Store) -> None:
+	with runner(client, store.pair("server", "runner")) as server:
+		params = {"protocolVersion": "2025-06-18"}
+		send(server, to_hub.Mcp(call="c", request=msgspec.Raw(json.dumps({"id": 1, "method": "initialize", "params": params}).encode())))
+		answer = decoded(receive_until(server, "mcp_answer"))
+		assert isinstance(answer, to_runner.McpAnswer)
+		instructions = json.loads(bytes(answer.answer))["result"]["instructions"]
+		assert "terminal_sudo" in instructions and "round_table_propose" in instructions
+
+
 def test_a_session_opens_the_terminal_of_its_own_conversation(client: TestClient, store: Store) -> None:
 	mine, _other = store.create("Le site"), store.create("Le menu")
 	mine.runner = "server"
