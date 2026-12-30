@@ -1,6 +1,6 @@
 {
 	"test_a_conversation_of_the_server_goes_on_with_the_account_picked_resumed_on_claude_and_told_its_history_on_chatgpt": [
-		"hub runner>hub accounts: {in_use: str, kind: str, models: {plus: []}, names: [str]}",
+		"hub runner>hub accounts: {codex_in_use: str, in_use: str, kind: str, models: {plus: []}, names: [str]}",
 		"hub runner>hub event/context: {conversation: str, event: {agents: [], categories: [{id: str, kind: str, name: str, tokens: number}], kind: str, mcp_deferred: [], mcp_tools: [], model: str, used: number, window: number}, kind: str}",
 		"hub runner>hub event/context: {conversation: str, event: {agents: [], categories: [{id: str, kind: str, name: str, tokens: number}], kind: str, mcp_deferred: [str], mcp_tools: [], model: str, used: number, window: number}, kind: str}",
 		"hub runner>hub event/limits: {conversation: str, event: {account: str, allowed: bool, kind: str, used: {five_hour: number, seven_day: number}}, kind: str}",
@@ -38,7 +38,8 @@
 		"hub hub>client event/prompt: {conversation: str, event: {at: number, id: number, kind: str, prompt: str, text: str}, kind: str}",
 		"hub hub>client event/reply: {conversation: str, event: {at: number, id: number, kind: str, text: str}, kind: str}",
 		"hub hub>client event/said: {conversation: str, event: {at: number, id: number, kind: str, text: str}, kind: str}",
-		"hub hub>client hello: {accounts: {kind: str, names: [], preferred: str}, appearance: {}, busy: [], conversations: [{account: str, account_picked: bool, autocompact: number, child: str, cwd: str, effort: str, id: str, model: str, resume_at: number, reviewer: str, runner: str, session: str, title: str, top_at: number, updated: number}], kind: str, late: [], limits: {}, live: {}, machines: {}, matrix: null, protocol: number, queues: {}, renew: bool, runners: [], speech: bool, tables: [], voice: str, works: {}}",
+		"hub hub>client hello: {accounts: {kind: str, names: [], preferred: str}, appearance: {}, busy: [], conversations: [{account: str, account_picked: bool, autocompact: number, child: str, cwd: str, effort: str, id: str, model: str, resume_at: number, reviewer: str, runner: str, session: str, title: str, top_at: number, updated: number}], kind: str, late: [], limits: {}, live: {}, machines: {}, matrix: null, overview: {choices: {}, kind: str}, protocol: number, queues: {}, renew: bool, runners: [], speech: bool, tables: [], voice: str, works: {}}",
+		"hub hub>client overview: {awaiting: {c1: {since: number, why: str}}, choices: {}, kind: str}",
 		"hub hub>client queue: {busy: bool, conversation: str, items: [], kind: str, late: bool}",
 		"hub hub>client queue: {busy: bool, conversation: str, items: [{at: number, id: number, images: [], prompt: str, state: str, text: str, why: str}], kind: str, late: bool}",
 		"hub hub>client runners: {kind: str, runners: [str]}",
@@ -92,7 +93,8 @@
 		"hub hub>client conversation: {account: str, account_picked: bool, autocompact: number, child: str, cwd: str, effort: str, id: str, kind: str, model: str, resume_at: number, reviewer: str, runner: str, session: str, title: str, top_at: number, updated: number}",
 		"hub hub>client event/prompt: {conversation: str, event: {at: number, id: number, kind: str, prompt: str, text: str}, kind: str}",
 		"hub hub>client event/reply: {conversation: str, event: {at: number, id: number, kind: str, text: str}, kind: str}",
-		"hub hub>client hello: {accounts: {kind: str, names: [], preferred: str}, appearance: {}, busy: [], conversations: [{account: str, account_picked: bool, autocompact: number, child: str, cwd: str, effort: str, id: str, model: str, resume_at: number, reviewer: str, runner: str, session: str, title: str, top_at: number, updated: number}], kind: str, late: [], limits: {}, live: {}, machines: {}, matrix: null, protocol: number, queues: {}, renew: bool, runners: [], speech: bool, tables: [], voice: str, works: {}}",
+		"hub hub>client hello: {accounts: {kind: str, names: [], preferred: str}, appearance: {}, busy: [], conversations: [{account: str, account_picked: bool, autocompact: number, child: str, cwd: str, effort: str, id: str, model: str, resume_at: number, reviewer: str, runner: str, session: str, title: str, top_at: number, updated: number}], kind: str, late: [], limits: {}, live: {}, machines: {}, matrix: null, overview: {choices: {}, kind: str}, protocol: number, queues: {}, renew: bool, runners: [], speech: bool, tables: [], voice: str, works: {}}",
+		"hub hub>client overview: {awaiting: {c1: {since: number, why: str}}, choices: {}, kind: str}",
 		"hub hub>client queue: {busy: bool, conversation: str, items: [], kind: str, late: bool}",
 		"hub hub>client runners: {kind: str, runners: [str]}",
 		"hub hub>runner conversation: {account: str, account_picked: bool, autocompact: number, child: str, cwd: str, effort: str, id: str, kind: str, model: str, resume_at: number, reviewer: str, runner: str, session: str, title: str, top_at: number, updated: number}",

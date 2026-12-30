@@ -12,6 +12,7 @@ declare namespace Protocol {
 			models?: { [key: string]: { [key: string]: string[] } };
 			versions?: { [key: string]: { [key: string]: string } };
 			in_use?: { [key: string]: string };
+			codex_in_use?: { [key: string]: string };
 			rotation?: Rotation | null;
 			logins?: { [key: string]: { [key: string]: string } };
 			terminals?: { [key: string]: { [key: string]: boolean } };
@@ -22,6 +23,16 @@ declare namespace Protocol {
 			op: "add";
 			idea: Idea;
 			index?: number;
+		}
+		/** Something about the accounts the clients word in their own language, also sent as a notification. */
+		interface Alert {
+			kind: "alert";
+			what: "account" | "free" | "full";
+			account: string;
+			left?: string;
+			machine?: string;
+			window?: string;
+			used?: number;
 		}
 		/** Her name and face. */
 		interface Appearance {
@@ -34,6 +45,11 @@ declare namespace Protocol {
 			name: string;
 			type: string;
 			size: number;
+		}
+		/** A conversation that waits for the user. */
+		interface Awaiting {
+			why: "asked" | "failed" | "reply";
+			since: number;
 		}
 		/** A part of what fills a context. */
 		interface Category {
@@ -61,6 +77,12 @@ declare namespace Protocol {
 			account_picked?: boolean;
 			top_at?: number;
 			rewritten?: boolean;
+		}
+		/** What the user chose for every machine. */
+		interface Choices {
+			tell_account?: boolean;
+			tell_quota?: boolean;
+			resume?: boolean;
 		}
 		/** A comment on an idea. */
 		interface Comment {
@@ -153,6 +175,7 @@ declare namespace Protocol {
 			live: { [key: string]: Live };
 			works: { [key: string]: Work };
 			tables: TableEntry[];
+			overview: Overview;
 			renew?: boolean;
 		}
 		/** An idea of a map, its fields empty for the look the page gives it by default. */
@@ -277,6 +300,22 @@ declare namespace Protocol {
 			parent: string;
 			index?: number;
 		}
+		/** All of it, as the clients are told it each time it changes. */
+		interface Overview {
+			kind: "overview";
+			sessions?: { [key: string]: OwnSession[] };
+			awaiting?: { [key: string]: Awaiting };
+			choices?: Choices;
+		}
+		/** A session the user started by hand in a terminal or an editor. */
+		interface OwnSession {
+			id: string;
+			title: string;
+			state: "busy" | "ended" | "idle" | "waiting";
+			since: number;
+			cwd?: string;
+			engine?: "claude" | "codex";
+		}
 		/** An entry of the list a session keeps of what it set out to do. */
 		interface Planned {
 			subject: string;
@@ -399,13 +438,23 @@ declare namespace Protocol {
 			text: string;
 			more: boolean;
 		}
-		type Message = Hello | Changed | Deleted | Usage | Context | Voice | Located | Queue | Received | Runners | SignInStatus | Accounts | Machines | Matrix | Appearance | Takeover | Event | Writing | Maps | MapChanged | TableList | Working | Dismissed | Error;
+		type Message = Hello | Changed | Deleted | Usage | Context | Voice | Located | Queue | Received | Runners | SignInStatus | Accounts | Machines | Matrix | Appearance | Takeover | Event | Writing | Maps | MapChanged | TableList | Working | Dismissed | Error | Overview | Alert;
 	}
 	namespace FromClient {
 		/** The user has the commands the running turn waits for go on in the background, and what waits for the turn go to it. */
 		interface Background {
 			kind: "background";
 			conversation: string;
+		}
+		/** What the user chose for every machine. */
+		interface Choices {
+			tell_account?: boolean;
+			tell_quota?: boolean;
+			resume?: boolean;
+		}
+		interface Choose {
+			kind: "choose";
+			choices: Choices;
 		}
 		/** The user opened what fills the conversation's context. */
 		interface Context {
@@ -537,6 +586,11 @@ declare namespace Protocol {
 			next?: "room" | "weekly";
 			terminals?: boolean;
 		}
+		/** The user reads the conversation, which then waits for them no more unless it asks something. */
+		interface Seen {
+			kind: "seen";
+			conversation: string;
+		}
 		/** The user had what waits for the running turn go at once, which interrupts it. */
 		interface SendNow {
 			kind: "send_now";
@@ -592,7 +646,7 @@ declare namespace Protocol {
 			map?: string;
 			idea?: string;
 		}
-		type Message = SignIn | Prompt | Speak | Follow | Unqueue | Verdict | Voice | Limits | Locate | Reveal | MatrixSet | Prefer | Rotate | NameMachine | Stop | SendNow | Background | Delete | Rename | Pin | Move | Context | Unclear | Model | Resume | Promote | Work | Dismiss;
+		type Message = SignIn | Prompt | Speak | Follow | Unqueue | Verdict | Voice | Limits | Locate | Reveal | MatrixSet | Prefer | Rotate | NameMachine | Seen | Choose | Stop | SendNow | Background | Delete | Rename | Pin | Move | Context | Unclear | Model | Resume | Promote | Work | Dismiss;
 	}
 	namespace RoundTables {
 		interface Act {

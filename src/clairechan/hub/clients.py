@@ -55,8 +55,7 @@ async def serve(hub: Hub, socket: WebSocket, device: Device | None = None) -> No
 	try:
 		renew = bool(device and hub.store.lifetime and time.time() - device.issued > RENEW_S)
 		await socket.send_text(to_client.encode(msgspec.structs.replace(hub.hello(), renew=renew)))
-		if hub.limits_due():
-			await ask_limits(hub)
+		await hub.glance.alerts.refresh(due=True)
 		while True:
 			try:
 				message = from_client.DECODER.decode(await socket.receive_text())
@@ -94,7 +93,9 @@ async def on_message(hub: Hub, socket: WebSocket, message: from_client.Message) 
 			if "pc" in hub.runners and (not conversation_id or speakable(hub, conversation_id)):
 				await hub.send_runner("pc", to_runner.Focus(conversation=conversation_id))
 		case from_client.Limits():
-			await ask_limits(hub)
+			await hub.glance.alerts.refresh()
+		case from_client.Seen() | from_client.Choose():
+			await hub.glance.on_message(message)
 		case from_client.Locate():
 			await locate(hub, message)
 		case from_client.Reveal(path=path):
@@ -119,12 +120,6 @@ async def on_message(hub: Hub, socket: WebSocket, message: from_client.Message) 
 				await on_conversation(hub, conversation, message)
 		case _:
 			assert_never(message)
-
-
-async def ask_limits(hub: Hub) -> None:
-	""" Has each connected machine read the plan limits of its accounts again. """
-	for runner in list(hub.runners):
-		await hub.send_runner(runner, to_runner.Limits())
 
 
 async def acknowledge(socket: WebSocket, message_id: str, conversation_id: str) -> None:
@@ -165,6 +160,7 @@ async def on_conversation(hub: Hub, conversation: Conversation, message: from_cl
 		case from_client.Delete():
 			await hub.tell_runner(conversation, to_runner.Forget(conversation=conversation.id))
 			drop(hub, conversation.id)
+			await hub.glance.wait(conversation.id, None)
 			hub.store.delete(conversation.id)
 			await hub.copying.delete(conversation.id)
 			await hub.broadcast(to_runner.Deleted(conversation=conversation.id))

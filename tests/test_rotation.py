@@ -16,6 +16,7 @@ import clairechan.engines.process as process_module
 from clairechan.conversations.accounts import Account, Pool
 from clairechan.conversations.rotation import Reading, Rotation, Seat, moved
 from clairechan.hub.store import Store
+from clairechan.hub_protocol import to_hub
 from clairechan.runner import limits, shell_tasks
 from clairechan.runner.client import Runner
 
@@ -97,6 +98,39 @@ def test_an_account_picked_on_the_hub_is_used_until_it_is_full_and_told_again_ch
 	pool.rotation = Rotation(on=False)
 	assert not pool.rotate()
 	assert (pool.seated("pro"), pool.choose("max").name) == ("pro", "max")
+
+
+def test_the_chatgpt_accounts_change_by_the_same_rules_on_their_own() -> None:
+	pool = Pool([Account("pro"), Account("plus", engine="codex"), Account("team", engine="codex")])
+	assert not pool.rotate(), "the first seats given are no move"
+	assert (pool.seat.account, pool.codex_seat.account, pool.seated("team")) == ("pro", "plus", "plus")
+	pool.update("plus", {"five_hour": 0.95}, {}, allowed=True)
+	pool.update("team", {"five_hour": 0.1}, {}, allowed=True)
+	assert pool.rotate()
+	assert (pool.seat.account, pool.seated("plus"), pool.seated("pro")) == ("pro", "team", "pro")
+
+	pool.prefer("plus", picked=True)
+	assert (pool.codex_seat.account, pool.seat.account) == ("plus", "pro")
+
+
+def test_a_turn_a_chatgpt_account_refused_may_go_on_at_once_when_another_has_room(
+	tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+	monkeypatch.setattr(limits, "SEAT", tmp_path / "seat.json")
+	later = int(time.time()) + 3000
+	refused = to_hub.Failed("Usage limit reached.", retry_at=later)
+
+	async def scenario(*names: str) -> int:
+		runner = Runner("server", "", Pool([Account(name, tmp_path / name, engine="codex") for name in names]))
+		runner.socket = Hub()
+		for name in names:
+			runner.pool.update(name, {"five_hour": 0.5}, {}, allowed=True)
+		limits.rotate(runner)
+		return limits.sooner(runner, runner.pool.accounts[0], "c1", refused).retry_at
+
+	assert asyncio.run(scenario("plus")) == later
+	assert asyncio.run(scenario("plus", "team")) <= time.time()
+	assert (tmp_path / "seat_codex.json").exists()
 
 
 def test_a_conversation_follows_the_rotation_between_two_turns_and_keeps_an_account_its_commands_still_run_on(

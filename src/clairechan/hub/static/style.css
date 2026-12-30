@@ -293,6 +293,18 @@ button:not(:disabled):active { transform: scale(0.97); }
 .section-head > .section-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .section-head .busy, .section-head .count, .section-head .unread { text-transform: none; letter-spacing: 0; font-weight: 500; }
 .section-head .unread { font-weight: 700; }
+/* What the hub tells of the accounts, over any page */
+.toast {
+	position: fixed; z-index: 30; width: max-content; top: calc(12px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); max-width: min(92vw, 520px);
+	padding: 10px 16px; border: 1px solid var(--accent); border-radius: 14px; background: var(--panel); color: var(--text); font-size: 0.88rem;
+	box-shadow: 0 6px 24px rgb(0 0 0 / 0.25); cursor: pointer;
+}
+/* What waits for the user, over the conversations: its reason ends each row */
+.awaiting { display: flex; flex: none; flex-direction: column; max-height: min(30%, 14rem); overflow-y: auto; scrollbar-width: thin; }
+.awaiting[hidden] { display: none; }
+.awaiting .why { flex: none; font-size: 0.72rem; color: var(--accent-strong); }
+.awaiting .awaits .why { color: var(--danger); }
+.item.child.terminal .label { color: var(--text); }
 .child-icon { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .item.child::before { background: oklch(from var(--child) l c h / 0.45); }
 .item.child.current::before { background: var(--child); }
@@ -963,6 +975,14 @@ dialog button { width: 100%; padding: 13px; border: 0; border-radius: 12px; back
 .tasks-dialog h1 { font-size: 1.3rem; }
 .tasks-dialog p { margin: 0 0 10px; font-size: 0.85rem; }
 .tasks-dialog p:empty { display: none; }
+.session-steps { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; margin-bottom: 12px; padding-right: 8px; }
+.session-steps > * { flex: none; }
+.quota-card .track { height: 6px; border-radius: 3px; background: var(--line); }
+.quota-card .fill { height: 100%; border-radius: 3px; background: var(--accent); }
+.quota-card .fill.high { background: var(--danger); }
+.session-dialog .buttons button:first-child { background: var(--raised); color: var(--text); }
+.session-dialog .buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+.reset-day { margin-top: 4px; font-size: 0.78rem; font-weight: 600; }
 .tasks { flex: 1; min-height: 0; overflow-y: auto; margin-bottom: 14px; padding-right: 8px; }
 .tasks details { border-top: 1px solid var(--line); }
 .tasks summary { display: flex; flex-direction: column; gap: 4px; padding: 10px 2px; cursor: pointer; list-style: none; }
@@ -1083,7 +1103,9 @@ dialog button { width: 100%; padding: 13px; border: 0; border-radius: 12px; back
 		display: grid; grid-template: auto auto minmax(0, 1fr) auto / 290px minmax(0, 1fr); gap: 8px 14px;
 		width: min(94vw, 660px); padding-left: calc(12px + env(safe-area-inset-left));
 	}
+	.drawer > .awaiting { grid-area: 1 / 2; max-height: 6rem; }
 	.drawer > .list { grid-area: 1 / 2 / 4 / 3; margin: 0; }
+	.drawer > .awaiting:not([hidden]) ~ .list { grid-area: 2 / 2 / 4 / 3; }
 	.drawer > .usage { grid-area: 4 / 2; max-height: 9.5rem; }
 	.drawer > .children, .drawer > .children:has(.open) { grid-area: 3 / 1 / 5 / 2; height: auto; max-height: none; min-height: 0; margin: 0; }
 	.drawer > #child-grip { display: none; }

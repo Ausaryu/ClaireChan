@@ -13,7 +13,7 @@ from clairechan.conversations.accounts import DEFAULT
 from clairechan.conversations.logins import accounts_of
 from clairechan.engines import sign_in
 from clairechan.hub_protocol import to_hub
-from clairechan.runner import shell_tasks
+from clairechan.runner import limits, shell_tasks
 
 if TYPE_CHECKING:
 	from clairechan.runner.client import Runner
@@ -87,7 +87,7 @@ class Terminals:
 	async def take(self, runner: Runner, slots: list[Slot]) -> None:
 		""" Takes what claude-swap told of its accounts, and tells the hub what changed. """
 		pool = runner.pool
-		before = pool.seat
+		before = limits.seats(runner)
 		changed, pool.unlisted = pool.hold(slots) or pool.unlisted, False
 		for slot, account in zip(slots, accounts_of(slots), strict=True):
 			at = slot.usage_fetched_at.timestamp() if slot.usage_fetched_at else 0.0
@@ -97,7 +97,7 @@ class Terminals:
 				pool.update(account.name, told.used, told.resets, allowed=told.allowed, at=at)
 				await runner.send(to_hub.Event(conversation="", event=told))
 		if changed:
-			runner.changed(before)
+			limits.changed(runner, before)
 
 	async def take_in(self, signed_in: list[Account]) -> None:
 		""" Has claude-swap hold the logins Claire signed in, which no agent runs on yet. """

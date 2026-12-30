@@ -11,6 +11,7 @@ export const MEASURE_KEY = "claire.measure";
 export const LANG_KEY = "claire.lang";
 export const CONTEXT_KEY = "claire.context-choice";
 export const CHILDREN_KEY = "claire.children";
+export const TERMINALS_KEY = "claire.terminals";
 export const STEADY_KEY = "claire.steady";
 
 // The version of the hub's protocol this page speaks, that of `PROTOCOL` in `hub_protocol/__init__.py`
@@ -86,6 +87,13 @@ export const state = {
 	contexts: {},
 	// Whether the list shows the child sessions that ended, those running or open being always shown
 	childrenOpen: load(CHILDREN_KEY) === "1",
+	/** @type {Record<string, Protocol.ToClient.OwnSession[]>} The sessions the user runs by hand, by machine */
+	sessions: {},
+	/** @type {Record<string, Protocol.ToClient.Awaiting>} The conversations that wait for them */
+	awaiting: {},
+	choices: { tell_account: true, tell_quota: true, resume: false },
+	// Whether the list shows the sessions of the terminals that ended
+	terminalsOpen: load(TERMINALS_KEY) === "1",
 	// The items dropped for the PC, by the request that asks it where they lie, unique as every page is told the answers
 	locating: new Map(),
 	// The PC's tool matrix as the hub last had it, null before the PC ever told it

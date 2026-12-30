@@ -15,6 +15,7 @@ from clairechan.conversations.permission import Detail
 from clairechan.hub import security
 from clairechan.hub.push import notification
 from clairechan.hub.store import Device, Store
+from clairechan.hub_protocol.overview import Alert
 
 if TYPE_CHECKING:
 	pass
@@ -61,6 +62,9 @@ class Notifications:
 		task = asyncio.create_task(self.send(notification(conversation.title or self.name, text, conversation.id, tool)))
 		self.sending.add(task)
 		task.add_done_callback(self.sending.discard)
+
+	async def alert(self, alert: Alert) -> None:
+		await self.send(notification(self.name, "", "") | {"alert": msgspec.to_builtins(alert)})
 
 	async def send(self, payload: JsonDict) -> None:
 		for subscription in self.store.subscriptions():

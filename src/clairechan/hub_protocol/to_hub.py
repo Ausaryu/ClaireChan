@@ -11,6 +11,7 @@ from clairechan.conversations.permission import Detail
 from clairechan.conversations.usage_log import Agent
 from clairechan.hub_protocol.logins import Accounts, SignInStatus
 from clairechan.hub_protocol.matrix_tree import Theme
+from clairechan.hub_protocol.overview import OwnSessions, SessionSteps
 from clairechan.hub_protocol.receipts import Taken, Untaken
 from clairechan.hub_protocol.shell_tasks import Live, Tasks
 from clairechan.hub_protocol.spent import Tokens
@@ -277,7 +278,7 @@ Events = (
 	| Thought | Reply | Failed | Died
 )
 """ Every event an agent tells, which its runner passes on. """
-Frame = Message | McpAnswer | Tasks | VideoPiece | Transcribed | Taken | Untaken | Tokens | Event
+Frame = Message | McpAnswer | Tasks | VideoPiece | Transcribed | Taken | Untaken | Tokens | OwnSessions | SessionSteps | Event
 """ Everything a runner sends, the `mcp_answer` being the PC's to a call of another machine. """
 DECODER: msgspec.json.Decoder[Frame] = msgspec.json.Decoder(Frame)
 ENCODER: msgspec.json.Encoder = msgspec.json.Encoder()

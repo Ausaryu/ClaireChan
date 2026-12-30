@@ -16,6 +16,8 @@ class Accounts(msgspec.Struct, frozen=True, tag_field="kind", tag="accounts", om
 	""" The version each alias of Claude's models resolves to on that machine, such as 5.6 for `opus`. """
 	in_use: str = ""
 	""" The Claude account its turns go to, empty when they do not change accounts by themselves. """
+	codex_in_use: str = ""
+	""" The ChatGPT one, likewise. """
 	logins: dict[str, str] = {}
 	""" The address each account is signed in with, where it is known. """
 	terminals: dict[str, bool] = {}

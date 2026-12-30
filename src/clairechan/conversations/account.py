@@ -20,7 +20,28 @@ SHARED: tuple[str, ...] = ("rules", "skills", "memory", "hooks", "agents", "plug
 """ The folders of `CONFIG` that each Claude account of its own folder links to, so all run with the same tools and memory. """
 
 
+# Functions
+def path_of(value: str) -> Path | None:
+	""" The path a key of the file names, `~` being the user's folder, None when it names none. """
+	return Path(value).expanduser() if value else None
+
+
 # Classes
+class Entry(msgspec.Struct, frozen=True):
+	""" An `[[account]]` table of the file. """
+	name: str = ""
+	config: str = ""
+	token_file: str = ""
+	engine: str = "claude"
+	reviewer: str = ""
+	effort: str = ""
+
+
+class AccountsFile(msgspec.Struct, frozen=True):
+	""" What `accounts.toml` holds. """
+	account: list[Entry] = []
+
+
 class Login(msgspec.Struct, frozen=True, omit_defaults=True):
 	""" The address an account is signed in with, and its organization, as one address may belong to several. """
 	email: str = ""

@@ -17,6 +17,7 @@ import { follow } from "./writing.js";
 import { renderCall } from "./call.js";
 import { nameTab, visited } from "./address.js";
 import { post, settle } from "./outbox.js";
+import { renderAwaiting, seen, terminalSection } from "./overview.js";
 import { showTables } from "./tables/page.js";
 
 // A child session Claire started in the background: read only, told by the PC as it runs, then ends or fails
@@ -105,6 +106,7 @@ export async function show(id, through = 0) {
 	state.unread.delete(id);
 	state.stick = true;
 	renderAll();
+	seen();
 	if (contextOpen() || isChild(id)) refreshContext();
 	// The gauge of the header shows what the panel would, asked once: measuring costs the conversation's machine a process
 	else if (id && !state.contexts[id]) send({ kind: "context", conversation: id });
@@ -180,6 +182,7 @@ export function search() {
 	results.hidden = !query;
 	$("list").hidden = $("children").hidden = Boolean(query);
 	results.replaceChildren();
+	renderAwaiting();
 	if (!query) return;
 
 	const words = normalized(query).split(/\s+/);
@@ -317,7 +320,7 @@ const newest = (a, b) => b.updated - a.updated;
 
 function renderChildren() {
 	const children = [...state.conversations.values()].filter((item) => item.child && !item.top_at).sort(newest);
-	$("children").replaceChildren(...(children.length ? childSection(children) : []));
+	$("children").replaceChildren(...(children.length ? childSection(children) : []), ...terminalSection());
 }
 
 export function renderList() {
@@ -330,6 +333,7 @@ export function renderList() {
 		$("list").replaceChildren(...pinnedRows(pinned, conversationItem), ...dayRows(others, conversationItem));
 	}
 	renderChildren();
+	renderAwaiting();
 }
 
 export function renderBar() {

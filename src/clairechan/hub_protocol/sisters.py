@@ -104,7 +104,7 @@ class News:
 		]
 		if not found:
 			return []
-		before, self.at = self.at, datetime.fromisoformat(str(row["timestamp"])).timestamp() if "timestamp" in row else time.time()
+		before, self.at = self.at, moment_of(row, time.time())
 		return [kept(step, before if isinstance(step, Reply) else self.at) for step in found]
 
 
@@ -183,6 +183,11 @@ def job_of(conversation: str) -> str:
 def conversation_of(child_id: str) -> str:
 	""" The conversation of a sister session on the hub. """
 	return entry.conversation if (entry := made().get(child_id)) else CHILD_PREFIX + child_id
+
+
+def moment_of(row: Mapping[str, object], unknown: float) -> float:
+	""" When an entry of a transcript was written, in seconds since 1970. """
+	return datetime.fromisoformat(str(row["timestamp"])).timestamp() if "timestamp" in row else unknown
 
 
 def kept(step: Step | stream.Result, at: float) -> dict[str, object]:

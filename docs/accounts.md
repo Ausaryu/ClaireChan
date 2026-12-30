@@ -25,7 +25,7 @@ The usage bars show the plan reported by the local login, such as **ChatGPT Plus
 
 ## Change accounts automatically
 
-With several Claude accounts on a machine, its runner spends them in turn. **Settings**, **Machines and accounts** holds what it goes by, for all the machines:
+With several Claude accounts on a machine, its runner spends them in turn. Several ChatGPT accounts are spent in turn too, by the same rules and apart from the Claude ones: the conversation then goes on in a new Codex thread told its history. **Settings**, **Machines and accounts** holds what it goes by, for all the machines:
 
 - **From (% used)**: once the 5-hour or the weekly window of the account in use is that full, from 40 to 99 %, what follows goes to another account.
 - **Next account**, **Most room left**: the account whose fullest window is the least used. It must be 10 points better, and two moves are 5 minutes apart, unless the account in use is at its limits or cannot be read any more.

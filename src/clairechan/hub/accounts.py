@@ -1,5 +1,6 @@
 """ The accounts the runners' new conversations may go to, and the one the user picked for them, which the hub keeps. """
 # Imports
+import time
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -94,6 +95,7 @@ def listed(hub: Hub) -> to_client.Accounts:
 		versions={runner: data.versions for runner, data in hub.accounts.items() if data.versions},
 		labels={name: data.labels[name] for data in hub.accounts.values() for name in data.names if name in data.labels},
 		in_use={runner: data.in_use for runner, data in hub.accounts.items() if data.in_use}, rotation=told(hub),
+		codex_in_use={runner: data.codex_in_use for runner, data in hub.accounts.items() if data.codex_in_use},
 		logins={runner: data.logins for runner, data in hub.accounts.items() if data.logins},
 		terminals={runner: data.terminals for runner, data in hub.accounts.items() if data.terminals}, missing=missing(hub),
 	)
@@ -141,6 +143,7 @@ def changes_provider(hub: Hub, conversation: Conversation, runner: str) -> bool:
 async def on_accounts(hub: Hub, runner: str, message: to_hub.Accounts) -> None:
 	""" Keeps the accounts a runner told as it connected, and has it start its new conversations on the one picked. """
 	hub.accounts[runner] = message
+	await hub.glance.alerts.on_accounts(runner, message)
 	keep_logins(hub, runner, message)
 	if hub.preferred or told(hub):
 		await hub.send_runner(runner, to_runner.Prefer(account=hub.preferred, rotation=told(hub)))
@@ -157,7 +160,7 @@ async def on_message(hub: Hub, message: from_client.Prefer | from_client.Rotate)
 
 async def prefer(hub: Hub, account: str) -> None:
 	""" Keeps the account the user picked for new conversations, and tells every runner and client. """
-	hub.preferred = account
+	hub.preferred, hub.glance.alerts.picked_at = account, time.monotonic()
 	preferred_file(hub).write_text(account, encoding="utf-8")
 	for runner in list(hub.runners):
 		await hub.send_runner(runner, to_runner.Prefer(account=account, picked=True, rotation=told(hub)))

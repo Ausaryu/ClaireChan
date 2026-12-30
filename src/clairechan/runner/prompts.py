@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING
 
 from clairechan.claude_code import Choice
 from clairechan.engines.engine import Told
+from clairechan.engines.process import Process
 from clairechan.hub_protocol import to_hub, to_runner
 from clairechan.hub_protocol.connection import images_of
 from clairechan.hub_protocol.receipts import Journal, Taken, Untaken
@@ -44,12 +45,10 @@ async def give(runner: Runner, message: to_runner.Prompt) -> None:
 		del runner.picked[conversation]  # The user let go of it
 	# The hub changes them between turns only: the agent starts again with the new ones, resuming its session
 	await runner.terminals.catch_up(runner)
-	moves = await leaves(runner, message)
-	live = runner.processes.get(conversation)
-	if live and (moves or live.choice != choice or runner.picked.get(conversation, live.account.name) != live.account.name):
-		await live.close()
-		del runner.processes[conversation]
+	await let_go(runner, message, choice)
 	process = runner.process_of(conversation, message.session, message.account, choice, message.cwd)
+	if isinstance(process, Process) and process.session in runner.own.open:
+		process.fork = process.session
 	try:
 		await process.ensure_started()
 	except (OSError, ValueError, TimeoutError):
@@ -64,6 +63,20 @@ async def give(runner: Runner, message: to_runner.Prompt) -> None:
 		text = notice + text
 	runner.told.add(conversation)
 	await process.send(text, images_of(message.images), message.id)
+
+
+async def let_go(runner: Runner, message: to_runner.Prompt, choice: Choice) -> None:
+	""" Closes the agent of the conversation when its next turn needs another account or other settings. """
+	conversation = message.conversation
+	moves = await leaves(runner, message)
+	live = runner.processes.get(conversation)
+	if not live or not (moves or live.choice != choice or runner.picked.get(conversation, live.account.name) != live.account.name):
+		return
+	if moves and live.account.engine == "codex":
+		# Another ChatGPT account has none of the thread, whose history its new one is told
+		runner.told.discard(conversation)
+	await live.close()
+	del runner.processes[conversation]
 
 
 async def leaves(runner: Runner, message: to_runner.Prompt) -> bool:

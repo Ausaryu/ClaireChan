@@ -21,6 +21,7 @@ import { onHello, onMapChanged, onMaps } from "./maps/page.js";
 import { followLive, onLiveHello } from "./live/page.js";
 import { onDismissed } from "./live/model.js";
 import { onWork, setWorks } from "./live/works.js";
+import { onAlert, onOverview } from "./overview.js";
 import { followTables, onTables } from "./tables/page.js";
 
 /** @param {Protocol.ToClient.Message} message */
@@ -65,6 +66,7 @@ export function receive(message) {
 			onHello();
 			onLiveHello();
 			onTables(state.tables);
+			onOverview(message.overview);
 			break;
 		case "conversation": {
 			followLive(message.id, message);
@@ -186,6 +188,12 @@ export function receive(message) {
 			onTables(message.tables);
 			renderList();
 			renderBar();
+			break;
+		case "overview":
+			onOverview(message);
+			break;
+		case "alert":
+			onAlert(message);
 			break;
 		case "dismissed":
 			onDismissed(message);

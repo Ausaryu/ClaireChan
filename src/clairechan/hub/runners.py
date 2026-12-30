@@ -11,12 +11,24 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from starlette.requests import HTTPConnection
 
 from clairechan.conversations.registry import title_of
-from clairechan.hub import accounts, appearance, children, deliveries, live_view, mcp, queues, security, sign_in, to_client, voice
+from clairechan.hub import (
+	accounts,
+	children,
+	deliveries,
+	live_view,
+	mcp,
+	pc_messages,
+	queues,
+	replies,
+	security,
+	sign_in,
+	to_client,
+	voice,
+)
 from clairechan.hub.round_table import binned, course
-from clairechan.hub.store import Conversation, Device, Store
+from clairechan.hub.store import Conversation, Device
 from clairechan.hub.waking import wake_late
 from clairechan.hub_protocol import SUBPROTOCOL, receipts, sisters, to_hub, to_runner
-from clairechan.hub_protocol.pictures import IMAGES, MARKDOWN
 
 if TYPE_CHECKING:
 	from clairechan.hub.server import Hub
@@ -88,7 +100,7 @@ async def on_message(hub: Hub, name: str, message: to_hub.Frame) -> None:
 			await hub.copying.on_uncopy(name, message)
 		case to_hub.Mirror():
 			await hub.copying.on_mirror(name, message)
-		case to_hub.Tasks(request=request) | to_hub.Transcribed(request=request):
+		case to_hub.Tasks(request=request) | to_hub.Transcribed(request=request) | to_hub.SessionSteps(request=request):
 			if (waiting := hub.asked.get(request)) and not waiting.done():
 				waiting.set_result(message)
 		case to_hub.VideoPiece(request=request):
@@ -101,11 +113,13 @@ async def on_message(hub: Hub, name: str, message: to_hub.Frame) -> None:
 			await children.follow_asks(hub, name, message)
 		case to_hub.Located() | to_hub.Matrix() | to_hub.Appearance() | to_hub.Agents():
 			if name == "pc":
-				await on_pc_message(hub, message)
+				await pc_messages.on_message(hub, message)
 		case to_hub.SignInStatus():
 			await sign_in.on_status(hub, name, message)
 		case to_hub.Accounts():
 			await accounts.on_accounts(hub, name, message)
+		case to_hub.OwnSessions():
+			await hub.glance.on_machine(name, message)
 		case to_hub.Tokens(spent=spent):
 			hub.store.add_tokens(name, spent)
 		case to_hub.Focus(conversation=conversation):
@@ -135,7 +149,7 @@ async def focus(hub: Hub, conversation_id: str) -> None:
 async def on_event(hub: Hub, runner: str, conversation_id: str, event: to_hub.Events | to_hub.Live | to_hub.Writing) -> None:
 	""" Keeps what a runner tells of a conversation it holds, or of the turn it runs, and passes it on to the clients. """
 	if isinstance(event, to_hub.Limits) and not conversation_id:
-		hub.limits[event.account] = to_client.Limit.of(event)
+		await hub.glance.alerts.on_limits(event)
 		await hub.broadcast(to_client.frame("", *to_client.fields_of(event)))
 		return
 
@@ -177,11 +191,11 @@ async def on_event(hub: Hub, runner: str, conversation_id: str, event: to_hub.Ev
 			await hub.broadcast(to_client.frame(conversation.id, kind, fields))
 			return
 		case to_hub.Limits():
-			hub.limits[event.account] = to_client.Limit.of(event)
+			await hub.glance.alerts.on_limits(event)
 		case to_hub.Result(images=images):
 			fields["images"] = hub.store.keep_pictures(images)
 		case to_hub.Reply(images=links) if links:
-			fields = keep_reply(hub.store, event)
+			fields = replies.keep(hub.store, event)
 		case (
 			to_hub.Prompt() | to_hub.Said() | to_hub.Tool() | to_hub.Asked() | to_hub.Answered() | to_hub.Expired() | to_hub.Place()
 			| to_hub.Thought() | to_hub.Reply() | to_hub.Failed() | to_hub.Died()
@@ -203,6 +217,7 @@ async def on_event(hub: Hub, runner: str, conversation_id: str, event: to_hub.Ev
 			hub.notifications.on_asked(conversation.id, tool, detail)
 		case _:
 			pass
+	await hub.glance.on_event(conversation, event)
 	await live_view.on_steps(hub, conversation.id, [{"kind": kind} | told])
 	await queues.follow_turn(hub, conversation.id, kind, runner, str(fields.get("text", "")))
 	await course.follow(hub, conversation.id, {"kind": kind} | told)
@@ -248,39 +263,18 @@ async def adopt(hub: Hub, runner: str, message: to_hub.Adopt) -> None:
 	await children.changed(hub, conversation.id)
 
 
-async def on_pc_message(hub: Hub, message: to_hub.Located | to_hub.Matrix | to_hub.Appearance | to_hub.Agents) -> None:
-	""" Handles what only the PC tells: the paths of dropped items, its tool matrix, her appearance and its agents' usage. """
-	match message:
-		case to_hub.Located():
-			await hub.broadcast(message)
-		case to_hub.Matrix():
-			mcp.keep_pc_tools(hub, message.remote)
-			await appearance.on_matrix(hub, message)
-		case to_hub.Appearance():
-			await appearance.on_appearance(hub, message)
-		case to_hub.Agents(agents=agents):
-			hub.store.set_agents(agents)
-		case _:
-			assert_never(message)
-
-
 async def left(hub: Hub, name: str, socket: WebSocket) -> None:
 	""" Forgets a runner that went away, with the turns it ran, and tells the clients. """
 	if hub.runners.get(name) is socket:
 		del hub.runners[name]
 		hub.accounts.pop(name, None)
+		await hub.glance.on_machine(name, None)
 		await hub.broadcast(accounts.listed(hub))
 		await queues.forget_turns(hub, name)
 		if name == "pc":
 			hub.voice = ""
 			await hub.broadcast(to_client.Voice(conversation=""))
 	await hub.broadcast(to_client.Runners(runners=sorted(hub.runners)))
-
-
-def keep_reply(store: Store, reply: to_hub.Reply) -> to_client.Fields:
-	names = {link: name for link, image in list(reply.images.items())[:IMAGES] for name in store.keep_pictures([image])}
-	text = MARKDOWN.sub(lambda m: f"![{m['alt']}](/api/images/{names[m['path']]})" if m["path"] in names else m[0], reply.text)
-	return {"text": text, "images": list(names.values()), "paths": {name: reply.images[link].path for link, name in names.items()}}
 
 
 def add_runners(app: FastAPI, authorize: Callable[[HTTPConnection, str], Device | None], hub: Hub) -> None:

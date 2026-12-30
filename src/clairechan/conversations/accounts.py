@@ -10,7 +10,7 @@ import msgspec
 
 from clairechan.claude_code import EFFORTS, MODELS, environment, is_claude, transcripts
 from clairechan.claude_code.swap import Slot
-from clairechan.conversations.account import Account, Login
+from clairechan.conversations.account import Account, AccountsFile, Login, path_of
 from clairechan.conversations.logins import accounts_of, login_of
 from clairechan.conversations.rotation import Reading, Rotation, Seat, moved
 from clairechan.paths import APP_DATA
@@ -32,28 +32,7 @@ ENGINES: tuple[str, ...] = ("claude", "codex")
 """ What can run a conversation. Remote control requires Claude Code. """
 
 
-# Functions
-def path_of(value: str) -> Path | None:
-	""" The path a key of the file names, `~` being the user's folder, None when it names none. """
-	return Path(value).expanduser() if value else None
-
-
 # Classes
-class Entry(msgspec.Struct, frozen=True):
-	""" An `[[account]]` table of the file. """
-	name: str = ""
-	config: str = ""
-	token_file: str = ""
-	engine: str = "claude"
-	reviewer: str = ""
-	effort: str = ""
-
-
-class AccountsFile(msgspec.Struct, frozen=True):
-	""" What `accounts.toml` holds. """
-	account: list[Entry] = []
-
-
 # The hub sets `preferred`, and what the sessions tell of their limits fills `used` and `resting`
 @dataclass
 class Pool:
@@ -69,6 +48,8 @@ class Pool:
 	rotation: Rotation = field(default_factory=Rotation)
 	seat: Seat = field(default_factory=Seat)
 	""" The Claude account a runner's turns go to. """
+	codex_seat: Seat = field(default_factory=Seat)
+	""" The ChatGPT one, moved by the same rules. """
 	swaps: bool = False
 	""" Whether claude-swap holds the Claude accounts of the machine, as on a runner. """
 	unlisted: bool = False
@@ -225,23 +206,31 @@ class Pool:
 		self.preferred = account
 		if not picked and account == self.seat.preferred:
 			return
+		if account in self.catalogs:
+			self.codex_seat = Seat(account, by_hand=True, moved_at=self.codex_seat.moved_at)
 		held = account if self.find(account).engine == "claude" and account else self.seat.account
 		self.seat = Seat(held, account, by_hand=True, moved_at=self.seat.moved_at)
 
 	def rotate(self) -> bool:
-		""" Moves the seat to another Claude account when the rotation says so, and tells whether it did.
+		""" Moves the seats to another Claude and another ChatGPT account when the rotation says so, and tells whether it did.
 		The first seat given is no move. """
-		now, before = time.time(), self.seat.account
 		names, twin = self.rotating()
-		if not names or self.unlisted:
-			return False
-		if before not in names:
-			before = next((name for name in (twin.get(before), self.preferred) if name in names), names[0])
-			self.seat = Seat(before, self.seat.preferred)
+		codex, self.codex_seat = self.turned(self.codex_seat, list(self.catalogs), {})
+		if self.unlisted:
+			return codex
+		claude, self.seat = self.turned(self.seat, names, twin)
+		return claude or codex
 
-		if self.rotation.on:
-			self.seat = moved({name: self.reading(name, now) for name in names}, self.seat, self.rotation, now)
-		return self.seat.account != before
+	def turned(self, seat: Seat, names: list[str], twin: dict[str, str]) -> tuple[bool, Seat]:
+		""" Whether a seat leaves its account for another of `names`, and what it is then. """
+		if not names:
+			return False, seat
+		if seat.account not in names:
+			account = next((name for name in (twin.get(seat.account), self.preferred) if name in names), names[0])
+			seat = Seat(account, seat.preferred)
+		now = time.time()
+		after = moved({name: self.reading(name, now) for name in names}, seat, self.rotation, now) if self.rotation.on else seat
+		return after.account != seat.account, after
 
 	def rotating(self) -> tuple[list[str], dict[str, str]]:
 		""" The Claude accounts the seat goes to, and for the machine's own login, left out when another account is signed in as
@@ -260,8 +249,9 @@ class Pool:
 		return Reading(windows, self.read_at.get(name, 0.0), self.failures.get(name, 0), silent=silent)
 
 	def seated(self, name: str) -> str:
-		""" The account in use when `name` is a Claude one and the rotation is on, else `name`. """
-		return self.seat.account if self.rotation.on and self.seat.account and self.find(name).engine == "claude" else name
+		""" The account in use of the engine of `name` when the rotation is on, else `name`. """
+		seat = self.seat if self.find(name).engine == "claude" else self.codex_seat
+		return seat.account if self.rotation.on and seat.account else name
 
 	def choose(self, current: str, engines: tuple[str, ...] = ENGINES) -> Account:
 		""" Where the next turn on `current` goes, of `engines`: there with room left, else its engine's roomiest, else the roomiest.

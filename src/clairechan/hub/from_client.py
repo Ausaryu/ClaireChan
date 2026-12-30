@@ -9,6 +9,7 @@ from typing import dataclass_transform
 import msgspec
 
 from clairechan.conversations.rotation import Rotation
+from clairechan.hub_protocol.overview import Choose, Seen
 from clairechan.hub_protocol.to_runner import Dropped, Picture
 
 
@@ -186,7 +187,7 @@ Known = Stop | SendNow | Background | Delete | Rename | Pin | Move | Context | U
 """ The messages about a conversation the hub must have, and ignores otherwise. """
 Message = (
 	SignIn | Prompt | Speak | Follow | Unqueue | Verdict | Voice | Limits | Locate | Reveal | MatrixSet | Prefer | Rotate | NameMachine
-	| Known
+	| Seen | Choose | Known
 )
 """ Every message of a client. """
 DECODER: msgspec.json.Decoder[Message] = msgspec.json.Decoder(Message)

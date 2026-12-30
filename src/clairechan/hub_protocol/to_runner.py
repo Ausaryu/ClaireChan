@@ -6,6 +6,7 @@ from typing import Literal, dataclass_transform
 import msgspec
 
 from clairechan.hub_protocol.logins import Prefer, SignIn
+from clairechan.hub_protocol.overview import ReadSession
 from clairechan.hub_protocol.round_tables import Concluded
 from clairechan.hub_protocol.session_messages import Wake
 from clairechan.hub_protocol.writing import Followed
@@ -282,6 +283,7 @@ Message = (
 	Prompt | ChildPrompt | Verdict | Stop | Context | Model | Rename | Focus | Forget | Unqueue | MatrixSet | Prefer | Locate | Reveal
 	| SignIn | Limits | McpAnswer | Conversations | Conversation | Deleted | Held | Copied | Copy | Uncopy | CopyWanted
 	| Carry | Carried | Tasks | McpCall | Video | Transcribe | Background | Promote | Followed | Wake | Concluded
+	| ReadSession
 )
 DECODER: msgspec.json.Decoder[Message] = msgspec.json.Decoder(Message)
 ENCODER: msgspec.json.Encoder = msgspec.json.Encoder()

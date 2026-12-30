@@ -55,6 +55,7 @@ const HUB_TEXTS = {
 	"Its machine is out of reach: clear it once back.": "awayClear",
 	"Its machine is out of reach: undo once back.": "awayUnclear",
 	"No such video on that machine.": "noSuchVideo",
+	"The machine does not have this session any more, or did not answer.": "noSuchSession",
 	"That machine runs an older version, which updates once it is idle.": "machineOutdated",
 	"Only a conversation that ran a turn on a Claude account becomes a sister session.": "sisterNeedsClaude",
 	"The PC is off: its tools can change only while it is connected.": "pcOff",
@@ -101,6 +102,9 @@ export function when(seconds) {
 	const date = new Date(seconds * 1000);
 	return (today(date) ? clock.time : clock.date).format(date);
 }
+
+/** The time of a moment in the chosen time zone, under a heading that says its day. */
+export const hour = (/** @type {number} */ seconds) => clock.time.format(new Date(seconds * 1000));
 
 // The day of a moment in the chosen time zone, as the drawer heads its conversations
 export function dayName(seconds) {

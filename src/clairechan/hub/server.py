@@ -13,8 +13,6 @@ import functools
 import ipaddress
 import json
 import logging
-import math
-import time
 import tomllib
 import weakref
 from collections.abc import AsyncGenerator, Callable, Iterable
@@ -35,6 +33,7 @@ from clairechan.hub import (
 	maps,
 	mcp,
 	notifications,
+	overview,
 	pc_ears,
 	queues,
 	resume,
@@ -65,8 +64,6 @@ GRACE: float = 45.0
 """ How long the queue of a runner that is away waits for it quietly before the clients are told it is late.
 Its prompts still wait there until it comes back, the conversation is moved by hand, or they are cancelled.
 A restart of the PC's app takes 10 to 20 s, and its link tries again within 10 s: 45 s leaves room for a slow start. """
-LIMITS_EVERY_S: float = 60.0
-""" How long the plan limits the machines last read stay current for a client that connects: each read starts a program there. """
 
 
 # Classes
@@ -87,8 +84,6 @@ class Hub:
 		""" One login per client, with its runner and a nonce. Codes never enter history or broadcasts. """
 		self.limits: dict[str, to_client.Limit] = {}
 		""" What each account last told of its limits, by its name. """
-		self.limits_asked = -math.inf
-		""" When a client's connection last had the machines read the limits again, in `time.monotonic` seconds. """
 		self.accounts: dict[str, to_hub.Accounts] = {}
 		""" The accounts each connected runner's new conversations may go to, by runner. """
 		self.preferred, self.rotation = accounts.read_preferred(self), accounts.read_rotation(self)
@@ -134,7 +129,7 @@ class Hub:
 		""" What the sessions wrote to one another, as the live view last read it: None once a step that may hold a message came. """
 		self.to_wake: set[str] = set()
 		""" The names and addresses of the sessions written to while the PC, which opens their conversations, was away. """
-		self.asked: dict[str, asyncio.Future[to_hub.Tasks | to_hub.Transcribed]] = {}
+		self.asked: dict[str, asyncio.Future[to_hub.Tasks | to_hub.Transcribed | to_hub.SessionSteps]] = {}
 		""" The answers waited for of the runners asked for background commands or for the words of a dictation, by request. """
 		self.videos: weakref.WeakValueDictionary[str, asyncio.Queue[to_hub.VideoPiece]] = weakref.WeakValueDictionary()
 		""" The pieces of the videos the runners send, by request, kept while a client's answer reads them. """
@@ -146,6 +141,8 @@ class Hub:
 		""" Her name and face as the PC last told them, which the phones show, empty for Claire's. """
 		self.renamed: list[Callable[[str], object]] = []
 		""" What is told her name as the PC changes it, such as the hub's ears and its translator. """
+		self.glance = overview.Glance(self)
+		""" What the page shows at a glance, with what the user is told of the accounts. """
 		self.copying = Copying(self, store.path.parent / "copies")
 		self.notices: dict[str, JsonDict] = {}
 		""" What the session of each conversation that moved with its copy is told before its next prompt, by conversation. """
@@ -164,13 +161,6 @@ class Hub:
 			live.tasks and (conversation := self.store.conversation(name)) and conversation.runner == runner and not conversation.child
 			for name, live in self.live.items()
 		)
-
-	def limits_due(self) -> bool:
-		""" Whether the machines are to read the plan limits again for a client that connects, at most each `LIMITS_EVERY_S`. """
-		if time.monotonic() - self.limits_asked < LIMITS_EVERY_S:
-			return False
-		self.limits_asked = time.monotonic()
-		return True
 
 	async def broadcast(self, message: to_client.Message) -> None:
 		""" Tells every client, and the runners what becomes of the conversations, which the PC's voice lists and picks too:
@@ -247,6 +237,7 @@ class Hub:
 			},
 			late=sorted(self.late), matrix=self.matrix, appearance=self.appearance, accounts=accounts.listed(self), protocol=PROTOCOL,
 			live=self.live, works=self.store.works(), tables=round_table.course.listing(self).tables,
+			overview=self.glance.told(),
 		)
 
 
@@ -294,6 +285,7 @@ def create_app(
 	maps.add_maps(app, authorize, hub)
 	round_table.add_tables(app, authorize, hub)
 	live_view.add_live_view(app, authorize, hub)
+	overview.add_sessions(app, authorize, hub)
 	security.add_tokens(app, store, authorize)
 	runners.add_runners(app, authorize, hub)
 	return app

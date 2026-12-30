@@ -7,7 +7,19 @@
 const worker = /** @type {ServiceWorkerGlobalScope} */ (/** @type {unknown} */ (self));
 
 // A permission request carries its tool, which the notification words in the device's language
-const ASKS = (self.navigator.language || "en").toLowerCase().startsWith("fr") ? "Demande une permission : {0}" : "Asks for a permission: {0}";
+const FRENCH = (self.navigator.language || "en").toLowerCase().startsWith("fr");
+const ASKS = FRENCH ? "Demande une permission : {0}" : "Asks for a permission: {0}";
+
+// What the hub tells of the accounts, worded here too, with the windows of their limits
+const ALERTS = FRENCH
+	? { account: "{machine} passe de {left} à {account}", full: "{account} : {used} % de {window}", free: "{account} : {window} de nouveau libre" }
+	: { account: "{machine} goes from {left} to {account}", full: "{account}: {used} % of {window}", free: "{account}: {window} is free again" };
+const WINDOWS = FRENCH ? { five_hour: "la limite de 5 h", seven_day: "la semaine" } : { five_hour: "the 5-hour limit", seven_day: "the week" };
+
+function alertText(alert) {
+	const told = { ...alert, window: WINDOWS[alert.window] || alert.window, used: Math.round((alert.used || 0) * 100) };
+	return ALERTS[alert.what].replace(/{(\w+)}/g, (_, key) => told[key] ?? "");
+}
 
 worker.addEventListener("install", (event) => {
 	event.waitUntil(caches.open(SHELL).then((cache) => cache.addAll(FILES)));
@@ -26,8 +38,8 @@ worker.addEventListener("push", (event) => {
 		worker.clients.matchAll({ type: "window" }).then((windows) => {
 			if (windows.some((client) => client.visibilityState === "visible")) return undefined;
 			return worker.registration.showNotification(message.title || "Claire", {
-				body: message.tool ? ASKS.replace("{0}", message.tool) : message.body || "",
-				tag: message.conversation,
+				body: message.alert ? alertText(message.alert) : message.tool ? ASKS.replace("{0}", message.tool) : message.body || "",
+				tag: message.alert ? `${message.alert.what}/${message.alert.machine || message.alert.account}/${message.alert.window || ""}` : message.conversation,
 				icon: "/face.png",
 				badge: "/static/icon-192.png",
 				data: { conversation: message.conversation },

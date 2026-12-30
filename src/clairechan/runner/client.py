@@ -14,7 +14,6 @@ from clairechan.claude_code import Choice, environment, instructions, stream, tr
 from clairechan.conversations.accounts import Account, Pool
 from clairechan.conversations.copies import Copies, Rules
 from clairechan.conversations.permission import ACTING_TOOLS
-from clairechan.conversations.rotation import Seat
 from clairechan.engines.codex_process import CodexProcess, account_list
 from clairechan.engines.engine import PROMPT, Engine, Told
 from clairechan.engines.process import Process
@@ -26,7 +25,7 @@ from clairechan.hub_protocol.handoff import CONTINUE
 from clairechan.hub_protocol.mcp_relay import Relay
 from clairechan.hub_protocol.shell_tasks import Pulse
 from clairechan.paths import APP_DATA
-from clairechan.runner import carried, copying, limits, prompts, shell_tasks, sisters, tokens, writing
+from clairechan.runner import carried, copying, limits, own_sessions, prompts, shell_tasks, sisters, tokens, writing
 from clairechan.runner.terminals import Terminals
 
 # Constants
@@ -67,7 +66,7 @@ class Runner:
 		""" The conversations whose copy is being brought up to date. """
 		self.loop: asyncio.AbstractEventLoop | None = None
 		self.relay = Relay(self, kept="runner")
-		self.pulse = Pulse()
+		self.pulse, self.own = Pulse(), own_sessions.Own()
 		self.telling: set[asyncio.Future[None]] = set()
 		""" What tells the hub how far the turns are and the sister sessions, kept until done. """
 		self.texts = writing.Texts(self)
@@ -77,10 +76,7 @@ class Runner:
 	@stp.hook
 	async def started(self) -> None:
 		""" Called once on the runner's loop, before it first connects to the hub. """
-		self.following = [asyncio.create_task(limits.follow(self)), asyncio.create_task(tokens.follow(self))]
-
-	def changed(self, before: Seat) -> None:
-		limits.changed(self, before)
+		self.following = [asyncio.create_task(each.follow(self)) for each in (limits, tokens, own_sessions)]
 
 	async def connected(self) -> None:
 		""" Sends the hub what it missed while it was out of reach. What it follows, it tells again. """
@@ -153,6 +149,8 @@ class Runner:
 				limits.refresh(self)
 			case to_runner.McpAnswer():
 				self.relay.answered(message)
+			case to_runner.ReadSession():
+				await own_sessions.answer(self, message)
 			case to_runner.Tasks():
 				await shell_tasks.answer(self, message)
 			case to_runner.Model(conversation=conversation, account=account) if account and not sisters.held(self, conversation):
@@ -223,7 +221,7 @@ class Runner:
 			return
 
 		# A text its turn cut is told as it was left
-		events = [told]
+		events = [told := limits.sooner(self, engine.account, engine.conversation, told)]
 		if isinstance(told, to_hub.Said | to_hub.Reply | to_hub.Failed | to_hub.Died):
 			cut = self.texts.writer.end(engine.conversation)
 			if cut and isinstance(told, to_hub.Failed | to_hub.Died):

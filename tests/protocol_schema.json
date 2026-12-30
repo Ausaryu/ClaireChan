@@ -20,6 +20,44 @@
 				"title": "Background",
 				"type": "object"
 			},
+			"Choices": {
+				"description": "What the user chose for every machine. ",
+				"properties": {
+					"resume": {
+						"default": false,
+						"type": "boolean"
+					},
+					"tell_account": {
+						"default": true,
+						"type": "boolean"
+					},
+					"tell_quota": {
+						"default": true,
+						"type": "boolean"
+					}
+				},
+				"required": [],
+				"title": "Choices",
+				"type": "object"
+			},
+			"Choose": {
+				"properties": {
+					"choices": {
+						"$ref": "#/$defs/Choices"
+					},
+					"kind": {
+						"enum": [
+							"choose"
+						]
+					}
+				},
+				"required": [
+					"kind",
+					"choices"
+				],
+				"title": "Choose",
+				"type": "object"
+			},
 			"Context": {
 				"description": "The user opened what fills the conversation's context. ",
 				"properties": {
@@ -526,6 +564,25 @@
 				"title": "Rotation",
 				"type": "object"
 			},
+			"Seen": {
+				"description": "The user reads the conversation, which then waits for them no more unless it asks something. ",
+				"properties": {
+					"conversation": {
+						"type": "string"
+					},
+					"kind": {
+						"enum": [
+							"seen"
+						]
+					}
+				},
+				"required": [
+					"kind",
+					"conversation"
+				],
+				"title": "Seen",
+				"type": "object"
+			},
 			"SendNow": {
 				"description": "The user had what waits for the running turn go at once, which interrupts it. ",
 				"properties": {
@@ -796,6 +853,12 @@
 					"$ref": "#/$defs/NameMachine"
 				},
 				{
+					"$ref": "#/$defs/Seen"
+				},
+				{
+					"$ref": "#/$defs/Choose"
+				},
+				{
 					"$ref": "#/$defs/Stop"
 				},
 				{
@@ -841,6 +904,7 @@
 			"discriminator": {
 				"mapping": {
 					"background": "#/$defs/Background",
+					"choose": "#/$defs/Choose",
 					"context": "#/$defs/Context",
 					"delete": "#/$defs/Delete",
 					"dismiss": "#/$defs/Dismiss",
@@ -859,6 +923,7 @@
 					"resume": "#/$defs/Resume",
 					"reveal": "#/$defs/Reveal",
 					"rotate": "#/$defs/Rotate",
+					"seen": "#/$defs/Seen",
 					"send_now": "#/$defs/SendNow",
 					"sign_in": "#/$defs/SignIn",
 					"speak": "#/$defs/Speak",
@@ -885,6 +950,13 @@
 								"type": "string"
 							},
 							"type": "array"
+						},
+						"default": {},
+						"type": "object"
+					},
+					"codex_in_use": {
+						"additionalProperties": {
+							"type": "string"
 						},
 						"default": {},
 						"type": "object"
@@ -1013,6 +1085,49 @@
 				"title": "Add",
 				"type": "object"
 			},
+			"Alert": {
+				"description": "Something about the accounts the clients word in their own language, also sent as a notification. ",
+				"properties": {
+					"account": {
+						"type": "string"
+					},
+					"kind": {
+						"enum": [
+							"alert"
+						]
+					},
+					"left": {
+						"default": "",
+						"type": "string"
+					},
+					"machine": {
+						"default": "",
+						"type": "string"
+					},
+					"used": {
+						"default": 0.0,
+						"type": "number"
+					},
+					"what": {
+						"enum": [
+							"account",
+							"free",
+							"full"
+						]
+					},
+					"window": {
+						"default": "",
+						"type": "string"
+					}
+				},
+				"required": [
+					"kind",
+					"what",
+					"account"
+				],
+				"title": "Alert",
+				"type": "object"
+			},
 			"Appearance": {
 				"description": "Her name and face. ",
 				"properties": {
@@ -1055,6 +1170,27 @@
 					"size"
 				],
 				"title": "Attachment",
+				"type": "object"
+			},
+			"Awaiting": {
+				"description": "A conversation that waits for the user. ",
+				"properties": {
+					"since": {
+						"type": "number"
+					},
+					"why": {
+						"enum": [
+							"asked",
+							"failed",
+							"reply"
+						]
+					}
+				},
+				"required": [
+					"why",
+					"since"
+				],
+				"title": "Awaiting",
 				"type": "object"
 			},
 			"Category": {
@@ -1158,6 +1294,26 @@
 					"id"
 				],
 				"title": "Changed",
+				"type": "object"
+			},
+			"Choices": {
+				"description": "What the user chose for every machine. ",
+				"properties": {
+					"resume": {
+						"default": false,
+						"type": "boolean"
+					},
+					"tell_account": {
+						"default": true,
+						"type": "boolean"
+					},
+					"tell_quota": {
+						"default": true,
+						"type": "boolean"
+					}
+				},
+				"required": [],
+				"title": "Choices",
 				"type": "object"
 			},
 			"Comment": {
@@ -1517,6 +1673,9 @@
 							}
 						]
 					},
+					"overview": {
+						"$ref": "#/$defs/Overview"
+					},
 					"protocol": {
 						"type": "integer"
 					},
@@ -1574,7 +1733,8 @@
 					"accounts",
 					"live",
 					"works",
-					"tables"
+					"tables",
+					"overview"
 				],
 				"title": "Hello",
 				"type": "object"
@@ -2115,6 +2275,83 @@
 					"parent"
 				],
 				"title": "Move",
+				"type": "object"
+			},
+			"Overview": {
+				"description": "All of it, as the clients are told it each time it changes. ",
+				"properties": {
+					"awaiting": {
+						"additionalProperties": {
+							"$ref": "#/$defs/Awaiting"
+						},
+						"default": {},
+						"type": "object"
+					},
+					"choices": {
+						"$ref": "#/$defs/Choices",
+						"default": {}
+					},
+					"kind": {
+						"enum": [
+							"overview"
+						]
+					},
+					"sessions": {
+						"additionalProperties": {
+							"items": {
+								"$ref": "#/$defs/OwnSession"
+							},
+							"type": "array"
+						},
+						"default": {},
+						"type": "object"
+					}
+				},
+				"required": [
+					"kind"
+				],
+				"title": "Overview",
+				"type": "object"
+			},
+			"OwnSession": {
+				"description": "A session the user started by hand in a terminal or an editor. ",
+				"properties": {
+					"cwd": {
+						"default": "",
+						"type": "string"
+					},
+					"engine": {
+						"default": "claude",
+						"enum": [
+							"claude",
+							"codex"
+						]
+					},
+					"id": {
+						"type": "string"
+					},
+					"since": {
+						"type": "number"
+					},
+					"state": {
+						"enum": [
+							"busy",
+							"ended",
+							"idle",
+							"waiting"
+						]
+					},
+					"title": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"id",
+					"title",
+					"state",
+					"since"
+				],
+				"title": "OwnSession",
 				"type": "object"
 			},
 			"Planned": {
@@ -2690,11 +2927,18 @@
 				},
 				{
 					"$ref": "#/$defs/Error"
+				},
+				{
+					"$ref": "#/$defs/Overview"
+				},
+				{
+					"$ref": "#/$defs/Alert"
 				}
 			],
 			"discriminator": {
 				"mapping": {
 					"accounts": "#/$defs/Accounts",
+					"alert": "#/$defs/Alert",
 					"appearance": "#/$defs/Appearance",
 					"context": "#/$defs/Context",
 					"conversation": "#/$defs/Changed",
@@ -2708,6 +2952,7 @@
 					"map_changed": "#/$defs/MapChanged",
 					"maps": "#/$defs/Maps",
 					"matrix": "#/$defs/Matrix",
+					"overview": "#/$defs/Overview",
 					"queue": "#/$defs/Queue",
 					"received": "#/$defs/Received",
 					"runners": "#/$defs/Runners",
@@ -2728,6 +2973,10 @@
 			"Accounts": {
 				"description": "The accounts the runner's new conversations may go to, told as it connects. ",
 				"properties": {
+					"codex_in_use": {
+						"default": "",
+						"type": "string"
+					},
 					"in_use": {
 						"default": "",
 						"type": "string"
@@ -3725,6 +3974,69 @@
 				"title": "Option",
 				"type": "object"
 			},
+			"OwnSession": {
+				"description": "A session the user started by hand in a terminal or an editor. ",
+				"properties": {
+					"cwd": {
+						"default": "",
+						"type": "string"
+					},
+					"engine": {
+						"default": "claude",
+						"enum": [
+							"claude",
+							"codex"
+						]
+					},
+					"id": {
+						"type": "string"
+					},
+					"since": {
+						"type": "number"
+					},
+					"state": {
+						"enum": [
+							"busy",
+							"ended",
+							"idle",
+							"waiting"
+						]
+					},
+					"title": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"id",
+					"title",
+					"state",
+					"since"
+				],
+				"title": "OwnSession",
+				"type": "object"
+			},
+			"OwnSessions": {
+				"description": "Those of a runner's machine, told each time one changes. ",
+				"properties": {
+					"kind": {
+						"enum": [
+							"own_sessions"
+						]
+					},
+					"sessions": {
+						"items": {
+							"$ref": "#/$defs/OwnSession"
+						},
+						"type": "array"
+					}
+				},
+				"required": [
+					"kind",
+					"sessions"
+				],
+				"title": "OwnSessions",
+				"type": "object"
+			},
 			"Picture": {
 				"description": "A picture pasted into a prompt: its media type, and its bytes in base64. ",
 				"properties": {
@@ -3950,6 +4262,54 @@
 					"session"
 				],
 				"title": "Session",
+				"type": "object"
+			},
+			"SessionSteps": {
+				"description": "The answer to the `read_session` of the same `request`, without a `session` when the machine has it no more. ",
+				"properties": {
+					"account": {
+						"type": "string"
+					},
+					"cut": {
+						"type": "boolean"
+					},
+					"events": {
+						"items": {
+							"additionalProperties": {
+								"description": "Any JSON value."
+							},
+							"type": "object"
+						},
+						"type": "array"
+					},
+					"kind": {
+						"enum": [
+							"session_steps"
+						]
+					},
+					"request": {
+						"type": "string"
+					},
+					"session": {
+						"anyOf": [
+							{
+								"$ref": "#/$defs/OwnSession"
+							},
+							{
+								"type": "null"
+							}
+						]
+					}
+				},
+				"required": [
+					"kind",
+					"request",
+					"session",
+					"account",
+					"events",
+					"cut"
+				],
+				"title": "SessionSteps",
 				"type": "object"
 			},
 			"SignInStatus": {
@@ -4507,6 +4867,12 @@
 					"$ref": "#/$defs/Tokens"
 				},
 				{
+					"$ref": "#/$defs/OwnSessions"
+				},
+				{
+					"$ref": "#/$defs/SessionSteps"
+				},
+				{
 					"$ref": "#/$defs/Event"
 				}
 			],
@@ -4525,6 +4891,8 @@
 					"mcp": "#/$defs/Mcp",
 					"mcp_answer": "#/$defs/McpAnswer",
 					"mirror": "#/$defs/Mirror",
+					"own_sessions": "#/$defs/OwnSessions",
+					"session_steps": "#/$defs/SessionSteps",
 					"sign_in_status": "#/$defs/SignInStatus",
 					"taken": "#/$defs/Taken",
 					"tasks": "#/$defs/Tasks",
@@ -5440,6 +5808,29 @@
 				"title": "Prompt",
 				"type": "object"
 			},
+			"ReadSession": {
+				"description": "The hub asks for the last steps of one of them, by its id. ",
+				"properties": {
+					"kind": {
+						"enum": [
+							"read_session"
+						]
+					},
+					"request": {
+						"type": "string"
+					},
+					"session": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"kind",
+					"request",
+					"session"
+				],
+				"title": "ReadSession",
+				"type": "object"
+			},
 			"Rename": {
 				"properties": {
 					"conversation": {
@@ -5868,6 +6259,9 @@
 				},
 				{
 					"$ref": "#/$defs/Concluded"
+				},
+				{
+					"$ref": "#/$defs/ReadSession"
 				}
 			],
 			"discriminator": {
@@ -5896,6 +6290,7 @@
 					"prefer": "#/$defs/Prefer",
 					"promote": "#/$defs/Promote",
 					"prompt": "#/$defs/Prompt",
+					"read_session": "#/$defs/ReadSession",
 					"rename": "#/$defs/Rename",
 					"reveal": "#/$defs/Reveal",
 					"sign_in": "#/$defs/SignIn",

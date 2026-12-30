@@ -145,9 +145,9 @@ class HubBridge(QObject):
 			case to_runner.Concluded(title=title, recommendation=said) if message.conversation != self.core.registry.focused:
 				PEER.send(to_face.Background(title=tr(f"Round table {title}", f"Table ronde « {title} »"), reply=said, failed=False))
 			case (
-				to_runner.Rename() | to_runner.Focus() | to_runner.Unqueue() | to_runner.Locate() | to_runner.Reveal()
-				| to_runner.Copied() | to_runner.Copy() | to_runner.Uncopy() | to_runner.Carry() | to_runner.McpAnswer()
-				| to_runner.McpCall() | to_runner.Video() | to_runner.Transcribe() | to_runner.Followed() | to_runner.Concluded()
+				to_runner.Rename() | to_runner.Focus() | to_runner.Unqueue() | to_runner.Copy() | to_runner.Carry() | to_runner.Video()
+				| to_runner.Locate() | to_runner.Reveal() | to_runner.ReadSession() | to_runner.Copied() | to_runner.Uncopy()
+				| to_runner.McpAnswer() | to_runner.McpCall() | to_runner.Transcribe() | to_runner.Followed() | to_runner.Concluded()
 			):
 				pass  # Of a conversation the PC does not hold, or kept and answered by the link before it reaches the Qt thread
 			case _:

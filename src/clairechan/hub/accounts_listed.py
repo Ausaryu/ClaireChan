@@ -25,6 +25,8 @@ class Accounts(msgspec.Struct, frozen=True, tag_field="kind", tag="accounts", om
 	""" The version each alias of Claude's models resolves to, by runner. """
 	in_use: dict[str, str] = {}
 	""" The Claude account the turns of each runner go to, of those that change accounts by themselves. """
+	codex_in_use: dict[str, str] = {}
+	""" The ChatGPT one, likewise. """
 	rotation: Rotation | None = None
 	""" When and how they do, None for the defaults. """
 	logins: dict[str, dict[str, str]] = {}

@@ -6,6 +6,7 @@ import { LOCALE, t } from "./i18n.js";
 import { api, reason, send } from "./hub.js";
 import { notice } from "./thread.js";
 import { machineName } from "./machines.js";
+import { quotaCards, renderQuotas } from "./quotas.js";
 import { inUse } from "./rotation.js";
 import { open, showPage } from "./conversations.js";
 
@@ -79,7 +80,7 @@ function renderConsumption(data) {
 		data.agents.total.agents > 0 && agentCards(data.agents, data.days_shown),
 	].filter(Boolean);
 	$("consumption-body").replaceChildren(
-		...["totals", "days", "details"].flatMap((kind) => parts.flatMap((part) => part[kind])),
+		...quotaCards(), ...["totals", "days", "details"].flatMap((kind) => parts.flatMap((part) => part[kind])),
 		...(parts.length ? [] : [element("div", "empty-note", t("noUsage"))]),
 	);
 }
@@ -198,7 +199,7 @@ const WINDOWS = {
 	"seven_day_opus": "weekOpus",
 	"seven_day_sonnet": "weekSonnet",
 };
-function windowName(period) {
+export function windowName(period) {
 	if (WINDOWS[period]) return t(WINDOWS[period]);
 	const words = period.replaceAll("_", " ");
 	return `${words.charAt(0).toUpperCase()}${words.slice(1)}`;
@@ -336,5 +337,6 @@ export function renderUsage() {
 		}
 		return block;
 	}));
+	renderQuotas();
 	updateCountdowns();
 }

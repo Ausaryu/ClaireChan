@@ -33,7 +33,7 @@
 		"hub hub>client event/reply: {conversation: str, event: {at: number, id: number, kind: str, text: str}, kind: str}",
 		"hub hub>client event/said: {conversation: str, event: {at: number, id: number, kind: str, text: str}, kind: str}",
 		"hub hub>client event/tool: {conversation: str, event: {at: number, id: number, input: {command: str, run_in_background: bool}, kind: str, tool: str, use: str}, kind: str}",
-		"hub hub>client hello: {accounts: {kind: str, names: [], preferred: str}, appearance: {}, busy: [], conversations: [], kind: str, late: [], limits: {}, live: {}, machines: {}, matrix: null, protocol: number, queues: {}, renew: bool, runners: [], speech: bool, tables: [], voice: str, works: {}}",
+		"hub hub>client hello: {accounts: {kind: str, names: [], preferred: str}, appearance: {}, busy: [], conversations: [], kind: str, late: [], limits: {}, live: {}, machines: {}, matrix: null, overview: {choices: {}, kind: str}, protocol: number, queues: {}, renew: bool, runners: [], speech: bool, tables: [], voice: str, works: {}}",
 		"hub hub>client runners: {kind: str, runners: [str]}",
 		"hub runner>hub child: {asked: [], conversation: str, cwd: str, effort: str, events: [{at: number, input: {command: str, run_in_background: bool}, kind: str, tool: str, use: str}, {at: number, kind: str, text: str}], kind: str, model: str, session: str, start: number, state: str, title: str}",
 		"hub runner>hub child: {asked: [], conversation: str, cwd: str, effort: str, events: [{at: number, kind: str, text: str}], kind: str, model: str, session: str, start: number, state: str, title: str}",

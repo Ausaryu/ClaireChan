@@ -17,6 +17,7 @@ from clairechan.hub.store.round_tables import TableEntry, TableList
 from clairechan.hub.store.works import Work
 from clairechan.hub_protocol import to_hub, to_runner
 from clairechan.hub_protocol.matrix_tree import Theme
+from clairechan.hub_protocol.overview import Alert, Overview
 
 
 # Classes
@@ -98,6 +99,8 @@ class Hello(ToClient, tag="hello"):
 	""" The idea of a mind map each conversation works on, which the `work` messages go on telling. """
 	tables: list[TableEntry]
 	""" The round tables, which the `tables` messages go on telling. """
+	overview: Overview
+	""" What the `overview` messages go on telling. """
 	renew: bool | msgspec.UnsetType = msgspec.UNSET
 
 
@@ -236,7 +239,7 @@ class Error(ToClient, tag="error"):
 Message = (
 	Hello | Changed | to_runner.Deleted | Usage | Context | Voice | to_hub.Located | Queue | Received | Runners | to_hub.SignInStatus
 	| Accounts | Machines | Matrix | Appearance | Takeover | Event | Writing | Maps | MapChanged | TableList | Working | Dismissed
-	| Error
+	| Error | Overview | Alert
 )
 """ Every message of the hub to a client. """
 type Fields = dict[str, object]

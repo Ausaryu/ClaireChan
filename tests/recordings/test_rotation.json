@@ -8,11 +8,14 @@
 		"hub runner>hub event/said: {conversation: str, event: {kind: str, text: str}, kind: str}",
 		"hub runner>hub event/session: {conversation: str, event: {account: str, kind: str, session: str}, kind: str}"
 	],
+	"test_a_turn_a_chatgpt_account_refused_may_go_on_at_once_when_another_has_room": [
+		"hub runner>hub accounts: {codex_in_use: str, kind: str, models: {plus: [], team: []}, names: [str]}"
+	],
 	"test_the_phone_sets_the_rotation_for_every_runner_and_the_hub_keeps_it": [
 		"hub client>hub rotate: {kind: str, rotation: {at: number, next: str, on: bool}}",
 		"hub hub>client accounts: {by_runner: {server: [str]}, in_use: {server: str}, kind: str, names: [str], preferred: str, rotation: {at: number, next: str}}",
 		"hub hub>client accounts: {by_runner: {server: [str]}, in_use: {server: str}, kind: str, names: [str], preferred: str}",
-		"hub hub>client hello: {accounts: {kind: str, names: [], preferred: str}, appearance: {}, busy: [], conversations: [], kind: str, late: [], limits: {}, live: {}, machines: {}, matrix: null, protocol: number, queues: {}, renew: bool, runners: [], speech: bool, tables: [], voice: str, works: {}}",
+		"hub hub>client hello: {accounts: {kind: str, names: [], preferred: str}, appearance: {}, busy: [], conversations: [], kind: str, late: [], limits: {}, live: {}, machines: {}, matrix: null, overview: {choices: {}, kind: str}, protocol: number, queues: {}, renew: bool, runners: [], speech: bool, tables: [], voice: str, works: {}}",
 		"hub hub>client runners: {kind: str, runners: [str]}",
 		"hub hub>runner conversations: {conversations: [], kind: str}",
 		"hub hub>runner copies: {held: {}, kind: str}",

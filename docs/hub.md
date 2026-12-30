@@ -154,6 +154,8 @@ On a network the hub answers, `clairechan-hub pair phone --qr` prints a QR code 
 Add the page to the home screen to install Claire as an app. It:
 
 - lists live conversations under their day and searches their titles, prompts and replies. Select an excerpt to jump to the message. Scroll up and choose **Load earlier messages** to read older turns. The bin of a day deletes its conversations, after listing them;
+- lists first, above the conversations, what waits for you, the longest waiting on top: a permission or a question, a reply you have not read on any device, a turn that failed, and a terminal that asks something;
+- shows under **Terminals** the `claude` and `codex` sessions you start by hand on every machine with a runner, those of the last 7 days included: at work, waiting for you, open or closed. A press reads the last steps of one on its machine, of which the hub keeps nothing. **Continue here** makes it a conversation. While its terminal is still open, Claude Code goes on with a copy, so that the terminal keeps its own. Codex does not tell whether a terminal holds a thread, so close it first;
 - switches the PC's push to talk to the selected conversation with **Assistant**. Close a terminal holding the same Codex thread before speaking. Select **Assistant** again to detach;
 - zooms a picture opened full size with the wheel or two fingers, a drag moving around it, and a click giving it its own size back before the next one closes it;
 - shows, on that picture, where its file lies when a session read it or a reply linked it. For a file of the PC, pressing the path selects it in the PC's File Explorer;
@@ -162,7 +164,7 @@ Add the page to the home screen to install Claire as an app. It:
 - takes text, or a dictation: a tap on the microphone shows the sound and the words as you say them, ■ puts them in the message box to correct before sending and the arrow sends them at once. A press held dictates until released. Enter sends and Shift+Enter makes a new line. On a phone's or a tablet's screen keyboard, Enter makes the new line and the arrow sends;
 - asks for permissions with yes and no, and Claude's questions as lists in the order of her bubble's. Allowing a tool that writes or runs a command asks to confirm first;
 - shows the accounts' usage, one line each on a tablet until a tap unfolds it, and reads the replies aloud when that is ticked;
-- offers, under a turn a plan's limit ended, to try again, to pick another model, or to go on by itself once the limit resets. The hub then sends "Continue." a minute after the reset, the page closed or not, unless you write first;
+- offers, under a turn a plan's limit ended, to try again, to pick another model, or to go on by itself once the limit resets. The hub then sends "Continue." a minute after the reset, the page closed or not, unless you write first. **Continue by itself once a limit resets**, in the settings, does it for every conversation;
 - keeps each message until a session has it, and says on it where it waits: on the device while the hub is out of reach, then on the hub while the machine is away, the turn runs or the session restarts. It then goes out by itself, once. A session cut before it answered is told the message again. After a second cut the message is put on hold, as it may be what stops the session: **Send now** sends it again;
 - writes **Not read yet** on a message Claude Code keeps for later in its turn, until it reads it. Codex conversations do not have it;
 - shows a text as the model writes it, in the conversation open on the screen: a few words at a time for Codex and for the conversations a runner holds, a line or a few for the PC's own, the sister sessions and `claire`. Each piece unrolls over a second and a half, its words fading in, or shows at once when the device asks for less motion. A text cut by **Stop** stays as far as it went. The machines send these pieces only while a page shows the conversation, and nobody keeps them: the history gets each text once whole;
@@ -179,10 +181,12 @@ Add the page to the home screen to install Claire as an app. It:
 - accepts a file or a folder dropped from the PC's File Explorer: for a conversation on the PC, its absolute path goes into the message, which Claude reads in place. For one on the server, a file of up to 50 MB is sent to the hub and its path there put in, a folder being refused, to be zipped first.
 
 Its chart button opens the consumption of every turn of every machine over the last 7, 30 or 90 days: tokens read, written, their cost through the API (a way to compare on a subscription, not a bill), working time, by day, conversation, model, account and machine, and the background agents the PC's usage log holds.
+Above them, **Room left** adds up what is left of all the accounts, each counting for the size of its plan, and **Upcoming resets** lists when each window resets.
 A conversation whose context passes 150,000 tokens is flagged there, and its thread says so once: each step reads it all again, so a new conversation costs less and resumes faster.
 
 - **Devices**: `clairechan-hub devices` lists them and `clairechan-hub revoke <id>` revokes one. Pairing a name again in the same role revokes the token it had.
 - **Tokens**: a phone's token lasts `client_token_days` (30 by default in `hub.toml`, 0 for ever) since it was issued or last renewed, which the page does each day it is opened. Its settings' "Sign this device out" revokes it. Runners and terminals keep theirs, in files of their user only, until revoked.
+- **Alerts**: a machine that goes to another account by itself, and a limit that gets past the percentage the accounts change at, then is free again, show on the page and as notifications. **Alerts and limits**, in the settings, turns each off.
 - **Notifications**: they tell push services who runs the hub, by its URL without its port or by `contact = "mailto:you@example.org"` in `hub.toml`.
 
 When the PC is back, it takes back at their next prompt the conversations the server took over, never those you put on the server yourself.

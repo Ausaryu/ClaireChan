@@ -35,12 +35,15 @@ class Process(Engine[stream.Event]):
 		""" The full id of the model Claude Code answers with, known once it started. """
 		self.context = 0
 		""" The tokens the model read for its last step. """
+		self.fork = ""
+		""" A session a terminal has open: Claude Code goes on with a copy of it, which leaves the user's own as it is. """
 
 	async def start(self) -> None:
 		await asyncio.to_thread(logins.prepare, self.account)
 		pick = resume.pick(self.session, self.conversation, self.account.projects)
 		self.resumed = pick[0] == "--resume"
 		argv = [*COMMAND, *stream.OPTIONS, partial.FLAG, peers.REPLAY, *self.options, *pick]
+		argv += ["--fork-session"] if self.resumed and pick[1] == self.fork else []
 		await self.launch(argv, self.variables, errors=True)
 
 	async def give(self, name: str, text: str, images: Sequence[stream.Image]) -> None:

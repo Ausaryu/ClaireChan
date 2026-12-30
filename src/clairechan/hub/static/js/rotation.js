@@ -14,7 +14,7 @@ export const rotation = () => ({ ...DEFAULTS, ...state.accounts.rotation });
 
 // The accounts the next turns go to: those in use, else the one picked for new conversations
 export function inUse(name) {
-	const seats = rotation().on ? Object.values(state.accounts.in_use || {}) : [];
+	const seats = rotation().on ? [state.accounts.in_use, state.accounts.codex_in_use].flatMap((seats) => Object.values(seats || {})) : [];
 	return seats.length ? seats.includes(name) : name === state.accounts.preferred;
 }
 
