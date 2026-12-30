@@ -24,6 +24,7 @@ import { showMap, showMaps, wireMaps } from "./maps/page.js";
 import { showLive, wireLive } from "./live/page.js";
 import { showTables, wireTables } from "./tables/page.js";
 import { wireBack } from "./back.js";
+import { leavePlugin, openPath, showPlugin } from "./plugins.js";
 
 const UPDATE_CHECK_MS = 5 * 60 * 1000;
 const CHILD_HEIGHT = "claire.childHeight";
@@ -148,6 +149,10 @@ function wire() {
 	$("close-settings").onclick = () => showSettings(false);
 	$("open-consumption").onclick = showConsumption;
 	$("close-consumption").onclick = () => showPage("", "leave");
+	$("close-plugin").onclick = () => {
+		leavePlugin();
+		showPage("", "leave");
+	};
 	$("toggle-context").onclick = toggleContext;
 	$("close-context").onclick = toggleContext;
 	ROOMY.addEventListener("change", () => {
@@ -160,7 +165,7 @@ function wire() {
 	wireLive();
 	wireTables();
 	wireBack();
-	for (const button of $("views").querySelectorAll("button")) button.onclick = VIEWS[button.dataset.view];
+	for (const button of $("views").querySelectorAll("button[data-view]")) button.onclick = VIEWS[button.dataset.view];
 	addEventListener("popstate", showAddress);
 	/** @type {HTMLSelectElement} */
 	const span = $("usage-span");
@@ -238,9 +243,10 @@ function wire() {
 
 // Shows what the tab's address names, as it opens or as the browser goes back or forward to it
 function showAddress() {
-	const [, page, id = ""] = location.pathname.split("/");
+	const [, page, id = "", ...rest] = location.pathname.split("/");
 	const conversation = page === "c" ? id : "";
-	if (page === "maps") showMap(id);
+	if (page === "p") showPlugin(id, rest.length ? `/${rest.join("/")}` : "", "replace");
+	else if (page === "maps") showMap(id);
 	else if (page === "tables") showTables(id);
 	else if (page && page !== "c") VIEWS[page]();
 	else if (conversation === state.current) showPage("");
@@ -283,7 +289,9 @@ function watchVersion() {
 		document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); });
 	}).catch(() => {});
 	navigator.serviceWorker.addEventListener("message", (event) => {
-		if (event.data?.kind === "open" && event.data.conversation) open(event.data.conversation);
+		if (event.data?.kind !== "open") return;
+		if (event.data.path) openPath(event.data.path);
+		else if (event.data.conversation) open(event.data.conversation);
 	});
 	navigator.serviceWorker.addEventListener("controllerchange", () => {
 		if (!controlled) {

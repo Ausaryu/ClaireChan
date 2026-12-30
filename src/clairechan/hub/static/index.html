@@ -53,6 +53,7 @@
 					data-i18n-placeholder="search" data-i18n-aria-label="search">
 			</div>
 			<nav class="awaiting" id="awaiting" aria-label="Waiting for you" data-i18n-aria-label="awaitingLabel" hidden></nav>
+			<nav class="plugin-waits" id="plugin-waiting" aria-label="Plugins" hidden></nav>
 			<nav class="list" id="matches" aria-live="polite" hidden></nav>
 			<nav class="list" id="list"></nav>
 			<div id="child-grip"></div>
@@ -226,6 +227,15 @@
 				</select>
 			</header>
 			<div class="page-body" id="consumption-body"></div>
+		</main>
+		<main class="page" id="plugin" aria-labelledby="plugin-title" hidden>
+			<header class="bar">
+				<button class="icon" id="close-plugin" type="button" aria-label="Back to the conversations" title="Back to the conversations" data-i18n-aria-label="back" data-i18n-title="back">
+					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+				</button>
+				<div class="title"><div id="plugin-title"></div></div>
+			</header>
+			<div class="page-body" id="plugin-body"></div>
 		</main>
 		<main class="page maps" id="maps" aria-labelledby="map-title" hidden>
 			<header class="bar">

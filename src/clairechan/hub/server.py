@@ -35,6 +35,7 @@ from clairechan.hub import (
 	notifications,
 	overview,
 	pc_ears,
+	plugins,
 	queues,
 	resume,
 	round_table,
@@ -150,6 +151,8 @@ class Hub:
 		""" The voice calls, by conversation. """
 		self.ears: object = None
 		""" The hub's ears, which take the PC's glossary and tell what Parakeet wrote of a request Haiku corrected. """
+		self.plugins: dict[str, plugins.HubPlugin] = {}
+		""" The plugins of the packages installed beside it, by name. """
 
 	def notifier(self) -> CopyNotifier | None:
 		return self.notifications
@@ -254,7 +257,8 @@ def create_app(
 	async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
 		hub.loop = asyncio.get_running_loop()
 		following = asyncio.create_task(resume.follow(hub))
-		yield
+		async with plugins.running(hub):
+			yield
 		following.cancel()
 
 	app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
@@ -264,7 +268,9 @@ def create_app(
 		return security.device_of(store, connection, role, allowed)
 
 	security.add_headers(app)
+	hub.plugins = plugins.load(hub)
 	appearance.add_pages(app, hub)
+	plugins.add_plugins(app, authorize, hub)
 	ears = hub.ears = ears or Ears()
 	hub.renamed.extend(renamed for listener in (ears, speaker) if callable(renamed := getattr(listener, "rename", None)))
 	add_ears(app, authorize, ears, functools.partial(pc_ears.written, hub))

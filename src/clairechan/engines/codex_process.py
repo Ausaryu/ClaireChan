@@ -16,6 +16,7 @@ from clairechan.conversations.logins import login_of
 from clairechan.engines.engine import PROMPT, Engine, Listener
 from clairechan.hub_protocol import to_hub
 from clairechan.hub_protocol.events import STOPPED, asked_of, context_of, place_of
+from clairechan.hub_protocol.mcp_relay import UNASKED
 
 # Constants
 COMMAND: tuple[str, ...] = ("codex", "app-server")
@@ -77,13 +78,15 @@ class CodexProcess(Engine[protocol.Message]):
 	def parameters(self) -> dict[str, object]:
 		""" Settings of a new or resumed thread, keeping credentials local to its account. """
 		home = self.account.config or Path.home() / ".codex"
+		# No hook asks the user for a Codex session: the hub's tools that wait for their word are refused at this address
 		ours: dict[str, settings.Server] = {
-			name: {"url": server["url"], "default_tools_approval_mode": "approve"} for name, server in self.hub_servers.items()
+			name: {"url": f"{server['url']}/{UNASKED}" if name == "maps" else server["url"], "default_tools_approval_mode": "approve"}
+			for name, server in self.hub_servers.items()
 		}
 		if self.tools_url:
 			ours["clairechan"] = {"url": self.tools_url}
 
-		config = settings.overrides(home, ours, self.denied)
+		config = settings.overrides(home, ours, [*self.denied, *settings.folder_denied(self.cwd)])
 		if self.choice.effort:
 			config["model_reasoning_effort"] = self.choice.effort
 		if self.choice.autocompact:

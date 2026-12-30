@@ -11,6 +11,7 @@ import { title } from "./conversations.js";
 function path() {
 	if (state.page === "maps" && state.map) return `/maps/${state.map}`;
 	if (state.page === "tables" && state.table) return `/tables/${state.table}`;
+	if (state.page === "plugin") return `/p/${state.plugin}${state.pluginPath}`;
 	if (state.page) return `/${state.page}`;
 	return state.current ? `/c/${state.current}` : "/";
 }
@@ -19,7 +20,7 @@ function path() {
 export function nameTab() {
 	let shown = state.current && title(state.conversations.get(state.current));
 	const titled = { maps: "map-title", tables: "tables-title" }[state.page];
-	if (state.page) shown = titled ? $(titled).textContent : t(state.page);
+	if (state.page) shown = titled ? $(titled).textContent : state.page === "plugin" ? $("plugin-title").textContent : t(state.page);
 	document.title = [shown, $("her-name").textContent].filter(Boolean).join(" · ");
 }
 

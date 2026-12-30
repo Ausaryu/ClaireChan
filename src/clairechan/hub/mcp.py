@@ -16,6 +16,7 @@ import msgspec
 import stouputils as stp
 
 from clairechan.claude_code import hooks
+from clairechan.hub import plugins
 from clairechan.hub.maps import tools
 from clairechan.hub.round_table import tools as table_tools
 from clairechan.hub_protocol import to_hub, to_runner
@@ -40,6 +41,11 @@ class Server:
 	instructions: str = ""
 
 
+class Asking(msgspec.Struct, frozen=True):
+	""" What the hook that asks whether a tool needs the user's word tells of it. """
+	tool_name: str = ""
+
+
 # Functions
 async def on_message(hub: Hub, machine: str, message: to_hub.Mcp | to_runner.McpAnswer) -> None:
 	""" Answers a session of `machine`, hands its call to the PC, or passes the PC's answer on to the machine that called. """
@@ -49,13 +55,16 @@ async def on_message(hub: Hub, machine: str, message: to_hub.Mcp | to_runner.Mcp
 				await hub.send_runner(runner, message)
 			return
 		case to_hub.Mcp(server="maps"):
-			listed = tools.described(tools.TOOLS) + tools.described(table_tools.TOOLS)
+			offered = [plugin.tools for plugin in hub.plugins.values()]
+			listed = tools.described(tools.TOOLS | table_tools.TOOLS) + [made for own in offered for made in tools.described(own)]
 			own = Server("clairechan-maps", listed, partial(call, hub, machine), table_tools.INSTRUCTIONS)
 			answer = await answer_rpc(own, message.request)
 		case to_hub.Mcp():
-			if await hand_to_pc(hub, machine, message):
+			if message.server == "ask_first" and (tool := confirmed(message.request)):
+				answer = msgspec.Raw(hooks.tool_decision("ask", f"{tool} acts for you."))
+			elif await hand_to_pc(hub, machine, message):
 				return
-			if message.server == "ask_first":
+			elif message.server == "ask_first":
 				answer = msgspec.Raw(hooks.tool_decision("deny", AWAY))
 			else:
 				answer = await answer_rpc(Server("clairechan", hub.pc_tools, refuse, PC_NOTE), message.request)
@@ -64,6 +73,8 @@ async def on_message(hub: Hub, machine: str, message: to_hub.Mcp | to_runner.Mcp
 
 async def call(hub: Hub, machine: str, name: str, arguments: dict[str, object]) -> str | list[dict[str, str]]:
 	""" What a tool of the hub itself answers. """
+	if plugin := plugins.tool_of(hub, name):
+		return await plugins.call(hub, plugin, name, arguments, machine)
 	return await (table_tools.call if name in table_tools.TOOLS else tools.call)(hub, name, arguments, machine)
 
 
@@ -81,6 +92,16 @@ def method_of(request: msgspec.Raw) -> str:
 		return msgspec.json.decode(request, type=Rpc).method
 	except msgspec.DecodeError:
 		return ""
+
+
+def confirmed(request: msgspec.Raw) -> str:
+	""" The tool a `PreToolUse` hook asks of, when it is one of the hub's that waits for the user's word, else empty. """
+	try:
+		tool = msgspec.json.decode(request, type=Asking).tool_name
+	except msgspec.DecodeError:
+		return ""
+	name = tool.removeprefix("mcp__maps__")
+	return name if name != tool and name.startswith(plugins.CONFIRMED) else ""
 
 
 async def refuse(_name: str, _arguments: dict[str, object]) -> str:

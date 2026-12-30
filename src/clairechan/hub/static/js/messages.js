@@ -1,5 +1,6 @@
 // @ts-check
 
+import { loadPlugins } from "./plugins.js";
 import { CONTEXT_KEY, CURRENT_KEY, PLACES_KEY, PROTOCOL, save, state } from "./state.js";
 import { applyAppearance, hubText, t } from "./i18n.js";
 import { reloadIfIdle, renew } from "./hub.js";
@@ -53,6 +54,7 @@ export function receive(message) {
 			state.loading.clear();
 			for (const id of state.events.keys()) if (id !== state.current) state.events.delete(id);
 			state.greeted = true;
+			loadPlugins();
 			state.current = known(state.current);
 			if (state.missing) save(CURRENT_KEY, "");
 			visited("replace");

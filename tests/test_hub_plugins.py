@@ -1,0 +1,100 @@
+""" The plugins of the hub: the tab the page lists, their routes, their tools and the conversations they run. """
+# Imports
+import json
+from collections.abc import Iterator
+from pathlib import Path
+
+import msgspec
+import pytest
+from fastapi import APIRouter
+from fastapi.testclient import TestClient
+from hub_clients import decoded, receive_until, runner, send
+
+from clairechan import modules
+from clairechan.codex.settings import folder_denied
+from clairechan.hub import plugins
+from clairechan.hub.server import create_app
+from clairechan.hub.store import Store
+from clairechan.hub_protocol import to_hub, to_runner
+from clairechan.hub_protocol.mcp_relay import refused
+
+
+# Classes
+class Greet(msgspec.Struct, frozen=True):
+	""" Greets someone. """
+	who: str
+
+
+class Example(plugins.HubPlugin):
+	name = "example"
+	title = "Example"
+	static = Path(__file__).parent
+	tools = {"greet": Greet, "confirm_greet": Greet}  # noqa: RUF012
+
+	def routes(self, router: APIRouter) -> None:
+		router.add_api_route("/state", lambda: {"ok": True})
+
+	async def waiting(self) -> list[plugins.Waiting]:
+		return [plugins.Waiting("A review", "#1", "/reviews/1")]
+
+	async def call(self, name: str, arguments: msgspec.Struct, machine: str) -> str:
+		assert isinstance(arguments, Greet)
+		return f"{name} {arguments.who} on {machine}"
+
+
+class Entry:
+	name = "example"
+	value = "tests:Example"
+
+
+# Functions
+@pytest.fixture
+def client(store: Store, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
+	loaded = modules.loaded
+	def with_example(group: str, name: str | None = None) -> Iterator[tuple[object, object]]:
+		return iter([(Entry(), Example)]) if group == plugins.GROUP else loaded(group, name)
+
+	monkeypatch.setattr(modules, "loaded", with_example)
+	app = create_app(store, ["127.0.0.0/8"], machines=tmp_path / "machines.toml")
+	with TestClient(app, client=("127.0.0.1", 50000)) as test_client:
+		yield test_client
+
+
+def test_a_paired_client_alone_sees_a_plugin_and_reaches_its_routes(client: TestClient, store: Store) -> None:
+	paired = {"Authorization": f"Bearer {store.pair('phone', 'client')}"}
+	assert client.get("/api/plugins").status_code == 401
+	assert client.get("/api/plugins/example/state").status_code == 401
+	assert client.get("/api/plugins/example/state", headers=paired).json() == {"ok": True}
+	listed = client.get("/api/plugins", headers=paired).json()
+	assert [(plugin["name"], plugin["waiting"][0]["path"]) for plugin in listed] == [("example", "/reviews/1")]
+	assert client.get("/plugins/example/test_hub_plugins.py").status_code == 200
+	assert client.get("/p/example/reviews/1").status_code == 200
+
+
+def test_a_session_calls_the_tools_of_a_plugin_and_is_asked_before_those_that_wait_for_the_user(
+	client: TestClient, store: Store,
+) -> None:
+	with runner(client, store.pair("server", "runner")) as socket:
+		def ask(server: str, request: dict[str, object]) -> dict[str, object]:
+			send(socket, to_hub.Mcp(call=server, server=server, request=msgspec.Raw(json.dumps(request).encode())))  # pyright: ignore[reportArgumentType]
+			answer = decoded(receive_until(socket, "mcp_answer"))
+			assert isinstance(answer, to_runner.McpAnswer)
+			return json.loads(bytes(answer.answer))
+
+		called = ask("maps", {
+			"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "greet", "arguments": {"who": "Claire"}},
+		})
+		assert "greet Claire on server" in json.dumps(called)
+		asked = ask("ask_first", {"tool_name": "mcp__maps__confirm_greet"})
+		assert '"permissionDecision": "ask"' in json.dumps(asked)
+
+
+def test_a_session_no_hook_asks_the_user_for_is_refused_the_tools_that_wait_for_them(tmp_path: Path) -> None:
+	call = msgspec.Raw(b'{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"confirm_publish","arguments":{}}}')
+	assert (answer := refused(call)) and b'"isError":true' in bytes(answer)
+	assert refused(msgspec.Raw(b'{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"read","arguments":{}}}')) is None
+
+	(tmp_path / ".claude").mkdir()
+	(tmp_path / ".claude" / "settings.json").write_text('{"permissions": {"deny": ["mcp__maps"]}}', encoding="utf-8")
+	assert folder_denied(tmp_path) == ["mcp__maps"]
+

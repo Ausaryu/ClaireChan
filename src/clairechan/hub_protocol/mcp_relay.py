@@ -30,7 +30,9 @@ CALL_TIMEOUT_S: float = 100.0
 """ How long a request waits for its answer, longer than the PC gives the slowest of its actions. """
 HOOK_TIMEOUT_S: float = CALL_TIMEOUT_S + 20.0
 """ How long Claude Code waits for the hook, which always answers sooner: it lets the call through once it stops waiting. """
-PATHS: dict[str, to_runner.McpServer] = {"": "maps", "clairechan": "clairechan", "ask_first": "ask_first"}
+UNASKED: str = "unasked"
+""" The end of the address of the hub's tools for a session no hook asks the user for, which Codex is. """
+PATHS: dict[str, to_runner.McpServer] = {"": "maps", UNASKED: "maps", "clairechan": "clairechan", "ask_first": "ask_first"}
 """ What a request is for, by the end of the address it is posted to. """
 STARTING: dict[str, str] = {"initialize": "server", "tools/list": "tools"}
 """ The requests a session makes as it starts, by the end of the name of the file that keeps their last result. """
@@ -73,7 +75,7 @@ class Relay:
 					return
 				try:
 					request = msgspec.json.decode(self.rfile.read(int(self.headers["Content-Length"])), type=msgspec.Raw)
-					answer = relay.relay(server, request)
+					answer = (path == UNASKED and refused(request)) or relay.relay(server, request)
 				except msgspec.DecodeError:
 					self.send_error(400, "Not JSON")
 					return
@@ -103,7 +105,9 @@ class Relay:
 		""" The options of `claude` that give a session of another machine than the PC the hub's tools. """
 		allowed = ",".join(f"mcp__{name}" for name in self.servers)
 		hook = {"type": "http", "url": f"{self.url}/ask_first", "timeout": HOOK_TIMEOUT_S}
-		settings = {"hooks": {"PreToolUse": [{"matcher": "|".join(ACTING_TOOLS), "hooks": [hook]}]}}
+		# `mcp__maps__confirm_.*`: the tools of the hub's plugins that wait for the user's word
+		matcher = "|".join([*ACTING_TOOLS, "mcp__maps__confirm_.*"])
+		settings = {"hooks": {"PreToolUse": [{"matcher": matcher, "hooks": [hook]}]}}
 		return [
 			"--mcp-config", json.dumps({"mcpServers": self.servers}), "--allowedTools", allowed, "--settings", json.dumps(settings),
 		]
@@ -162,4 +166,18 @@ class Relay:
 		""" Takes the hub's answer, on the handler's loop, unless its request stopped waiting. """
 		if answer := self.waiting.get(message.call):
 			answer.set_result(message.answer)
+
+
+# Functions
+def refused(request: msgspec.Raw) -> msgspec.Raw | None:
+	""" The answer to a call of a tool that waits for the user's word, from a session that cannot ask them, else None. """
+	try:
+		rpc = msgspec.json.decode(request, type=Rpc)
+	except msgspec.DecodeError:
+		return None
+	if rpc.method != "tools/call" or not rpc.params.name.startswith("confirm_"):
+		return None
+	text = "Failed: this tool waits for the user's word, which a Codex session cannot ask. Do it from a Claude conversation."
+	result = {"content": [{"type": "text", "text": text}], "isError": True}
+	return msgspec.Raw(msgspec.json.encode({"jsonrpc": "2.0", "id": rpc.id, "result": result}))
 

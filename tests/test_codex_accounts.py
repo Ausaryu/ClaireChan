@@ -60,7 +60,7 @@ def test_a_codex_thread_gets_the_hubs_tools_its_machine_relays_without_asking_fo
 	process = CodexProcess("c", "", Account("plus", tmp_path, engine="codex"), "server", ignore, str(tmp_path), relayed)
 	config = process.parameters()["config"]
 	assert isinstance(config, dict)
-	assert config["mcp_servers"]["maps"] == {"url": "http://127.0.0.1:9/secret", "default_tools_approval_mode": "approve"}
+	assert config["mcp_servers"]["maps"] == {"url": "http://127.0.0.1:9/secret/unasked", "default_tools_approval_mode": "approve"}
 
 
 def test_a_codex_thread_is_given_what_a_claude_session_loads_once(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

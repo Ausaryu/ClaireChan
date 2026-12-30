@@ -57,6 +57,15 @@ def overrides(home: Path, ours: dict[str, Server], denied: list[str]) -> dict[st
 	return config
 
 
+def folder_denied(folder: Path) -> list[str]:
+	""" What the settings of a project deny a Claude Code session, which holds for its Codex threads too. """
+	try:
+		kept = json.loads((folder / ".claude" / "settings.json").read_text(encoding="utf-8-sig"))
+		return [rule for rule in kept["permissions"]["deny"] if isinstance(rule, str)]
+	except (OSError, ValueError, KeyError, TypeError):
+		return []
+
+
 def shared_servers() -> dict[str, Server]:
 	""" Only servers installed by the user, never commands from an untrusted repository. """
 	path = Path.home() / ".claude.json"

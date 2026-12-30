@@ -195,6 +195,9 @@ def add_pages(app: FastAPI, hub: Hub) -> None:
 	""" Serves the PWA.
 	Its manifest and its icons `/face.png`, `/icon.png` and `/favicon.ico` take her name and face once the PC told them. """
 	app.mount("/static", Fresh(directory=STATIC), name="static")
+	for plugin in hub.plugins.values():
+		if plugin.static:
+			app.mount(f"/plugins/{plugin.name}", Fresh(directory=plugin.static), name=f"plugin-{plugin.name}")
 
 	# The same page at each of its addresses, which only its script reads
 	@app.get("/")
@@ -206,6 +209,8 @@ def add_pages(app: FastAPI, hub: Hub) -> None:
 	@app.get("/tables")
 	@app.get("/consumption")
 	@app.get("/settings")
+	@app.get("/p/{_plugin}")
+	@app.get("/p/{_plugin}/{_rest:path}")
 	async def index() -> FileResponse:
 		return FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-cache"})
 

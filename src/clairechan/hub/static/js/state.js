@@ -76,6 +76,9 @@ export const state = {
 	keptWaiting: new Set(),
 	// The page that takes the place of the conversation: empty, settings or consumption
 	page: "",
+	/** The plugin its page shows, and what of it, the rest of the address */
+	plugin: "",
+	pluginPath: "",
 	// The map the user asked for last, which one still being read may no longer be
 	map: "",
 	/** @type {Protocol.ToClient.TableEntry[]} The round tables, the last changed first, and the one the user asked for last */

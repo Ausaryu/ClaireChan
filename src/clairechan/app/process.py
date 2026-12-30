@@ -99,6 +99,9 @@ def tell_speaking(vowels: Vowels) -> None:
 
 def ask_first(tool: str, tool_input: JsonDict) -> str | None:
 	""" Why the session must ask the user before one of her tools acts, which her face knows, None when it need not. """
+	# The tools of the hub's plugins that wait for the user's word, as a runner's sessions are asked by their relay
+	if tool.startswith("mcp__maps__confirm_"):
+		return tr("It acts in your name.", "Il agit en ton nom.")
 	if not tool.startswith("mcp__clairechan__"):
 		return None
 	try:

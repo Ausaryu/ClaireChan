@@ -39,10 +39,10 @@ worker.addEventListener("push", (event) => {
 			if (windows.some((client) => client.visibilityState === "visible")) return undefined;
 			return worker.registration.showNotification(message.title || "Claire", {
 				body: message.alert ? alertText(message.alert) : message.tool ? ASKS.replace("{0}", message.tool) : message.body || "",
-				tag: message.alert ? `${message.alert.what}/${message.alert.machine || message.alert.account}/${message.alert.window || ""}` : message.conversation,
+				tag: message.alert ? `${message.alert.what}/${message.alert.machine || message.alert.account}/${message.alert.window || ""}` : message.path || message.conversation,
 				icon: "/face.png",
 				badge: "/static/icon-192.png",
-				data: { conversation: message.conversation },
+				data: { conversation: message.conversation, path: message.path },
 			});
 		}),
 	);
@@ -51,11 +51,12 @@ worker.addEventListener("push", (event) => {
 worker.addEventListener("notificationclick", (event) => {
 	event.notification.close();
 	const conversation = event.notification.data?.conversation || "";
+	const path = event.notification.data?.path || "";
 	event.waitUntil(
 		worker.clients.matchAll({ type: "window" }).then((windows) => {
 			const open = windows[0];
-			if (!open) return worker.clients.openWindow(conversation ? `/c/${conversation}` : "/");
-			open.postMessage({ kind: "open", conversation });
+			if (!open) return worker.clients.openWindow(path || (conversation ? `/c/${conversation}` : "/"));
+			open.postMessage({ kind: "open", conversation, path });
 			return open.focus();
 		}),
 	);

@@ -537,6 +537,18 @@ time.at {
 }
 .views svg { display: block; width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .views .last { margin-top: auto; }
+.plugin-view { position: relative; }
+.plugin-badge { position: absolute; top: 2px; right: 2px; min-width: 16px; padding: 0 4px; border-radius: 8px; background: var(--accent); color: var(--on-accent); font-size: 0.65rem; font-weight: 700; line-height: 16px; }
+.plugin-badge:empty { display: none; }
+.plugin-waits { display: flex; flex: none; flex-direction: column; max-height: min(30%, 14rem); overflow-y: auto; scrollbar-width: thin; }
+.plugin-waits[hidden] { display: none; }
+.plugin-waiting { display: flex; flex-direction: column; flex: none; gap: 2px; padding: 8px 10px; border: 0; border-radius: 12px; background: transparent; color: var(--text); text-align: left; font: inherit; font-size: 0.85rem; cursor: pointer; }
+.plugin-waiting:hover { background: var(--raised); }
+.plugin-waiting strong { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plugin-waiting span { font-size: 0.72rem; color: var(--accent-strong); }
+.plugin-root { display: flex; flex-direction: column; gap: 16px; }
+.plugin-root[hidden] { display: none; }
+@media (min-width: 761px) and (min-height: 461px) { .plugin-open { display: none; } }
 @media (min-width: 761px) and (min-height: 461px) { #open-live, #open-consumption, #open-settings { display: none; } }
 .context-total { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; min-width: 0; font-size: 0.85rem; font-weight: 600; }
 .context-value, .context-share { font-variant-numeric: tabular-nums; text-align: right; }
