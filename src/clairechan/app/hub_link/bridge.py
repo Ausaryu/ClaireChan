@@ -20,7 +20,7 @@ from clairechan.conversations.accounts import Account, Pool
 from clairechan.conversations.registry import Conversation, Registry, folder_of
 from clairechan.engines.codex_process import account_list
 from clairechan.engines.sign_in import SignIns
-from clairechan.hub_protocol import to_hub, to_runner
+from clairechan.hub_protocol import shell_asks, to_hub, to_runner
 from clairechan.hub_protocol.events import STOPPED, echoes
 from clairechan.hub_protocol.sisters import conversation_of
 from clairechan.i18n import tr
@@ -136,7 +136,7 @@ class HubBridge(QObject):
 				unqueue(self, conversation, key)
 			case to_runner.SignIn():
 				loop.submit(self.sign_ins.handle(message, self.core.pool, self.signed_in))
-			case to_runner.Prefer() | to_runner.Limits() | to_runner.ReadSession() | to_runner.Shell():
+			case to_runner.Prefer() | to_runner.Limits() | to_runner.ReadSession():
 				self.machine.on_message(message)
 			case to_runner.Tasks():
 				shell_tasks.answer(self, message)
@@ -146,7 +146,7 @@ class HubBridge(QObject):
 				PEER.send(to_face.Background(title=tr(f"Round table {title}", f"Table ronde « {title} »"), reply=said, failed=False))
 			case (
 				to_runner.Rename() | to_runner.Focus() | to_runner.Unqueue() | to_runner.Copy() | to_runner.Carry() | to_runner.Video()
-				| to_runner.Locate() | to_runner.Reveal() | to_runner.Copied() | to_runner.Uncopy()
+				| to_runner.Locate() | to_runner.Reveal() | to_runner.Copied() | to_runner.Uncopy() | shell_asks.Ask()
 				| to_runner.McpAnswer() | to_runner.McpCall() | to_runner.Transcribe() | to_runner.Followed() | to_runner.Concluded()
 			):
 				pass  # Of a conversation the PC does not hold, or kept and answered by the link before it reaches the Qt thread

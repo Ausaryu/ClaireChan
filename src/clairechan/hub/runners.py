@@ -29,7 +29,7 @@ from clairechan.hub import (
 from clairechan.hub.round_table import binned, course
 from clairechan.hub.store import Conversation, Device
 from clairechan.hub.waking import wake_late
-from clairechan.hub_protocol import SUBPROTOCOL, receipts, sisters, to_hub, to_runner
+from clairechan.hub_protocol import SUBPROTOCOL, receipts, shell_asks, sisters, to_hub, to_runner
 
 if TYPE_CHECKING:
 	from clairechan.hub.server import Hub
@@ -115,8 +115,8 @@ async def on_message(hub: Hub, name: str, message: to_hub.Frame) -> None:
 		case to_hub.Located() | to_hub.Matrix() | to_hub.Appearance() | to_hub.Agents():
 			if name == "pc":
 				await pc_messages.on_message(hub, message)
-		case to_hub.Shell():
-			await shells.printed(hub, message)
+		case shell_asks.Printed():
+			await shells.printed(hub, name, message)
 		case to_hub.SignInStatus():
 			await sign_in.on_status(hub, name, message)
 		case to_hub.Accounts():
