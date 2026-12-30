@@ -2,6 +2,7 @@
 pseudo-terminal, which Claude's own apps follow and drive. Its permission dialogs are answered by voice through the
 `PermissionRequest` hook. """
 # Imports
+import logging
 import secrets
 import time
 from functools import partial
@@ -23,6 +24,7 @@ from clairechan.app.sessions.remote.workers import work
 from clairechan.claude_code import effort, environment, hooks, stream, terminal
 from clairechan.claude_code.displayed import Texts
 from clairechan.claude_code.pty import Terminal, release, spawn
+from clairechan.conversations import logins
 from clairechan.conversations.accounts import Account
 from clairechan.conversations.permission import answered
 from clairechan.conversations.registry import folder_of
@@ -31,6 +33,7 @@ from clairechan.hub_protocol.events import asked_of
 from clairechan.hub_protocol.pictures import in_reply
 
 # Constants
+LOG: logging.Logger = logging.getLogger("clairechan")
 COLUMNS, ROWS = 200, 50
 """ The size of the hidden terminal, wide enough that the dialogs Claude Code draws keep their lines whole. """
 START_WAIT_MS: int = 60_000
@@ -72,6 +75,12 @@ class RemoteSession(TypedSession):
 		self.blocked.connect(self.on_blocked, Qt.ConnectionType.UniqueConnection)
 		self.started.clear()
 		self.conversation.named = terminal.session_name(self.conversation.title)
+		# The folder of an account the terminals are not on has neither its login nor the transcripts until then
+		try:
+			logins.prepare(self.account)
+		except ValueError as error:
+			# Started all the same: its screen then tells what it waits for, and the hub gets its prompts back
+			LOG.error("%s", error)
 		argv = [*session.COMMAND, "--remote-control", self.conversation.named, *options]
 		self.pty = spawn(argv, variables, ROWS, COLUMNS, str(folder))
 		terminal.lower_priority(self.pty.pid)
