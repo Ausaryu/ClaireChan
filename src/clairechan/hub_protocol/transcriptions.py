@@ -1,5 +1,5 @@
 """ The meetings the PC transcribes: what the hub asks of it, and the transcriptions of its folder, which the hub copies.
-A meeting is named by when it started, as `2026-12-22-21-02`, which its files share. """
+A meeting is named by when it started, as `2026-12-22-21-02`, which its files share. The PC writes a phone's dictations too. """
 # Imports
 from typing import Literal
 
@@ -7,6 +7,12 @@ import msgspec
 
 
 # Classes
+class Transcribe(msgspec.Struct, frozen=True, tag_field="kind", tag="transcribe"):
+	""" A finished dictation, 16-bit mono at 16 kHz in base64, for the PC's Whisper to write. """
+	request: str
+	sound: str
+
+
 class Meet(msgspec.Struct, frozen=True, tag_field="kind", tag="meet"):
 	""" A client has the PC transcribe a meeting, or stop when not `on`. """
 	request: str
