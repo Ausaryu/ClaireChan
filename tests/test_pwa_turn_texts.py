@@ -6,7 +6,7 @@ import pytest
 from pwa_pages import Devtools
 from stouputils.typing import JsonDict
 from test_pwa_gestures import driven, tell
-from test_pwa_interface import command
+from test_pwa_interface import box, command
 from waiting import eventually
 
 # Constants
@@ -81,11 +81,14 @@ def test_a_cut_turn_the_app_takes_up_again_is_not_shown_as_a_sister_sessions_rep
 
 
 @pytest.mark.parametrize("touch", [True, False])
-def test_what_a_command_run_as_root_printed_scrolls_in_a_small_box_from_its_end(chrome: Devtools, touch: bool) -> None:  # noqa: FBT001
+def test_what_a_command_run_as_root_printed_is_folded_then_scrolls_in_a_small_box_from_its_end(chrome: Devtools, touch: bool) -> None:  # noqa: FBT001
 	lines = "\n".join(f"Get:{number} http://archive.example.org/ubuntu resolute/main amd64 Packages" for number in range(40))
 	ran: JsonDict = {"id": 13, "kind": "prompt", "text": f"It ended.\n\n```\n{lines}\n```", "origin": "terminal", "at": 13}
 	with driven(chrome, [ran], ".written pre", touch=touch) as page:
 		box = "document.querySelector('.written pre')"
+		assert "It ended." in str(page.run("document.querySelector('.written').innerText"))
+		assert not page.run(f"{box}.checkVisibility({{ contentVisibilityAuto: true }})")
+		page.run("document.querySelector('.written summary').click()")
 		assert page.run(f"{box}.clientHeight < 200 && {box}.scrollHeight > 500")
 		inside = f"""(at) => {{
 			const [outer, range] = [{box}.getBoundingClientRect(), document.createRange()];
@@ -96,6 +99,38 @@ def test_what_a_command_run_as_root_printed_scrolls_in_a_small_box_from_its_end(
 		assert page.run(f"[0, {len(lines) - 1}].map({inside})") == [False, True]
 		page.run(f"{box}.scrollTop = -{box}.scrollHeight")
 		assert page.run(f"[0, {len(lines) - 1}].map({inside})") == [True, False]
+
+
+def test_what_a_command_printed_grows_by_its_grip_and_no_further_than_its_text(chrome: Devtools) -> None:
+	def ran(number: int, lines: int) -> JsonDict:
+		text = "It ended.\n\n```\n" + "\n".join(f"line {line}" for line in range(lines)) + "\n```"
+		return {"id": number, "kind": "prompt", "text": text, "origin": "terminal", "at": number}
+
+	with driven(chrome, [ran(13, 2), ran(14, 15)], ".written pre", touch=False) as page:
+		page.run("document.querySelectorAll('.written summary').forEach((summary) => summary.click())")
+		grips = "[...document.querySelectorAll('.printed-grip')].map((grip) => grip.checkVisibility())"
+		eventually(lambda: page.run(grips) == [False, True], "a grip where there is more to read")
+
+		pre, grip = "[...document.querySelectorAll('.written pre')].at(-1)", "[...document.querySelectorAll('.printed-grip')].at(-1)"
+		page.run(f"{pre}.scrollIntoView()")
+		height = f"{pre}.offsetHeight"
+		first = int(str(page.run(height)))
+
+		def drag(by: int) -> None:
+			at = box(page, grip)
+			x, y = (at["left"] + at["right"]) / 2, at["bottom"] - 10
+			for kind, to in (("mousePressed", y), ("mouseMoved", y + by), ("mouseReleased", y + by)):
+				page.call("Input.dispatchMouseEvent", {"type": kind, "x": x, "y": to, "button": "left", "buttons": 1, "clickCount": 1})
+
+		drag(60)
+		assert first + 40 < int(str(page.run(height))) < first + 80
+		tell(page, {"kind": "event", "conversation": "c1", "event": {"id": 15, "kind": "reply", "text": "Done.", "at": 15}})
+		eventually(lambda: page.run("!!document.querySelector('.hers')"), "the reply")
+		assert int(str(page.run(height))) > first + 40, "a render keeps what the user gave it"
+		page.run(f"{pre}.scrollIntoView()")
+		drag(900)
+		assert page.run(f"{pre}.scrollHeight - {pre}.clientHeight") == 0
+		assert int(str(page.run(height))) < 450
 
 
 def test_a_message_of_another_session_looks_like_the_app_s_own_and_folds_and_a_background_task_does_not_stand_out(
