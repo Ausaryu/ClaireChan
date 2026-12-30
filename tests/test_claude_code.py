@@ -9,7 +9,7 @@ import urllib.request
 from pathlib import Path
 
 import pytest
-from claude_hooks import body, payload
+from claude_hooks import body, never_ask, payload
 from fastapi.testclient import TestClient
 from hub_clients import receive_until
 from PySide6.QtWidgets import QApplication
@@ -331,9 +331,6 @@ def test_a_sessions_copy_is_put_where_resume_finds_it_once_over_any_other_of_its
 	assert transcripts.sessions("s1", projects) == [again]
 	assert again.read_text(encoding="utf-8") == '{"type":"user"}\n'
 
-
-def never_ask(_tool: str, _tool_input: JsonDict, _task: str) -> str | None:
-	return None
 
 
 def test_the_hook_server_logs_a_payload_it_does_not_follow_and_answers_nothing_so_the_next_is_still_followed(

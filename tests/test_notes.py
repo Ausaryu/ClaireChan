@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 import pytest
-from claude_hooks import body
+from claude_hooks import body, never_ask
 from PySide6.QtCore import QObject, Signal
 from PySide6.QtWidgets import QApplication
 from stouputils.typing import JsonDict
@@ -15,6 +15,7 @@ from waiting import eventually
 from clairechan.app.sessions.hook_server import reply
 from clairechan.app.sessions.notes import Notes
 from clairechan.app.sessions.stream import StreamSession
+from clairechan.app.sessions.user_turns import UserTurns
 from clairechan.claude_code import hooks
 from clairechan.claude_code.thinking import Thought
 
@@ -50,7 +51,7 @@ class Turn:
 
 	def hook(self, name: str, **fields: object) -> None:
 		given = body(name, transcript_path=str(self.transcript), **fields)
-		reply(self.server.received, "c1", given, lambda _tool, _input, _task: None,StreamSession)
+		reply(self.server.received, "c1", given, UserTurns(), never_ask, StreamSession)
 
 	def call(self, use: str, **fields: object) -> None:
 		self.hook("PreToolUse", tool_name="Bash", tool_input={}, tool_use_id=use, **fields)

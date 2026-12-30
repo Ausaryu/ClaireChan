@@ -1,10 +1,8 @@
 """ User settings: the defaults shipped next to this module, overridden by the keys set in the user's copy. """
 # Imports
-import contextlib
 import os
 import re
 import shutil
-import sys
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
@@ -15,20 +13,12 @@ from PySide6.QtCore import QStandardPaths
 
 from clairechan.config_file import BUBBLE_HEIGHTS, BUBBLE_WIDTHS, Settings, bounded, migrate, with_key
 from clairechan.modules import characters
-from clairechan.paths import APP_DATA
+from clairechan.paths import APP_DATA, user_variable
 
 
 def user_config() -> Path:
-	""" The user's config: the file `CLAIRECHAN_CONFIG` names, else `config.toml` in `APP_DATA`.
-	On Windows the variable is also read from the registry, since the launcher started before `setx` set it passes its own environment
-	to every app it starts again.
-	"""
-	path = os.environ.get("CLAIRECHAN_CONFIG")
-	if not path and sys.platform == "win32":
-		import winreg
-
-		with contextlib.suppress(OSError), winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment") as key:
-			path = str(winreg.QueryValueEx(key, "CLAIRECHAN_CONFIG")[0])
+	""" The user's config: the file `CLAIRECHAN_CONFIG` names, else `config.toml` in `APP_DATA`. """
+	path = os.environ.get("CLAIRECHAN_CONFIG") or user_variable("CLAIRECHAN_CONFIG")
 	return Path(path) if path else APP_DATA / "config.toml"
 
 
@@ -104,6 +94,8 @@ class Config:
 	""" Seconds a spoken yes or no answers a permission request once her voice has said it, which then stays open. """
 	permission_wait_s: float
 	""" Seconds a permission request waits for an answer from when it came, 0 to wait without end. """
+	discord: bool
+	""" Whether the user's Discord bot runs, with the tools that read and write through it. """
 	apps: dict[str, str]
 	""" The applications whose windows she may use, "read" or "act" alike, by the file name of their program in lower case. """
 	prompt: str
@@ -232,6 +224,7 @@ class Config:
 			deny=re.compile(rf"\W*(?:{file.deny})\W*", re.IGNORECASE),
 			permission_voice_s=file.permission_voice_s,
 			permission_wait_s=file.permission_wait_s,
+			discord=file.discord,
 			apps={program.lower(): level for program, level in file.apps.items()},
 			prompt=file.prompt,
 			model=file.model,

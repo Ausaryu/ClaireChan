@@ -208,6 +208,8 @@ class Reason(ToFace, tag="reason"):
 	input: JsonDict
 	task: str = ""
 	""" The turn that calls it, which the user's yes to an application lasts for, empty when unknown. """
+	by_user: bool = False
+	""" Whether the user asked for this turn, in which nothing of Discord was read. """
 	ask: int = 0
 
 

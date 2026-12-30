@@ -40,6 +40,8 @@ NESTED_SESSION_VARS: tuple[str, ...] = (
 )
 """ Set when the app runs inside another Claude Code session; a `claude` started with them refuses to start nested,
 or joins that session's Remote Control instead of starting its own. """
+DISCORD_TOKEN: str = "CLAIRECHAN_DISCORD_TOKEN"
+""" The environment variable of the user's Discord bot, which a session listing its own would print into its transcript. """
 
 NO_WINDOW: int = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 """ How a `claude` the app starts on Windows opens no console window, nothing elsewhere. """
@@ -115,10 +117,16 @@ def effort(model: str, config: Path | None = None) -> str:
 
 
 def environment(config: Path | None = None, token: Path | None = None, folder: str | Path | None = None) -> dict[str, str]:
-	""" The environment of an agent the app starts, with Git's `bash` first on its `PATH`, without `NESTED_SESSION_VARS`,
-	on the account of `config` when given, signed in with the token of `claude setup-token` that the file `token` holds,
-	when given. An agent working in `folder` inside this repository never has `uv` sync it, which the running app lives in. """
-	variables = {name: value for name, value in os.environ.items() if name not in NESTED_SESSION_VARS}
+	""" The environment of an agent the app starts, with Git's `bash` first on its `PATH`.
+
+	It leaves out `NESTED_SESSION_VARS` and `DISCORD_TOKEN`.
+	An agent working in `folder` inside this repository never has `uv` sync it, which the running app lives in.
+
+	Args:
+		config: The folder of the account it runs on, the default one for None.
+		token: The file that holds the token of `claude setup-token` it signs in with.
+	"""
+	variables = {name: value for name, value in os.environ.items() if name not in (*NESTED_SESSION_VARS, DISCORD_TOKEN)}
 	if GIT_BIN:
 		variables["PATH"] = f"{GIT_BIN}{os.pathsep}{variables['PATH']}"
 	if folder and Path(folder).resolve().is_relative_to(ROOT):

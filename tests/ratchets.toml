@@ -28,7 +28,7 @@
 [JsonDict]
 "src/clairechan/app/core.py" = 3
 "src/clairechan/app/hub_link/bridge.py" = 3
-"src/clairechan/app/sessions/hook_server.py" = 3
+"src/clairechan/app/sessions/hook_server.py" = 2
 "src/clairechan/app/sessions/mcp_server.py" = 10
 "src/clairechan/app/sessions/remote/session.py" = 3
 "src/clairechan/app/sessions/session.py" = 5

@@ -4,10 +4,9 @@ import logging
 import re
 import threading
 import urllib.parse
-from collections.abc import Callable
 from email.message import Message
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from typing import override
+from typing import Protocol, override
 
 import msgspec
 import stouputils as stp
@@ -16,6 +15,7 @@ from stouputils.typing import JsonDict
 
 from clairechan.app.sessions.notes import Notes, Turn
 from clairechan.app.sessions.session import Session
+from clairechan.app.sessions.user_turns import UserTurns
 from clairechan.claude_code import hooks
 
 # Constants
@@ -23,6 +23,13 @@ LOG: logging.Logger = logging.getLogger("clairechan")
 
 
 # Classes
+class AskFirst(Protocol):
+	""" Why the session must ask the user before a tool call, None when it need not. """
+	def __call__(self, tool: str, tool_input: JsonDict, task: str, *, by_user: bool) -> str | None:
+		""" Takes the name of the tool, its input, the prompt of its turn and whether the user asked for it, as `UserTurns` tells. """
+		...
+
+
 @stp.inheritable
 class HookServer(QObject):
 	""" Local endpoint for the sessions' `type: "http"` hooks, relaying each payload to the Qt thread with the conversation's id,
@@ -36,18 +43,18 @@ class HookServer(QObject):
 	assistant: str = ""
 	""" The voice can move to another conversation while a tool is running. """
 
-	def __init__(self, ask_first: Callable[[str, JsonDict, str], str | None], engine: type[Session]) -> None:
+	def __init__(self, ask_first: AskFirst, engine: type[Session]) -> None:
 		""" Starts the endpoint.
 
 		Args:
-			ask_first: Why the session must ask the user before a tool call, from its name, its input and the prompt of its turn,
-				None when it need not.
+			ask_first: Why the session must ask the user before a tool call.
 			engine: The sessions' engine, which answers the hooks that wait for the user.
 		"""
 		super().__init__()
 		self.notes = Notes(self.received)
 		self.notes.posted.connect(self.posted)
 		self.notes.thought.connect(self.thought)
+		self.turns = UserTurns()
 		hooks_server = self
 
 		class Handler(BaseHTTPRequestHandler):
@@ -57,7 +64,7 @@ class HookServer(QObject):
 					return
 				payload = self.rfile.read(int(self.headers["Content-Length"]))
 				conversation = urllib.parse.urlsplit(self.path).path.strip("/")
-				body = reply(hooks_server.received, conversation, payload, ask_first, engine)
+				body = reply(hooks_server.received, conversation, payload, hooks_server.turns, ask_first, engine)
 				self.send_response(200)
 				self.send_header("Content-Length", str(len(body)))
 				self.end_headers()
@@ -75,8 +82,7 @@ class HookServer(QObject):
 
 # Functions
 def reply(
-	relay: SignalInstance, conversation_id: str, payload: bytes,
-	ask_first: Callable[[str, JsonDict, str], str | None], engine: type[Session],
+	relay: SignalInstance, conversation_id: str, payload: bytes, turns: UserTurns, ask_first: AskFirst, engine: type[Session],
 ) -> bytes:
 	""" Relays a hook's event to the Qt thread, and returns what the hook gets back: nothing for a payload the app does not follow,
 	which is logged, as Claude Code must never see a hook fail because the app reads it more strictly. """
@@ -87,13 +93,14 @@ def reply(
 		LOG.warning("Dropped a %s hook: %s", hooks.name_of(payload) or "?", error)
 		return b""
 
+	by_user = turns.follow(conversation_id, event)
 	if (waited := engine.wait(relay, conversation_id, event)) is not None:
 		return waited
 	if isinstance(event, hooks.UserPromptSubmit):
 		relay.emit(conversation_id, Turn(event))
 	relay.emit(conversation_id, event)
 	match event:
-		case hooks.PreToolUse(tool_input=asked) if reason := ask_first(event.tool_name, asked, event.prompt_id):
+		case hooks.PreToolUse(tool_input=asked) if reason := ask_first(event.tool_name, asked, event.prompt_id, by_user=by_user):
 			return hooks.tool_decision("ask", reason, asked)
 		case _:
 			# Only a tool call can be asked about first

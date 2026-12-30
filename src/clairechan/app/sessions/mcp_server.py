@@ -199,13 +199,13 @@ class ActionServer(QObject):
 		reason = self.ask_first(tool, args, codex.turn)
 		return not reason or loop.submit(codex.permit(tool, {"reason": reason, **args})).result()
 
-	def ask_first(self, tool: str, tool_input: dict[str, object], task: str) -> str | None:
+	def ask_first(self, tool: str, tool_input: dict[str, object], task: str, *, by_user: bool = False) -> str | None:
 		""" Why the user must be asked before one of her tools acts, which her face knows, None when they need not.
-		`task` names the turn that calls it. """
+		`task` names the turn that calls it, and `by_user` says that they asked for this call. """
 		if not tool.startswith("mcp__clairechan__"):
 			return None
 		try:
-			return self.link.ask(to_face.Reason(tool=tool, input=tool_input, task=task)).result(ASK_FIRST_S).reason
+			return self.link.ask(to_face.Reason(tool=tool, input=tool_input, task=task, by_user=by_user)).result(ASK_FIRST_S).reason
 		except (TimeoutError, ConnectionError):
 			return tr(
 				"Her face does not answer, so nothing says whether this tool is safe to use.",

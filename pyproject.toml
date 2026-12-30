@@ -48,6 +48,7 @@ dev = [
 	"pytest-timeout>=2.4.0",
 	"pytest-xdist",
 	"ruff",
+	{ include-group = "discord" },
 ]
 # The voice app of the PC: her ears, her voice, the windows of other applications, the terminal of the remote control mode
 pc = [
@@ -75,6 +76,8 @@ hub = [
 	"soundfile",
 	"uvicorn",
 ]
+# Her Discord tools, off until the user turns them on, which the app runs without
+discord = ["discord.py>=2.7.1"]
 
 [tool.uv]
 default-groups = ["dev", "pc", "hub"]

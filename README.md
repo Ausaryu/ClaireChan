@@ -25,6 +25,7 @@ https://github.com/user-attachments/assets/eaba605c-bd97-4913-b3fb-a5d0db937cdc
 - [Conversations and accounts](docs/accounts.md): conversations side by side, and several Claude accounts, Codex or an OpenAI-compatible API.
 - [The hub and the phone](docs/hub.md): the web app, a hub on a server, runners on WSL or Linux, and `claire` in a terminal.
 - [Configuration](docs/configuration.md): the setup, GPU or CPU, Remote Control, updates, her own code, characters and skins.
+- [Your Discord bot](docs/configuration.md#your-discord-bot): step by step, a bot of your own by which she reads your servers and writes for you.
 - [Development](docs/development.md): where to start on her code, and how this video is made.
 
 ## 🔧 Installation

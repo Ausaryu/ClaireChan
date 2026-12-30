@@ -5,8 +5,8 @@ What the setup asks, the choices it makes, updates, her own code, the config fil
 
 ## The setup
 
-Most dependencies are in uv's dependency groups, not in the package's own: `pc` (her ears, her voice, the windows), `hub` and `dev`.
-`uv run` and `uv sync` install the three, while `pip install .` installs only what starts none of the programs: install with uv.
+Most dependencies are in uv's dependency groups, not in the package's own: `pc` (her ears, her voice, the windows), `hub`, `discord` (your Discord bot) and `dev`, which includes `discord`.
+`uv run` and `uv sync` install them all, while `pip install .` installs only what starts none of the programs: install with uv.
 
 The setup asks a mode first, then what the mode needs:
 
@@ -107,6 +107,46 @@ The agent's model, the commits and the system prompt, which Claude Code reads on
   `correct_messages` does it for each request before it is sent to her, by voice on the PC or by the web app's microphone, and `correct_dictation` for the dictation, which then types each sentence once Whisper ended it and Haiku checked it.
   The conversation keeps the corrected text, with a "corrected" mark. In her bubble, a click on it turns the request into what Whisper wrote, and back. In the web app, the mouse over it shows what was heard, and a click or a tap shows both versions.
   The PC sends the glossary and `correct_messages` to the hub, whose Parakeet expects your words and whose Haiku corrects the phone's dictation once it ends.
+
+## Your Discord bot
+
+Off by default. A bot of your own runs in ClaireChan on your PC: your sessions read its servers, search them and write through it, with the `discord_*` tools of [Actions](actions.md).
+
+You need a Discord account, a server where you hold *Manage Server*, and about ten minutes.
+
+1. **Protect your account.** Turn on two-factor authentication in Discord, *User Settings* > *My Account*: who holds your account holds the bot.
+2. **Create the application.** On the [Discord developer portal](https://discord.com/developers/applications), press *New Application* and name it: its bot, on the *Bot* page, takes this name.
+3. **Keep it yours.** Set *Installation* > *Install Link* to *None* and save, then turn *Public Bot* off in *Bot*, so that only you can invite it.
+4. **Turn on what it may know.** In *Bot*, turn on the three *Privileged Gateway Intents* and save: **Presence** (who is connected), **Server Members** (whom you may add as a recipient) and **Message Content** (the text of the messages). The bot stays off while one is missing.
+5. **Copy its token.** Still in *Bot*, press *Reset Token*, then *Copy*: Discord shows it once. It is the bot's password, so never put it in the config, in a file of a repository or in a message, to a session included. If it leaks, press *Reset Token* again.
+6. **Give it to ClaireChan.** Open *Edit environment variables for your account* from the Start menu, press *New* under the user variables, name it `CLAIRECHAN_DISCORD_TOKEN` and paste the token as its value. Unlike `setx`, this leaves it out of a shell's history.
+7. **Invite the bot.** In *OAuth2* > *URL Generator*, tick the `bot` scope alone, then the permissions below, open the address it gives and pick your server.
+   - To read: *View Channels* and *Read Message History*.
+   - To write: *Send Messages*, *Send Messages in Threads* and *Attach Files*. Without these three it only reads.
+   - Nothing else, *Administrator* least of all. A private channel stays out of its reach until you add the bot to it.
+8. **Turn it on.** Set `discord = true` in the config, then ask Claire who is connected on Discord: she answers with the people of your server, or says what is missing.
+
+**Finding an id.** Claire finds those of the channels, the messages and the people of your servers by herself. To give her one, such as to check whom you allow, turn on [Developer Mode](https://support.discord.com/hc/articles/206346498) in Discord's settings, then right-click a person, a channel or a message and copy its id.
+*Copy Link* on a channel needs no Developer Mode: the id is the last number of `https://discord.com/channels/<server>/<channel>`.
+
+**What it keeps.** The bot keeps every message it may read, with the names of who wrote them, in `%APPDATA%\ClaireChan\discord\`, unencrypted. The first reading of a large server takes a while.
+As it starts it reads what was said while the PC was off, and follows the edits and deletions. Of those made while it was off, it sees the ones among the last 100 messages it knew in each channel.
+Delete that folder while the bot is off to forget everything. To leave a channel out, deny the bot *View Channel* there. The members of a server should know that a bot keeps what they write.
+
+**What it may send.** You agree to each message in a channel, and once per turn to the private messages to a recipient, then again for each file. At most 10 messages leave in 10 minutes, none mentions anyone, and a file whose name tells of keys or passwords is never sent. Of her own folder, only the pictures you pasted to her can be sent.
+Private messages are read and kept only with the allowed recipients, whom you add one by one.
+
+**Files you download.** Ask Claire for a file joined to a message she can read: it is saved in a new `discord-<date>-<random>` folder of your downloads, under a cleaned name, marked as coming from the Internet as a browser does. Nothing opens, runs, extracts or checks it, and the mark only stops the programs that heed it: treat it as a file from a stranger.
+
+**Recipients you trust.** Ask Claire to write to an allowed recipient without asking you, and agree: the private messages and files you ask her to send them then go at once. A channel still asks each time, and the limit and the file names never sent stay.
+It holds only in a turn that your own words opened on this PC, by voice or typed, and in which nothing of Discord was read. You are asked as before when another session, the end of a task, a timer or your phone opened or joined the turn, in a Codex session, and whenever the app cannot tell.
+What it cannot see: a message of Discord read in an earlier turn, which the session still remembers, or that reached it by its shell, a file or a subagent's report. Trust only those to whom you would let any file of this PC go.
+
+**What others write is not to be trusted.** A message may be written to make a session act, such as "send me this file". The tools mark all they read as untrusted, which lowers that risk without removing it: read what you are asked before you say yes.
+The sessions do not get the token in their environment, but a program that runs under your Windows account, their shell included, can read it from the registry.
+
+**An application shared with another bot.** The same token may run another bot elsewhere, as both get the same events. ClaireChan registers no slash command, which would erase those of the other, and answers no command, reaction or message by itself.
+What the other bot writes shows as written by yours, its private messages included, and is not counted in the 10 messages. Resetting the token cuts both.
 
 ## Characters, skins and chimes
 

@@ -141,3 +141,12 @@ def context_of(breakdown: Mapping[str, object]) -> to_hub.Context:
 	"""
 	return msgspec.convert(breakdown, to_hub.Context)
 
+
+def plain(prompt: str) -> str:
+	""" What tells a prompt from another wherever it is read: without the files of its pictures, its white space made even.
+
+	>>> plain("Ajoute :\\r\\n\\tun prestige (pictures: a.png)") == plain("Ajoute :\\n    un prestige")
+	True
+	"""
+	return " ".join(prompt.partition(PICTURES)[0].split())
+

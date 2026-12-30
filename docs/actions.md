@@ -19,6 +19,7 @@ Any other wording goes to the session, which has the same actions as tools (`mcp
 | `desktop` | Programs and the windows of other applications |
 | `minecraft` | Test Minecraft clients |
 | `hidden` | Programs on a hidden desktop |
+| `discord` | The servers and private messages of your own Discord bot, once it is on |
 
 The conversations that run on another machine than the PC have the tools of `screen`, `keys`, `everyday` and `desktop` only, [through the hub](hub.md#runners).
 
@@ -67,12 +68,21 @@ The conversations that run on another machine than the PC have the tools of `scr
 | `hidden_screenshot` | (tool only) | Looks at a program the session started from its shell on a hidden desktop of its own, such as VS Code or a browser, so a test never takes your screen, focus or cursor |
 | `hidden_click`, `hidden_type`, `hidden_key` | (tool only) | Click, type and press keys in that program, posted as window messages, which a classic menu bar and a game ignore. The sound and the clipboard stay shared with you |
 | `hidden_quit` | (tool only) | Closes that program and everything it started |
+| `discord_online`, `discord_channels`, `discord_read_channel`, `discord_search` | (tool only) | Tell who is connected, list the channels and threads, and read or search the history your [Discord bot](configuration.md#your-discord-bot) keeps on this PC |
+| `discord_attachment` | (tool only) | Shows a picture or a text file joined to a message, and gives the link of any other file |
+| `discord_download` | (tool only) | Saves any file joined to a message, 100 MB at most, in a new folder of your downloads, marked as coming from the Internet and never opened |
+| `discord_read_dms`, `discord_wait_dm` | (tool only) | Read the bot's private messages with an allowed recipient, or wait for their next one |
+| `discord_send_dm` | (tool only) | Writes to an allowed recipient in private, or replies, with files or not. You are asked once per turn and recipient, and each time there is a file, unless you asked for it and trust this recipient |
+| `discord_send_channel` | (tool only) | Writes or replies in a channel, a thread or a post, with files or not. You are asked each time, with its name, its server and their ids |
+| `discord_recipients`, `discord_allow_recipient`, `discord_remove_recipient` | (tool only) | List the allowed recipients, add one by their exact id and username once you agreed, or take one off with the messages kept |
+| `discord_trust_recipient`, `discord_distrust_recipient` | (tool only) | Let what you ask to send to an allowed recipient go without another question once you agreed, or have you asked again |
 
 ## Tool matrix
 
 The *Tools* submenu of her tray menu switches the groups above on and off: a switch per themed group, then per group of actions in it, then a list of its tools.
 A group switched off leaves her tools and her phrases at once, the session being told its tools changed; the switches below it are kept and apply again once it is back on.
 *Her session* and *Conversations* never go off.
+The *Discord* tools are offered only while the bot is on, and only to the conversations of this PC: never to sister sessions nor to the other machines.
 
 The MCP servers you added to Claude Code (a browser, the claude.ai connectors...) are in the matrix too, each with the tools a session of hers showed, in *Other* unless a themed group names them.
 A server or a tool switched off is denied to her sessions, her sister sessions and the Remote Control mode by a rule of `permissions.deny` (`--disallowedTools` for a sister), never to your other Claude Code sessions.

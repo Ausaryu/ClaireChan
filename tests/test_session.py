@@ -52,7 +52,7 @@ class Follower(QObject):
 
 
 # Functions
-def ask_before_reading_windows(tool: str, _tool_input: JsonDict, _task: str) -> str | None:
+def ask_before_reading_windows(tool: str, tool_input: JsonDict, task: str, *, by_user: bool) -> str | None:
 	return "It reads your mail." if tool == "mcp__clairechan__read_window" else None
 
 
