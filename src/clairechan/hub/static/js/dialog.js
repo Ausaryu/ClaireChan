@@ -5,7 +5,7 @@ import { t } from "./i18n.js";
 import { load, save } from "./state.js";
 
 const actions = [
-	"delete", "mapDelete", "tableDelete", "compactConversation", "clearConversation", "moveConversation", "changeProvider", "restartSister", "forgetDevice",
+	"delete", "mapDelete", "tableDelete", "meetingDelete", "compactConversation", "clearConversation", "moveConversation", "changeProvider", "restartSister", "forgetDevice",
 ];
 const skipKey = (action) => `claire.skip-confirm.${action}`;
 

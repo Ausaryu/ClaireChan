@@ -47,6 +47,8 @@ CLICK_CHOICES: tuple[str, ...] = ("conversations", "agent_usage", "conversation_
 """ What a click on her or on her pill does, as the tray lists it: the first when the config holds another. """
 SCREENSHOTS: Path = Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.PicturesLocation)) / "Screenshots"
 """ Where her screenshots go, a folder the session reads without asking. """
+TRANSCRIPTIONS: Path = Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DocumentsLocation)) / "Transcriptions"
+""" Where the meetings are transcribed, a file each. """
 FOLLOW_UP_S: float = 8.0
 """ How long a lone wake phrase keeps her listening for the command, and her on screen waiting for it. """
 TRANSCRIBING_S: float = 20.0

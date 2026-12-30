@@ -321,7 +321,7 @@
 				"type": "object"
 			},
 			"Picture": {
-				"description": "A picture pasted into a prompt: its media type, and its bytes in base64. ",
+				"description": "A picture pasted into a prompt, or linked by a reply from the file `path`: its media type, and its bytes in base64. ",
 				"properties": {
 					"data": {
 						"type": "string"
@@ -2070,6 +2070,89 @@
 				"title": "Matrix",
 				"type": "object"
 			},
+			"MeetingChanged": {
+				"description": "What the clients are told of a meeting that is new or changed, without an entry when it is gone. ",
+				"properties": {
+					"entry": {
+						"anyOf": [
+							{
+								"$ref": "#/$defs/MeetingEntry"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"kind": {
+						"enum": [
+							"meeting"
+						]
+					},
+					"meeting": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"kind",
+					"meeting",
+					"entry"
+				],
+				"title": "MeetingChanged",
+				"type": "object"
+			},
+			"MeetingEntry": {
+				"description": "A meeting as the list of meetings shows it. ",
+				"properties": {
+					"id": {
+						"type": "string"
+					},
+					"length": {
+						"type": "number"
+					},
+					"lines": {
+						"type": "integer"
+					},
+					"report": {
+						"type": "boolean"
+					},
+					"revision": {
+						"type": "integer"
+					},
+					"source": {
+						"enum": [
+							"pc",
+							"phone"
+						]
+					},
+					"stage": {
+						"enum": [
+							"done",
+							"recording",
+							"report",
+							"voices"
+						]
+					},
+					"started": {
+						"type": "number"
+					},
+					"title": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"id",
+					"title",
+					"started",
+					"source",
+					"stage",
+					"length",
+					"lines",
+					"report",
+					"revision"
+				],
+				"title": "MeetingEntry",
+				"type": "object"
+			},
 			"Move": {
 				"description": "An idea and its branch put under another parent, or elsewhere among its siblings, at `index` as `Add` places it. ",
 				"properties": {
@@ -2744,6 +2827,9 @@
 				},
 				{
 					"$ref": "#/$defs/Error"
+				},
+				{
+					"$ref": "#/$defs/MeetingChanged"
 				}
 			],
 			"discriminator": {
@@ -2762,6 +2848,7 @@
 					"map_changed": "#/$defs/MapChanged",
 					"maps": "#/$defs/Maps",
 					"matrix": "#/$defs/Matrix",
+					"meeting": "#/$defs/MeetingChanged",
 					"queue": "#/$defs/Queue",
 					"received": "#/$defs/Received",
 					"runners": "#/$defs/Runners",
@@ -3816,6 +3903,29 @@
 				"title": "McpAnswer",
 				"type": "object"
 			},
+			"Met": {
+				"description": "What became of the `meet` of the same `request`: why the PC does not record, empty when it did as asked. ",
+				"properties": {
+					"kind": {
+						"enum": [
+							"met"
+						]
+					},
+					"refused": {
+						"type": "string"
+					},
+					"request": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"kind",
+					"request",
+					"refused"
+				],
+				"title": "Met",
+				"type": "object"
+			},
 			"Mirror": {
 				"description": "The sizes of the files the PC holds of the copies of the conversations other machines hold, sent when it connects. ",
 				"properties": {
@@ -3858,7 +3968,7 @@
 				"type": "object"
 			},
 			"Picture": {
-				"description": "A picture pasted into a prompt: its media type, and its bytes in base64. ",
+				"description": "A picture pasted into a prompt, or linked by a reply from the file `path`: its media type, and its bytes in base64. ",
 				"properties": {
 					"data": {
 						"type": "string"
@@ -4057,6 +4167,36 @@
 				"title": "Ran",
 				"type": "object"
 			},
+			"Recorded": {
+				"description": "The meeting the PC records now or tells the voices of, none when it is empty: the others are over. ",
+				"properties": {
+					"kind": {
+						"enum": [
+							"recorded"
+						]
+					},
+					"meeting": {
+						"default": "",
+						"type": "string"
+					},
+					"stage": {
+						"default": "recording",
+						"enum": [
+							"recording",
+							"voices"
+						]
+					},
+					"started": {
+						"default": 0,
+						"type": "number"
+					}
+				},
+				"required": [
+					"kind"
+				],
+				"title": "Recorded",
+				"type": "object"
+			},
 			"Reply": {
 				"properties": {
 					"images": {
@@ -4133,6 +4273,26 @@
 					"text"
 				],
 				"title": "Said",
+				"type": "object"
+			},
+			"Sentence": {
+				"properties": {
+					"at": {
+						"type": "number"
+					},
+					"text": {
+						"type": "string"
+					},
+					"who": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"at",
+					"who",
+					"text"
+				],
+				"title": "Sentence",
 				"type": "object"
 			},
 			"Session": {
@@ -4404,6 +4564,44 @@
 				"title": "Transcribed",
 				"type": "object"
 			},
+			"Transcript": {
+				"description": "A file of a meeting of the PC, one of several when its voices were told apart or the user made a copy. ",
+				"properties": {
+					"changed": {
+						"type": "number"
+					},
+					"file": {
+						"type": "string"
+					},
+					"kind": {
+						"enum": [
+							"transcript"
+						]
+					},
+					"meeting": {
+						"type": "string"
+					},
+					"sentences": {
+						"items": {
+							"$ref": "#/$defs/Sentence"
+						},
+						"type": "array"
+					},
+					"started": {
+						"type": "number"
+					}
+				},
+				"required": [
+					"kind",
+					"meeting",
+					"started",
+					"file",
+					"changed",
+					"sentences"
+				],
+				"title": "Transcript",
+				"type": "object"
+			},
 			"Uncopy": {
 				"description": "The rules of the runner keep the conversation on its machine: the hub deletes the copy it held of it. ",
 				"properties": {
@@ -4586,99 +4784,124 @@
 		"schema": {
 			"anyOf": [
 				{
-					"$ref": "#/$defs/SignInStatus"
+					"anyOf": [
+						{
+							"$ref": "#/$defs/Met"
+						},
+						{
+							"$ref": "#/$defs/Transcript"
+						},
+						{
+							"$ref": "#/$defs/Recorded"
+						}
+					],
+					"discriminator": {
+						"mapping": {
+							"met": "#/$defs/Met",
+							"recorded": "#/$defs/Recorded",
+							"transcript": "#/$defs/Transcript"
+						},
+						"propertyName": "kind"
+					}
 				},
 				{
-					"$ref": "#/$defs/Adopt"
-				},
-				{
-					"$ref": "#/$defs/Copy"
-				},
-				{
-					"$ref": "#/$defs/Uncopy"
-				},
-				{
-					"$ref": "#/$defs/Mirror"
-				},
-				{
-					"$ref": "#/$defs/Child"
-				},
-				{
-					"$ref": "#/$defs/Located"
-				},
-				{
-					"$ref": "#/$defs/Mcp"
-				},
-				{
-					"$ref": "#/$defs/Matrix"
-				},
-				{
-					"$ref": "#/$defs/Appearance"
-				},
-				{
-					"$ref": "#/$defs/Agents"
-				},
-				{
-					"$ref": "#/$defs/Accounts"
-				},
-				{
-					"$ref": "#/$defs/Focus"
-				},
-				{
-					"$ref": "#/$defs/McpAnswer"
-				},
-				{
-					"$ref": "#/$defs/Tasks"
-				},
-				{
-					"$ref": "#/$defs/VideoPiece"
-				},
-				{
-					"$ref": "#/$defs/Transcribed"
-				},
-				{
-					"$ref": "#/$defs/Taken"
-				},
-				{
-					"$ref": "#/$defs/Untaken"
-				},
-				{
-					"$ref": "#/$defs/Event"
-				},
-				{
-					"$ref": "#/$defs/Branched"
-				},
-				{
-					"$ref": "#/$defs/Printed"
+					"anyOf": [
+						{
+							"$ref": "#/$defs/SignInStatus"
+						},
+						{
+							"$ref": "#/$defs/Adopt"
+						},
+						{
+							"$ref": "#/$defs/Copy"
+						},
+						{
+							"$ref": "#/$defs/Uncopy"
+						},
+						{
+							"$ref": "#/$defs/Mirror"
+						},
+						{
+							"$ref": "#/$defs/Child"
+						},
+						{
+							"$ref": "#/$defs/Located"
+						},
+						{
+							"$ref": "#/$defs/Mcp"
+						},
+						{
+							"$ref": "#/$defs/Matrix"
+						},
+						{
+							"$ref": "#/$defs/Appearance"
+						},
+						{
+							"$ref": "#/$defs/Agents"
+						},
+						{
+							"$ref": "#/$defs/Accounts"
+						},
+						{
+							"$ref": "#/$defs/Focus"
+						},
+						{
+							"$ref": "#/$defs/McpAnswer"
+						},
+						{
+							"$ref": "#/$defs/Tasks"
+						},
+						{
+							"$ref": "#/$defs/VideoPiece"
+						},
+						{
+							"$ref": "#/$defs/Transcribed"
+						},
+						{
+							"$ref": "#/$defs/Taken"
+						},
+						{
+							"$ref": "#/$defs/Untaken"
+						},
+						{
+							"$ref": "#/$defs/Event"
+						},
+						{
+							"$ref": "#/$defs/Branched"
+						},
+						{
+							"$ref": "#/$defs/Printed"
+						}
+					],
+					"discriminator": {
+						"mapping": {
+							"accounts": "#/$defs/Accounts",
+							"adopt": "#/$defs/Adopt",
+							"agents": "#/$defs/Agents",
+							"appearance": "#/$defs/Appearance",
+							"branched": "#/$defs/Branched",
+							"child": "#/$defs/Child",
+							"copy": "#/$defs/Copy",
+							"event": "#/$defs/Event",
+							"focus": "#/$defs/Focus",
+							"located": "#/$defs/Located",
+							"matrix": "#/$defs/Matrix",
+							"mcp": "#/$defs/Mcp",
+							"mcp_answer": "#/$defs/McpAnswer",
+							"mirror": "#/$defs/Mirror",
+							"shell": "#/$defs/Printed",
+							"sign_in_status": "#/$defs/SignInStatus",
+							"taken": "#/$defs/Taken",
+							"tasks": "#/$defs/Tasks",
+							"transcribed": "#/$defs/Transcribed",
+							"uncopy": "#/$defs/Uncopy",
+							"untaken": "#/$defs/Untaken",
+							"video_piece": "#/$defs/VideoPiece"
+						},
+						"propertyName": "kind"
+					}
 				}
-			],
-			"discriminator": {
-				"mapping": {
-					"accounts": "#/$defs/Accounts",
-					"adopt": "#/$defs/Adopt",
-					"agents": "#/$defs/Agents",
-					"appearance": "#/$defs/Appearance",
-					"branched": "#/$defs/Branched",
-					"child": "#/$defs/Child",
-					"copy": "#/$defs/Copy",
-					"event": "#/$defs/Event",
-					"focus": "#/$defs/Focus",
-					"located": "#/$defs/Located",
-					"matrix": "#/$defs/Matrix",
-					"mcp": "#/$defs/Mcp",
-					"mcp_answer": "#/$defs/McpAnswer",
-					"mirror": "#/$defs/Mirror",
-					"shell": "#/$defs/Printed",
-					"sign_in_status": "#/$defs/SignInStatus",
-					"taken": "#/$defs/Taken",
-					"tasks": "#/$defs/Tasks",
-					"transcribed": "#/$defs/Transcribed",
-					"uncopy": "#/$defs/Uncopy",
-					"untaken": "#/$defs/Untaken",
-					"video_piece": "#/$defs/VideoPiece"
-				},
-				"propertyName": "kind"
-			}
+			]
 		}
 	},
 	"to_runner": {
@@ -5309,6 +5532,28 @@
 				"title": "Held",
 				"type": "object"
 			},
+			"KeptTranscripts": {
+				"description": "The files the hub has, each with when it changed: the PC sends the others, then those that change. ",
+				"properties": {
+					"kept": {
+						"additionalProperties": {
+							"type": "number"
+						},
+						"type": "object"
+					},
+					"kind": {
+						"enum": [
+							"transcripts"
+						]
+					}
+				},
+				"required": [
+					"kind",
+					"kept"
+				],
+				"title": "KeptTranscripts",
+				"type": "object"
+			},
 			"Limits": {
 				"description": "A client asks for the plan limits now, which the PC reads again and tells. ",
 				"properties": {
@@ -5503,6 +5748,29 @@
 				"title": "McpCall",
 				"type": "object"
 			},
+			"Meet": {
+				"description": "A client has the PC transcribe a meeting, or stop when not `on`. ",
+				"properties": {
+					"kind": {
+						"enum": [
+							"meet"
+						]
+					},
+					"on": {
+						"type": "boolean"
+					},
+					"request": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"kind",
+					"request",
+					"on"
+				],
+				"title": "Meet",
+				"type": "object"
+			},
 			"Model": {
 				"description": "The user picked what the next turn runs with, `account` empty when left as it is, `release` once they hold it no more. ",
 				"properties": {
@@ -5574,7 +5842,7 @@
 				"type": "object"
 			},
 			"Picture": {
-				"description": "A picture pasted into a prompt: its media type, and its bytes in base64. ",
+				"description": "A picture pasted into a prompt, or linked by a reply from the file `path`: its media type, and its bytes in base64. ",
 				"properties": {
 					"data": {
 						"type": "string"
@@ -6114,6 +6382,12 @@
 					"$ref": "#/$defs/CopyWanted"
 				},
 				{
+					"$ref": "#/$defs/Wake"
+				},
+				{
+					"$ref": "#/$defs/Meet"
+				},
+				{
 					"$ref": "#/$defs/Carry"
 				},
 				{
@@ -6141,9 +6415,6 @@
 					"$ref": "#/$defs/Followed"
 				},
 				{
-					"$ref": "#/$defs/Wake"
-				},
-				{
 					"$ref": "#/$defs/Concluded"
 				},
 				{
@@ -6151,6 +6422,9 @@
 				},
 				{
 					"$ref": "#/$defs/Ask"
+				},
+				{
+					"$ref": "#/$defs/KeptTranscripts"
 				}
 			],
 			"discriminator": {
@@ -6176,6 +6450,7 @@
 					"matrix_set": "#/$defs/MatrixSet",
 					"mcp_answer": "#/$defs/McpAnswer",
 					"mcp_call": "#/$defs/McpCall",
+					"meet": "#/$defs/Meet",
 					"model": "#/$defs/Model",
 					"prefer": "#/$defs/Prefer",
 					"promote": "#/$defs/Promote",
@@ -6188,6 +6463,7 @@
 					"table_concluded": "#/$defs/Concluded",
 					"tasks": "#/$defs/Tasks",
 					"transcribe": "#/$defs/Transcribe",
+					"transcripts": "#/$defs/KeptTranscripts",
 					"uncopy": "#/$defs/Uncopy",
 					"unqueue": "#/$defs/Unqueue",
 					"verdict": "#/$defs/Verdict",

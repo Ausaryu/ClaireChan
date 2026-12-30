@@ -93,14 +93,21 @@ async function listen(current) {
 	current.audio.createMediaStreamSource(stream).connect(node).connect(current.audio.destination);
 }
 
+/** How loud some sound is to the ear, from 0 to 1
+ * @param {Int16Array} chunk
+ */
+export function loudness(chunk) {
+	const power = chunk.reduce((sum, value) => sum + (value / 32768) ** 2, 0) / chunk.length;
+	return Math.min(1, Math.max(0, Math.sqrt(Math.sqrt(power)) - 0.1) * 3);
+}
+
 /** @param {Take} current @param {Int16Array} chunk */
 function hear(current, chunk) {
 	current.sound.push(/** @type {ArrayBuffer} */ (chunk.buffer));
 	if (current.socket?.readyState === WebSocket.OPEN) current.socket.send(chunk.buffer);
 
-	const power = chunk.reduce((sum, value) => sum + (value / 32768) ** 2, 0) / chunk.length;
 	const bar = element("i");
-	bar.style.height = `${2 + 22 * Math.min(1, Math.max(0, Math.sqrt(Math.sqrt(power)) - 0.1) * 3)}px`;
+	bar.style.height = `${2 + 22 * loudness(chunk)}px`;
 	const wave = $("dictation-wave").firstElementChild;
 	wave.append(bar);
 	if (wave.children.length > BARS) wave.firstChild.remove();
@@ -166,8 +173,10 @@ function written(current, text) {
 	if (send) /** @type {HTMLFormElement} */ ($("composer")).requestSubmit();
 }
 
-/** @param {Take} current */
-function release(current) {
+/** Lets the microphone go
+ * @param {{ stream?: MediaStream, audio: AudioContext }} current
+ */
+export function release(current) {
 	current.stream?.getTracks().forEach((track) => track.stop());
 	if (current.audio.state !== "closed") current.audio.close();
 }

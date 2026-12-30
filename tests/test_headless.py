@@ -421,6 +421,14 @@ def test_her_face_shows_what_codex_says_during_a_turn(codex: Headless) -> None:
 	assert codex.told().count("said Je regarde.") == 1
 
 
+def test_the_summaries_of_codex_reasoning_reach_the_hub_alone(codex: Headless) -> None:
+	codex.core.type("Hello")
+	eventually(lambda: "reply Codex: Hello" in codex.told(), "the reply")
+	thoughts = [line for line in codex.told() if line.startswith("thought")]
+	assert thoughts == ["thought **Reading the files**\n\n**Running the tests**"]
+	assert shown(codex) == ["Je regarde."]
+
+
 def test_each_answer_of_a_codex_turn_another_prompt_joined_is_shown(codex: Headless) -> None:
 	codex.core.type("first")
 	codex.core.type("second")

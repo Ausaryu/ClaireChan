@@ -64,6 +64,14 @@ const HUB_TEXTS = {
 	"a table seats 8 voices at most": "tableFull",
 	"the synthesis changed meanwhile": "tableChanged",
 	"It ended its turn without writing on the table.": "tableSilent",
+	"This meeting is not over.": "meetingNotOver",
+	"Nothing was heard.": "meetingNothingHeard",
+	"The voices could not be told apart.": "meetingVoicesFailed",
+	"The report could not be written.": "meetingReportFailed",
+	"The hub has no Claude account to write the report.": "meetingNoAccount",
+	"The meeting could not be closed.": "meetingCloseFailed",
+	"The PC is not connected.": "meetingPcOff",
+	"The PC did not answer.": "meetingPcSilent",
 };
 export const hubText = (text) => (HUB_TEXTS[text] ? t(HUB_TEXTS[text]) : text);
 

@@ -20,17 +20,18 @@ from clairechan.hub import (
 	live_view,
 	mcp,
 	queues,
+	replies,
 	security,
 	shells,
 	sign_in,
 	to_client,
 	voice,
 )
+from clairechan.hub.meetings import from_pc
 from clairechan.hub.round_table import binned, course
-from clairechan.hub.store import Conversation, Device, Store
+from clairechan.hub.store import Conversation, Device
 from clairechan.hub.waking import wake_late
-from clairechan.hub_protocol import SUBPROTOCOL, receipts, shell_asks, sisters, to_hub, to_runner
-from clairechan.hub_protocol.pictures import IMAGES, MARKDOWN
+from clairechan.hub_protocol import SUBPROTOCOL, receipts, shell_asks, sisters, to_hub, to_runner, transcriptions
 
 if TYPE_CHECKING:
 	from clairechan.hub.server import Hub
@@ -59,6 +60,7 @@ async def serve(hub: Hub, socket: WebSocket, name: str) -> None:
 		await hub.writing.connected(name)
 		await hub.copying.connected(name)
 		await wake_late(hub, name)
+		await from_pc.connected(hub.meetings, name)
 		await binned.forget_old(hub)
 		await hub.broadcast(to_client.Runners(runners=sorted(hub.runners)))
 		if name not in hub.arriving:
@@ -129,6 +131,8 @@ async def on_message(hub: Hub, name: str, message: to_hub.Frame) -> None:
 				await focus(hub, conversation)
 		case to_hub.Mcp() | to_runner.McpAnswer():
 			await mcp.on_message(hub, name, message)
+		case transcriptions.Transcript() | transcriptions.Recorded() | transcriptions.Met():
+			await from_pc.on_message(hub.meetings, name, message)
 		case _:
 			assert_never(message)
 
@@ -197,7 +201,7 @@ async def on_event(hub: Hub, runner: str, conversation_id: str, event: to_hub.Ev
 		case to_hub.Result(images=images):
 			fields["images"] = hub.store.keep_pictures(images)
 		case to_hub.Reply(images=links) if links:
-			fields = keep_reply(hub.store, event)
+			fields = replies.keep_reply(hub.store, event)
 		case (
 			to_hub.Prompt() | to_hub.Said() | to_hub.Tool() | to_hub.Asked() | to_hub.Answered() | to_hub.Expired() | to_hub.Place()
 			| to_hub.Thought() | to_hub.Reply() | to_hub.Failed() | to_hub.Died()
@@ -275,12 +279,6 @@ async def left(hub: Hub, name: str, socket: WebSocket) -> None:
 			hub.voice = ""
 			await hub.broadcast(to_client.Voice(conversation=""))
 	await hub.broadcast(to_client.Runners(runners=sorted(hub.runners)))
-
-
-def keep_reply(store: Store, reply: to_hub.Reply) -> to_client.Fields:
-	names = {link: name for link, image in list(reply.images.items())[:IMAGES] for name in store.keep_pictures([image])}
-	text = MARKDOWN.sub(lambda m: f"![{m['alt']}](/api/images/{names[m['path']]})" if m["path"] in names else m[0], reply.text)
-	return {"text": text, "images": list(names.values()), "paths": {name: reply.images[link].path for link, name in names.items()}}
 
 
 def add_runners(app: FastAPI, authorize: Callable[[HTTPConnection, str], Device | None], hub: Hub) -> None:

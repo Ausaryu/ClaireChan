@@ -451,6 +451,7 @@ hub = [
     { name = "pywinpty", marker = "sys_platform == 'win32'" },
     { name = "qrcode" },
     { name = "sherpa-onnx" },
+    { name = "soundfile" },
     { name = "uvicorn" },
 ]
 pc = [
@@ -493,6 +494,7 @@ hub = [
     { name = "pywinpty", marker = "sys_platform == 'win32'", specifier = ">=2.0" },
     { name = "qrcode" },
     { name = "sherpa-onnx", specifier = ">=1.13" },
+    { name = "soundfile" },
     { name = "uvicorn" },
 ]
 pc = [

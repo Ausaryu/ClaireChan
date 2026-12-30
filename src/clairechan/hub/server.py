@@ -34,6 +34,7 @@ from clairechan.hub import (
 	live_view,
 	maps,
 	mcp,
+	meetings,
 	notifications,
 	pc_ears,
 	queues,
@@ -82,7 +83,7 @@ class Hub:
 	""" The loop that owns what the hub keeps, set as it starts to serve: another thread asks through it. """
 
 	def __init__(self, store: Store, machines: Path = MACHINES) -> None:
-		self.store, self.machines, self.grace = store, machines, GRACE
+		self.store, self.machines, self.grace, self.shells = store, machines, GRACE, shells.Terminals()
 		self.runners: dict[str, WebSocket] = {}
 		self.clients: set[WebSocket] = set()
 		self.sign_ins: dict[WebSocket, tuple[str, str]] = {}
@@ -123,7 +124,6 @@ class Hub:
 		""" What the user asked of a sister session that only a conversation takes, done once its machine made it one. """
 		self.late: set[str] = set()
 		""" The conversations whose queue waited `grace` for their runner, which is still away. """
-		self.shells = shells.Terminals()
 		self.listening: dict[WebSocket, str] = {}
 		""" The conversation each client says the replies of aloud. """
 		self.voices: dict[int, asyncio.Task[bytes | None]] = {}
@@ -132,7 +132,7 @@ class Hub:
 		""" What last filled each conversation's context, as its runner told it. """
 		self.live: dict[str, to_hub.Live] = {}
 		""" How far each conversation's turn is, as its runner last told it. """
-		self.writing, self.titles = Writing(self), Titles(self)
+		self.writing, self.titles, self.meetings = Writing(self), Titles(self), meetings.Meetings(self)
 		self.written: list[SessionMessage] | None = None
 		""" What the sessions wrote to one another, as the live view last read it: None once a step that may hold a message came. """
 		self.to_wake: set[str] = set()
@@ -161,9 +161,9 @@ class Hub:
 		return self.notifications
 
 	async def working(self, runner: str) -> bool:
-		""" Whether a restart would cut a voice call, a turn of this runner, or a command a conversation left in the background.
-		A sister session, which may work for days, holds no restart back. """
-		return bool(self.calls) or runner in self.busy.values() or any(
+		""" Whether a restart would cut a voice call, a meeting, a turn of this runner, or a command a conversation left in the
+		background. A sister session, which may work for days, holds no restart back. """
+		return bool(self.calls) or self.meetings.working or runner in self.busy.values() or any(
 			live.tasks and (conversation := self.store.conversation(name)) and conversation.runner == runner and not conversation.child
 			for name, live in self.live.items()
 		)
@@ -240,13 +240,12 @@ class Hub:
 		return to_client.Hello(
 			conversations=[conversation.public() for conversation in self.store.conversations()], runners=sorted(self.runners),
 			limits=self.limits, voice=self.voice, busy=sorted(self.busy), machines=self.machine_names(),
-			speech=self.speaker is not None,
 			queues={
 				conversation: queue for conversation in sorted({prompt.conversation for prompt in self.store.prompts()})
 				if (queue := queues.queue_of(self, conversation))
 			},
 			late=sorted(self.late), matrix=self.matrix, appearance=self.appearance, accounts=accounts.listed(self), protocol=PROTOCOL,
-			live=self.live, works=self.store.works(), tables=round_table.course.listing(self).tables,
+			live=self.live, works=self.store.works(), tables=round_table.course.listing(self).tables, speech=self.speaker is not None,
 		)
 
 
@@ -293,6 +292,7 @@ def create_app(
 	videos.add_videos(app, authorize, hub, allowed)
 	maps.add_maps(app, authorize, hub)
 	round_table.add_tables(app, authorize, hub)
+	meetings.add_meetings(app, authorize, hub, ears)
 	live_view.add_live_view(app, authorize, hub)
 	security.add_tokens(app, store, authorize)
 	runners.add_runners(app, authorize, hub)

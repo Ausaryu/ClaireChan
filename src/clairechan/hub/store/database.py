@@ -102,6 +102,7 @@ STEPS: list[tuple[str, ...]] = [
 		"WHERE json_extract(data, '$.conclusion.word') <> '' "
 		"OR EXISTS (SELECT 1 FROM json_each(data, '$.conclusion.disagreements') WHERE json_extract(value, '$.decided') <> '')",
 	),
+	("CREATE TABLE IF NOT EXISTS meetings (id TEXT PRIMARY KEY, started REAL NOT NULL, data TEXT NOT NULL)",),
 ]
 """ The statements that bring the schema from a version to the next, one transaction each, `PRAGMA user_version` being the number
 of those a database went through. A fresh database starts with the columns in `SCHEMA` and applies the remaining steps. """

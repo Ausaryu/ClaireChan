@@ -13,6 +13,7 @@ import numpy as np
 import pytest
 import stouputils as stp
 import uvicorn
+from fastapi import FastAPI
 from pwa_pages import MICROPHONE, Devtools, loaded, serve
 from stouputils.typing import JsonDict
 from test_pwa_gestures import Gestures, opened
@@ -86,6 +87,19 @@ def dictating(
 ) -> Generator[Gestures]:
 	""" The page of a phone, its draft "Ask to review.", the cursor after "Ask", on a hub that answers on the loopback. """
 	app = create_app(store, ["127.0.0.0/8"], ears(), machines=tmp_path / "machines.toml")
+	with on_hub(chrome, app, store, touch=touch) as page:
+		eventually(lambda: page.run("!document.getElementById('composer').hidden"), "the message box")
+		page.run("""(() => {
+			const text = document.getElementById("text");
+			text.value = "Ask to review.";
+			text.setSelectionRange(3, 3);
+		})()""")
+		yield page
+
+
+@contextmanager
+def on_hub(chrome: Devtools, app: FastAPI, store: Store, *, touch: bool, path: str = "") -> Generator[Gestures]:
+	""" The page of a paired device at `path` of a hub that answers on the loopback, a tone in place of its microphone. """
 	server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=0, log_level="warning"))
 	# The loop of the hub's Linux server: Windows' own one sometimes never finishes closing a socket the page holds
 	running = threading.Thread(target=asyncio.run, args=(server.serve(),), kwargs={"loop_factory": asyncio.SelectorEventLoop})
@@ -97,13 +111,8 @@ def dictating(
 			script = PAGE.replace("TOKEN", json.dumps(store.pair("phone", "client")))
 			page.call("Page.enable")
 			page.call("Page.addScriptToEvaluateOnNewDocument", {"source": script})
-			loaded(page, f"http://127.0.0.1:{port}/")
-			eventually(lambda: page.run("window.__socket.readyState === 1 && !document.getElementById('composer').hidden"), "the hub")
-			page.run("""(() => {
-				const text = document.getElementById("text");
-				text.value = "Ask to review.";
-				text.setSelectionRange(3, 3);
-			})()""")
+			loaded(page, f"http://127.0.0.1:{port}/{path}")
+			eventually(lambda: page.run("window.__socket.readyState === 1"), "the hub")
 			yield page
 	finally:
 		server.should_exit = True

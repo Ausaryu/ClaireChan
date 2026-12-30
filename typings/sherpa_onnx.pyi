@@ -23,6 +23,7 @@ class SileroVadModelConfig:
 	threshold: float
 	min_speech_duration: float
 	min_silence_duration: float
+	max_speech_duration: float
 
 class VadModelConfig:
 	silero_vad: SileroVadModelConfig
@@ -50,7 +51,13 @@ class OfflineTts:
 	def __init__(self, config: OfflineTtsConfig) -> None: ...
 	def generate(self, text: str) -> GeneratedAudio: ...
 
+class SpeechSegment:
+	start: int
+	samples: list[float]
+
 class VoiceActivityDetector:
+	front: SpeechSegment
+	def pop(self) -> None: ...
 	def __init__(self, config: VadModelConfig, buffer_size_in_seconds: float = 60) -> None: ...
 	def accept_waveform(self, samples: np.ndarray[tuple[int], np.dtype[np.float32]]) -> None: ...
 	def is_speech_detected(self) -> bool: ...

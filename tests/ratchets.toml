@@ -20,6 +20,7 @@
 "src/clairechan/face/actions/hidden/__init__.py" = 1
 "src/clairechan/face/avatar/__init__.py" = 1
 "src/clairechan/face/bubble/__init__.py" = 1
+"src/clairechan/hub/meetings/recording.py" = 1
 "src/clairechan/hub/push.py" = 1
 "src/clairechan/runner/client.py" = 2
 "src/clairechan/voice/mixer.py" = 5

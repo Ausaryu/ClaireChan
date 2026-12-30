@@ -16,7 +16,7 @@ from PySide6.QtCore import QObject, Signal
 from websockets.exceptions import WebSocketException
 
 from clairechan.app import loop
-from clairechan.app.hub_link import dictations
+from clairechan.app.hub_link import dictations, meetings
 from clairechan.app.hub_link.explorer import locate_shown, reveal
 from clairechan.app.hub_link.remote_tools import RemoteTools
 from clairechan.app.sessions.remote import turns
@@ -61,6 +61,8 @@ class HubLink(QObject):
 	""" The connection opened, again after it was lost: the time to tell the hub which conversations the PC holds. """
 	followed = Signal(list)
 	""" The conversations the hub's clients show now. """
+	meet = Signal(object)
+	""" A client of the hub asks the PC to transcribe a meeting or to stop, with a `to_runner.Meet`. """
 
 	def __init__(self, token: str, url: str, rules: Rules | None = None, local: Path = LOCAL) -> None:
 		super().__init__()
@@ -90,6 +92,7 @@ class HubLink(QObject):
 		self.writer = Writer()
 		""" The texts her conversations and the sister sessions are writing, which the Qt thread owns. """
 		self.followed.connect(self.on_followed)
+		self.meet.connect(self.on_meet)
 
 	def start(self) -> None:
 		loop.submit(serve(self, self.url, self.token, lambda: PEER.send(to_face.HubOutdated())))
@@ -119,6 +122,10 @@ class HubLink(QObject):
 				await self.socket.send(to_hub.ENCODER.encode(to_hub.Located(request=path, paths=paths)).decode())
 			case to_runner.Followed(conversations=conversations):
 				self.followed.emit(conversations)
+			case to_runner.Meet():
+				self.meet.emit(message)
+			case to_runner.KeptTranscripts(kept=kept) if self.socket:
+				meetings.follow_soon(self, self.socket, kept)
 			case to_runner.McpAnswer():
 				self.relay.answered(message)
 			case to_runner.McpCall() if self.remote_tools:
@@ -252,6 +259,9 @@ class HubLink(QObject):
 				self.send(to_hub.Event(conversation=conversation, event=to_hub.Said(text=cut)))
 		if told:
 			self.send(to_hub.Event(conversation=conversation, event=told))
+
+	def on_meet(self, asked: to_runner.Meet) -> None:
+		self.send(meetings.answer(asked))
 
 	def on_followed(self, conversations: list[str]) -> None:
 		for conversation, piece in self.writer.follow(conversations):

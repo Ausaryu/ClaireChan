@@ -56,6 +56,10 @@ class TypedSession(Session):
 		self.watch.timeout.connect(self.check_rest)
 		self.watch.start()
 		self.screen_lock = threading.Lock()
+		self.commands: list[str] = []
+		""" The texts that start with a slash typed since Claude Code last rested. """
+		self.refused: list[str] = []
+		""" Those of an unknown command, which it dropped. """
 
 	def text(self) -> str:
 		with self.screen_lock:
@@ -88,16 +92,31 @@ class TypedSession(Session):
 			if keys := self.typist.step(self.text()):
 				self.pty.write(keys)
 			if text.startswith("/") and len(self.typist.waiting) < waiting:
+				self.commands.append(text)
 				QTimer.singleShot(COMMAND_WAIT_MS, partial(self.check_command, self.pty))
 
 	def check_command(self, pty: PtyProcess) -> None:
-		""" Ends a command that started no turn, which no hook tells, with what the screen shows of it, and closes its dialog. """
-		if pty is not self.pty or pty is self.closed or self.busy or not self.taking or self.typist.waiting:
+		""" Ends a command that started no turn, which no hook tells, with what the screen shows of it, and closes its dialog.
+		A text whose command does not exist is typed again as a prompt. """
+		if pty is not self.pty or pty is self.closed:
 			return
-		self.taking = False
-		self.happened.emit(self, to_hub.Reply(text=f"```\n{terminal.outcome(screen := self.text())}\n```"))
-		if not terminal.takes_input(screen):
-			self.pty.write(terminal.ESCAPE)
+		screen = self.text()
+		self.refused += [text for text in self.commands if text not in self.refused and terminal.refuses(screen, text)]
+		if self.busy or self.typist.waiting:
+			return
+
+		refused, self.refused, self.commands = self.refused, [], []
+		if refused:
+			# The space makes it a prompt, but only at rest: Claude Code strips a text that waits for the end of a turn
+			self.typist.waiting.extend(f" {text}" for text in refused)
+			self.taking = True
+			self.typing.start()
+			self.expect_turn()
+		elif self.taking:
+			self.taking = False
+			self.happened.emit(self, to_hub.Reply(text=f"```\n{terminal.outcome(screen)}\n```"))
+			if not terminal.takes_input(screen):
+				self.pty.write(terminal.ESCAPE)
 
 	def expect_turn(self) -> None:
 		""" Checks later that the last prompt started a turn. No hook tells that the model read one typed during a turn. """
@@ -139,6 +158,8 @@ class TypedSession(Session):
 		""" Finds the prompts the turn that ended left for the next one, which starts by itself, as no hook tells. """
 		unread = self.joined.unread(Path(self.transcript))
 		self.left, self.busy = [*unread, *self.typist.waiting], bool(unread)
+		if self.commands:
+			QTimer.singleShot(COMMAND_WAIT_MS, partial(self.check_command, self.pty))
 
 	def check_rest(self) -> None:
 		""" Ends the turn that seems to run while the transcript tells that Claude Code rests, whatever hook or prompt was missed:

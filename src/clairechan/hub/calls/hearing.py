@@ -7,7 +7,8 @@ from typing import Protocol
 import numpy as np
 import sherpa_onnx
 
-from clairechan.hub.ears import RATE, VAD_MODEL, VAD_WINDOW, Samples
+from clairechan.hub.ears import RATE, VAD_WINDOW, Samples
+from clairechan.hub.models import VAD_MODEL
 
 # Constants
 PAUSE_S: float = 0.75

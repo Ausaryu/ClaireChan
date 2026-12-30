@@ -68,7 +68,7 @@ export function title(conversation) {
  */
 export function showPage(page, how) {
 	state.page = page;
-	for (const id of ["settings", "consumption", "maps", "live", "tables"]) $(id).hidden = id !== page;
+	for (const id of ["settings", "consumption", "maps", "live", "tables", "meetings"]) $(id).hidden = id !== page;
 	document.querySelector("main").hidden = Boolean(page);
 	for (const button of $("views").querySelectorAll("button")) {
 		if (button.dataset.view === page) button.setAttribute("aria-current", "page");

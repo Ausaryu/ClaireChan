@@ -78,8 +78,13 @@ async def rename(hub: Hub, conversation: Conversation, title: str) -> None:
 
 def ask_haiku(env: dict[str, str], start: str) -> str:
 	""" Haiku's title for the start of a conversation, on the account of `env`, the environment of `claude_code.environment`. """
+	return answer_of(stream.helper(TITLER_PROMPT), env, start, TITLE_S)
+
+
+def answer_of(helper: list[str], env: dict[str, str], prompt: str, limit_s: float) -> str:
+	""" The one answer of a `claude` started as `helper` says, or the message of what stopped it, such as a plan's limit. """
 	done = subprocess.run(
-		stream.helper(TITLER_PROMPT), input=stream.prompt(start), cwd=tempfile.gettempdir(), env=env, timeout=TITLE_S, check=False,
+		helper, input=stream.prompt(prompt), cwd=tempfile.gettempdir(), env=env, timeout=limit_s, check=False,
 		stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, encoding="utf-8", creationflags=NO_WINDOW,
 	)
 	return stream.result_of(done.stdout.splitlines())

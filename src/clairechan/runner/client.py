@@ -170,6 +170,7 @@ class Runner:
 				to_runner.Rename() | to_runner.Focus() | to_runner.Unqueue() | to_runner.Context() | to_runner.Uncopy()
 				| to_runner.Copy() | to_runner.MatrixSet() | to_runner.Locate() | to_runner.Reveal() | to_runner.Limits()
 				| to_runner.McpCall() | to_runner.Video() | to_runner.Transcribe() | to_runner.Wake() | to_runner.Concluded()
+				| to_runner.Meet() | to_runner.KeptTranscripts()
 			):
 				pass  # Asked of a conversation this runner has no agent for, or of the PC's app only
 			case _:

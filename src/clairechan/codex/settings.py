@@ -41,6 +41,9 @@ def overrides(home: Path, ours: dict[str, Server], denied: list[str]) -> dict[st
 		config["tool_output_token_limit"] = 4096
 	if "model_auto_compact_token_limit" not in native:
 		config["model_auto_compact_token_limit"] = 120_000
+	# Every model defaults to none
+	if "model_reasoning_summary" not in native:
+		config["model_reasoning_summary"] = "detailed"
 
 	if sys.platform == "win32" and not native.get("windows", {}).get("sandbox"):
 		config["windows"] = {"sandbox": "unelevated"}

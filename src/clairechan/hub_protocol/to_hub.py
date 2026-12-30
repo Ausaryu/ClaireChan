@@ -14,6 +14,7 @@ from clairechan.hub_protocol.receipts import Taken, Untaken
 from clairechan.hub_protocol.shell_asks import Printed
 from clairechan.hub_protocol.shell_tasks import Live, Tasks
 from clairechan.hub_protocol.to_runner import Copy, McpAnswer, McpServer, Picture
+from clairechan.hub_protocol.transcriptions import FromPc
 from clairechan.hub_protocol.writing import Writing
 
 
@@ -290,7 +291,7 @@ Events = (
 	| Thought | Reply | Failed | Died
 )
 """ Every event an agent tells, which its runner passes on. """
-Frame = Message | McpAnswer | Tasks | VideoPiece | Transcribed | Taken | Untaken | Event | Branched | Printed
+Frame = Message | McpAnswer | Tasks | VideoPiece | Transcribed | Taken | Untaken | Event | Branched | Printed | FromPc
 """ Everything a runner sends, the `mcp_answer` being the PC's to a call of another machine. """
 DECODER: msgspec.json.Decoder[Frame] = msgspec.json.Decoder(Frame)
 ENCODER: msgspec.json.Encoder = msgspec.json.Encoder()

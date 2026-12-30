@@ -10,6 +10,7 @@ from pathlib import Path
 from stouputils.typing import JsonDict
 
 from clairechan.claude_code import COMPACTED, catalog, environment, is_claude, partial, queued, stream, usage
+from clairechan.claude_code.thinking import Thought
 from clairechan.codex import protocol, rollout, settings
 from clairechan.conversations.accounts import Account, Pool
 from clairechan.engines.engine import PROMPT, Engine, Listener
@@ -242,6 +243,8 @@ class CodexProcess(Engine[protocol.Message]):
 				self.on_piece(words)
 			case stream.Said(text):
 				await self.report(to_hub.Said(text=text))
+			case Thought(text):
+				await self.report(to_hub.Thought(text=text))
 			case to_hub.Tool() | to_hub.Live():
 				await self.report(message)
 			case usage.Measured(breakdown):
