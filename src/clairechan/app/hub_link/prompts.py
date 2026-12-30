@@ -56,6 +56,9 @@ def give(bridge: HubBridge, conversation: Conversation, message: to_runner.Promp
 	bridge.told.add(conversation.id)
 	bridge.from_hub.setdefault(conversation.id, []).append(text)
 	core.cut.asked(conversation, text, kept=with_pictures(text, images), prompt_id=message.id)
+	# Not with a history or a notice before it, which may hold what others wrote
+	if message.by_user and text == message.text:
+		core.cut.asked_on_hub(conversation, text)
 	session.send(text, images)
 
 

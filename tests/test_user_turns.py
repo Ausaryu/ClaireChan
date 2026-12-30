@@ -95,6 +95,13 @@ def test_a_transcription_the_user_asks_for_needs_no_question_once_the_channels_a
 	assert conversation.sends()
 
 
+def test_a_request_written_on_the_hub_covers_a_transcription_alone(conversation: Conversation) -> None:
+	conversation.turns.expect("c1", ASKED, "", from_hub=True)
+	conversation.prompt()
+	assert all(conversation.call(tool) for tool in TRANSCRIPTION)
+	assert not conversation.sends()
+
+
 @pytest.mark.parametrize(("text", "origin"), [
 	(ASKED, "child"), ("/ask Write to Ada.", ""), (f"{NOTES_OPEN}\nIt ended.\n{ASKED}", ""),
 ])

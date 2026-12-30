@@ -79,6 +79,10 @@ class CutTurns:
 		self.give(conversation, text, prompts)
 		self.core.session_of(conversation).send(text)
 
+	def asked_on_hub(self, conversation: Conversation, text: str) -> None:
+		""" Notes that the prompt about to be given is what the user wrote on the hub. """
+		self.core.hooks.turns.expect(conversation.id, text, "", from_hub=True)
+
 	def asked(self, conversation: Conversation, prompt: str, *, kept: str = "", prompt_id: str = "") -> None:
 		""" Keeps a prompt the app gives a session, which may wait for Claude Code to start or for the running turn.
 

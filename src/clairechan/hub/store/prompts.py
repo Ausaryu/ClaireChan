@@ -51,6 +51,8 @@ class Prompt:
 	""" When it may be sent again after such a failure. """
 	why: str = ""
 	""" The reason of the last one. """
+	by_user: bool = False
+	""" Whether the user wrote it on a page of the hub. """
 
 
 class Prompts(Files):

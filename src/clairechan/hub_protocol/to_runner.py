@@ -105,6 +105,8 @@ class Prompt(About, tag="prompt", kw_only=True):
 	autocompact: int = 0
 	notice: str | msgspec.UnsetType = msgspec.UNSET
 	""" What a session that resumes a conversation copied from another machine is told before the prompt. """
+	by_user: bool = False
+	""" Whether the user wrote it on a page of the hub. """
 
 
 class ChildPrompt(About, tag="child_prompt"):

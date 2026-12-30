@@ -1,7 +1,8 @@
 """ Which turns the user asked for without reading Discord, in which a session writes or transcribes without asking them again.
 
-Whatever is not known to come from them counts as not asked: a prompt of the phone or of Claude's apps, the end of a task,
+Whatever is not known to come from them counts as not asked: a prompt of Claude's apps, the end of a task,
 the message of another session, a prompt told again after a restart.
+What they write on the hub counts for a transcription alone.
 """
 # Imports
 from collections import defaultdict, deque
@@ -34,13 +35,14 @@ EXPECTED: int = 8
 # `UserTurns` changes the fields under its lock, as the hooks come
 @dataclass
 class Turn:
-	expected: deque[str] = field(default_factory=lambda: deque(maxlen=EXPECTED))
-	""" The requests of the user given to the session, which it has not told it took yet. """
+	expected: deque[tuple[str, bool]] = field(default_factory=lambda: deque(maxlen=EXPECTED))
+	""" The requests of the user given to the session, which it has not told it took yet, each with whether the hub sent it. """
 	running: bool = False
 	asked: bool = False
 	""" Whether the running turn holds the user's requests alone, and nothing of Discord but the names below. """
 	named: bool = False
-	""" Whether a transcription tool gave it names of channels, which others write: a private message is then asked about. """
+	""" Whether a private message is asked about all the same:
+	a transcription tool gave the turn names of channels, which others write, or a request of it came through the hub. """
 
 
 class UserTurns:
@@ -50,11 +52,11 @@ class UserTurns:
 		self.lock = Lock()
 		self.turns: defaultdict[str, Turn] = defaultdict(Turn)
 
-	def expect(self, conversation: str, text: str, origin: str) -> None:
+	def expect(self, conversation: str, text: str, origin: str, *, from_hub: bool = False) -> None:
 		""" Notes a request about to be given to a session, when it is the user's own words and nothing else. """
 		if not origin and not text.startswith("/") and NOTES_OPEN not in text:
 			with self.lock:
-				self.turns[conversation].expected.append(plain(text))
+				self.turns[conversation].expected.append((plain(text), from_hub))
 
 	def follow(self, conversation: str, event: hooks.Event) -> bool:
 		""" Follows a hook, and tells whether it is a call that may do without a question, as the user asked for it. """
@@ -62,10 +64,11 @@ class UserTurns:
 			turn = self.turns[conversation]
 			match event:
 				case hooks.UserPromptSubmit(prompt=prompt):
-					known = plain(prompt) in turn.expected
+					known = next((request for request in turn.expected if request[0] == plain(prompt)), None)
 					if known:
-						turn.expected.remove(plain(prompt))
-					turn.asked = known and (turn.asked or not turn.running)
+						turn.expected.remove(known)
+						turn.named = turn.named or known[1]
+					turn.asked = bool(known) and (turn.asked or not turn.running)
 					turn.running = True
 				case hooks.TurnEnd():
 					turn.running = turn.asked = turn.named = False

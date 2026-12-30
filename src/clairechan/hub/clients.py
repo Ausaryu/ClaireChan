@@ -84,7 +84,7 @@ async def serve(hub: Hub, socket: WebSocket, device: Device | None = None) -> No
 async def on_message(hub: Hub, socket: WebSocket, message: from_client.Message) -> None:
 	match message:
 		case from_client.Prompt():
-			kept = await deliveries.take(hub, message)
+			kept = await deliveries.take(hub, message, by_user=True)
 			await acknowledge(socket, message.id, kept)
 			await deliveries.advance(hub, kept)
 		case from_client.Speak(conversation=conversation_id):
