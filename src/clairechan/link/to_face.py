@@ -206,6 +206,8 @@ class Reason(ToFace, tag="reason"):
 	""" Her tool is about to act: the reply says why the session must ask the user first. """
 	tool: str
 	input: JsonDict
+	task: str = ""
+	""" The turn that calls it, which the user's yes to an application lasts for, empty when unknown. """
 	ask: int = 0
 
 

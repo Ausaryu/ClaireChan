@@ -220,8 +220,8 @@ def on_message(assistant: Assistant, windows: Windows, message: to_face.Message)
 			windows.avatar.speak(vowels)
 		case to_face.Tool():
 			call_tool(assistant, message)
-		case to_face.Reason(ask=ask, tool=tool, input=tool_input):
-			PEER.send(Reply(to=ask, reason=desktop.permission(tool, tool_input, assistant.config.name)))
+		case to_face.Reason(ask=ask, tool=tool, input=tool_input, task=task):
+			PEER.send(Reply(to=ask, reason=desktop.permission(tool, tool_input, task, assistant.config.name)))
 		case to_face.SetAside(reason=reason):
 			notices.tell_set_aside(assistant, reason)
 		case to_face.Stopped():

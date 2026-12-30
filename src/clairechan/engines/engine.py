@@ -9,6 +9,7 @@ import signal
 import subprocess
 import sys
 import time
+import uuid
 from collections.abc import Awaitable, Callable, Iterable, Sequence
 from pathlib import Path
 
@@ -20,6 +21,7 @@ from clairechan.conversations.permission import answered, refusal
 from clairechan.conversations.registry import folder_of
 from clairechan.engines.unread import Given, Unread
 from clairechan.hub_protocol import to_hub
+from clairechan.hub_protocol.events import asked_of
 from clairechan.hub_protocol.pictures import IMAGES, in_reply
 
 # Constants
@@ -87,6 +89,8 @@ class Engine[Message]:
 		self.unread = Unread()
 		self.asked: dict[str, dict[str, object]] = {}
 		""" The input of each tool call that waits for the user's verdict, by its request. """
+		self.permits: dict[str, asyncio.Future[bool]] = {}
+		""" The requests of `permit`, whose verdict the agent is not told. """
 		self.expiries: dict[str, asyncio.Task[None]] = {}
 		""" What refuses each of them once `permission_wait_s` passed. """
 		self.text = ""
@@ -154,6 +158,15 @@ class Engine[Message]:
 		if self.permission_wait_s:
 			self.expiries[request] = asyncio.create_task(self.expire(request))
 
+	async def permit(self, tool: str, tool_input: dict[str, object]) -> bool:
+		""" Asks the user about a call the agent makes without asking, as Codex does of her tools, and waits for the verdict. """
+		request = uuid.uuid4().hex
+		self.permits[request] = allowed = asyncio.get_running_loop().create_future()
+		self.ask(request, tool_input)
+		await self.report(asked_of(request, tool, tool_input))
+		await self.report(stream.Asked(request, tool, tool_input))
+		return await allowed
+
 	async def expire(self, request: str) -> None:
 		await asyncio.sleep(self.permission_wait_s)
 		self.expiries.pop(request, None)
@@ -171,8 +184,11 @@ class Engine[Message]:
 			expiry.cancel()
 		tool_input = self.asked.pop(request, None)
 		if tool_input is not None:
-			asked = answered(tool_input, answers) if answers else tool_input
-			await self.write(self.verdict(request, asked, allowed=allowed, reason=reason or refusal(tool_input, REFUSED)))
+			if permit := self.permits.pop(request, None):
+				permit.set_result(allowed)
+			else:
+				asked = answered(tool_input, answers) if answers else tool_input
+				await self.write(self.verdict(request, asked, allowed=allowed, reason=reason or refusal(tool_input, REFUSED)))
 			if reason not in (UNANSWERED, STOPPED_REASON):
 				await self.report(to_hub.Answered(request=request))
 
@@ -187,6 +203,8 @@ class Engine[Message]:
 			expiry.cancel()
 		self.expiries.clear()
 		self.asked.clear()
+		while self.permits:
+			self.permits.popitem()[1].set_result(False)
 
 	def parse(self, line: str) -> list[Message]:
 		""" What a line of the agent tells. """

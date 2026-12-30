@@ -103,7 +103,7 @@ class Config:
 	permission_wait_s: float
 	""" Seconds a permission request waits for an answer from when it came, 0 to wait without end. """
 	apps: dict[str, str]
-	""" What she may do in each application's windows, "read" or "act", by the file name of its program in lower case. """
+	""" The applications whose windows she may use, "read" or "act" alike, by the file name of their program in lower case. """
 	prompt: str
 	""" The user's additions to the system prompt of the hidden session. """
 	model: str

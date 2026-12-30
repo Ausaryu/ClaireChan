@@ -55,10 +55,9 @@ The conversations that run on another machine than the PC have the tools of `scr
 | `timer` | *"set a timer for 10 minutes"*, *"mets un minuteur de 5 min"* | Rings with a chime and a message once the time is up |
 | `weather` | *"what's the weather in Lyon"*, *"quel temps fait-il"* | The weather now and for the day, in the city you name |
 | `google` | *"Google how to center a div"* (by voice only) | Searches the rest on Google, in the default browser |
-| `allow_acting` | *"tu peux agir dans Firefox"* | Lets her act for 10 min in a program the `apps` key only lets her read |
 | `launch_program` | (tool only) | Opens the program whose Start menu shortcut matches the name |
 | `list_windows`, `read_window`, `look_window` | (tool only) | Lists the windows of the programs of the `apps` key, reads what a window shows as numbered elements, or draws it as a picture, without ever taking the focus |
-| `press`, `fill` | (tool only) | Presses a button, or fills a field, in the programs set to `"act"`, after asking you, again every 10 min and each time for a button that sends, pays, deletes or logs in. She never takes the focus from a game |
+| `press`, `fill` | (tool only) | Presses a button, or fills a field, in the programs of the `apps` key. She asks you first, on the PC and on your phone, once per program for the turn of the conversation that asks, and each time for a button that sends, pays, deletes or logs in. She never takes the focus from a game |
 | `minecraft_start`, `minecraft_quit` | (tool only) | Starts a Minecraft 26.4.1 test client of its own (`tools/minecraft/`, never your game) with the options, mods and resource pack of your install (`minecraft_install` and `minecraft_packs` in config.toml), or with a pack and options of the session's own for that start, and closes it. Up to five run at once, for sessions testing in parallel, on a hidden desktop at idle priority so they never take your focus or cursor. The fourth and fifth start only while your PC has about 5 GB of memory free, and a session with no client free waits its turn in a queue |
 | `minecraft_connect`, `minecraft_disconnect` | (tool only) | Joins a server with a test client, or leaves it |
 | `minecraft_state`, `minecraft_chat` | (tool only) | Read the screen, the position and the health of the player, and the chat |

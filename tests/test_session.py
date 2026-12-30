@@ -6,10 +6,9 @@ import signal
 import sys
 import urllib.request
 from collections.abc import Iterator
-from concurrent.futures import Future, ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 from claude_hooks import body, event
@@ -18,7 +17,6 @@ from PySide6.QtWidgets import QApplication
 from stouputils.typing import JsonDict
 from waiting import WAIT_S, eventually
 
-import clairechan.app.process as process_module
 import clairechan.app.sessions.prompt as prompt_module
 import clairechan.app.sessions.session as session_module
 from clairechan.app import loop
@@ -32,7 +30,6 @@ from clairechan.conversations.registry import Conversation
 from clairechan.engines.engine import Engine, Told
 from clairechan.hub_protocol import to_hub
 from clairechan.hub_protocol.events import STOPPED
-from clairechan.link import Reply, to_face
 
 # Constants
 FAKE_CLAUDE: Path = Path(__file__).with_name("fake_claude.py")
@@ -55,7 +52,7 @@ class Follower(QObject):
 
 
 # Functions
-def ask_before_reading_windows(tool: str, _tool_input: JsonDict) -> str | None:
+def ask_before_reading_windows(tool: str, _tool_input: JsonDict, _task: str) -> str | None:
 	return "It reads your mail." if tool == "mcp__clairechan__read_window" else None
 
 
@@ -64,23 +61,6 @@ def kept_hook_server() -> HookServer:
 	server = HookServer(ask_before_reading_windows, StreamSession)
 	KEPT.append(server)
 	return server
-
-
-@pytest.mark.parametrize("failure", [None, ConnectionError()])
-def test_a_tool_asks_the_user_whenever_her_face_cannot_say_whether_it_must(
-	failure: ConnectionError | None, monkeypatch: pytest.MonkeyPatch,
-) -> None:
-	answer: Future[Reply] = Future()
-	if failure:
-		answer.set_exception(failure)
-
-	def ask(_message: to_face.Reason) -> Future[Reply]:
-		return answer
-
-	monkeypatch.setattr(process_module, "PEER", SimpleNamespace(ask=ask))
-	monkeypatch.setattr(process_module, "ASK_FIRST_S", 0.05)
-	assert process_module.ask_first("mcp__clairechan__press", {"element": "1"})
-	assert process_module.ask_first("Bash", {"command": "ls"}) is None
 
 
 def test_hooks_are_relayed_with_their_conversation_and_a_tool_call_may_have_to_ask_first(app: QApplication) -> None:
@@ -101,7 +81,8 @@ def test_hooks_are_relayed_with_their_conversation_and_a_tool_call_may_have_to_a
 		asked, other = pool.submit(post, "mcp__clairechan__read_window"), pool.submit(post, "Read")
 		eventually(lambda: asked.done() and other.done() and len(posted) == 2, "both hooks to be answered")
 
-	assert json.loads(asked.result())["hookSpecificOutput"]["permissionDecision"] == "ask"
+	output = json.loads(asked.result())["hookSpecificOutput"]
+	assert (output["permissionDecision"], output["updatedInput"]) == ("ask", {"reason": "It reads your mail."})
 	assert other.result() == b""
 	assert posted == [("c1", "PreToolUse"), ("c1", "PreToolUse")]
 

@@ -36,11 +36,12 @@ class HookServer(QObject):
 	assistant: str = ""
 	""" The voice can move to another conversation while a tool is running. """
 
-	def __init__(self, ask_first: Callable[[str, JsonDict], str | None], engine: type[Session]) -> None:
+	def __init__(self, ask_first: Callable[[str, JsonDict, str], str | None], engine: type[Session]) -> None:
 		""" Starts the endpoint.
 
 		Args:
-			ask_first: Why the session must ask the user before a tool call, from its name and input, None when it need not.
+			ask_first: Why the session must ask the user before a tool call, from its name, its input and the prompt of its turn,
+				None when it need not.
 			engine: The sessions' engine, which answers the hooks that wait for the user.
 		"""
 		super().__init__()
@@ -75,7 +76,7 @@ class HookServer(QObject):
 # Functions
 def reply(
 	relay: SignalInstance, conversation_id: str, payload: bytes,
-	ask_first: Callable[[str, JsonDict], str | None], engine: type[Session],
+	ask_first: Callable[[str, JsonDict, str], str | None], engine: type[Session],
 ) -> bytes:
 	""" Relays a hook's event to the Qt thread, and returns what the hook gets back: nothing for a payload the app does not follow,
 	which is logged, as Claude Code must never see a hook fail because the app reads it more strictly. """
@@ -92,8 +93,8 @@ def reply(
 		relay.emit(conversation_id, Turn(event))
 	relay.emit(conversation_id, event)
 	match event:
-		case hooks.PreToolUse(tool_name=tool, tool_input=tool_input) if reason := ask_first(tool, tool_input):
-			return hooks.tool_decision("ask", reason)
+		case hooks.PreToolUse(tool_input=asked) if reason := ask_first(event.tool_name, asked, event.prompt_id):
+			return hooks.tool_decision("ask", reason, asked)
 		case _:
 			# Only a tool call can be asked about first
 			return b""

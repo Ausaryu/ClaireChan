@@ -4,7 +4,7 @@ Discord is read through the accessibility tree, never through its API with the a
 """
 # Imports
 from clairechan.face.actions.base import Action, Group, Parameter
-from clairechan.face.actions.desktop import consent, programs, service as desktop
+from clairechan.face.actions.desktop import programs, service as desktop
 
 # Constants
 WINDOW: Parameter = Parameter(
@@ -14,14 +14,6 @@ ELEMENT: Parameter = Parameter("Its number from the last read_window.", kind="in
 GROUP: Group = Group("desktop", "Programs and windows", remote=True)
 ACTIONS: list[Action] = [
 	Action(
-		name="allow_acting",
-		description="Lets her press and fill in an application the config only lets her read.",
-		phrases=r"(?:tu peux|vous pouvez|you can) (?:agir|utiliser|act|use|press|appuyer)(?: (?:dans|sur|in|on))? (?P<application>.+)",
-		run=lambda arguments: consent.allow_acting(arguments["application"] or ""),
-		parameters={"application": Parameter("File name of its program.", required=True)},
-		spoken_only=True,
-	),
-	Action(
 		name="launch_program",
 		description="Opens a program installed on the computer, found by part of its name as the Start menu shows it.",
 		run=lambda arguments: programs.launch(arguments["name"] or ""),
@@ -29,7 +21,7 @@ ACTIONS: list[Action] = [
 	),
 	Action(
 		name="list_windows",
-		description="Lists the open windows of the applications the user lets you read or act in, by the id read_window takes. "
+		description="Lists the open windows of the applications the user lets you use, by the id read_window takes. "
 		"Needed only to pick a window other than the frontmost one of its program.",
 		run=lambda _: desktop.list_windows(),
 	),
@@ -50,14 +42,16 @@ ACTIONS: list[Action] = [
 	),
 	Action(
 		name="press",
-		description="Presses a button, link, tab or check box of a window, without a mouse.",
+		description="Presses a button, link, tab or check box of a window, without a mouse. "
+		"The user is asked by itself when they must be, so call it without asking them first.",
 		run=lambda arguments: desktop.press(arguments["element"] or ""),
 		parameters={"element": ELEMENT},
 		threaded=True,
 	),
 	Action(
 		name="fill",
-		description="Writes text into a field of a window, in place of what it holds, without a keyboard.",
+		description="Writes text into a field of a window, in place of what it holds, without a keyboard. "
+		"The user is asked as for press.",
 		run=lambda arguments: desktop.fill(arguments["element"] or "", arguments["text"] or ""),
 		parameters={"element": ELEMENT, "text": Parameter("What to write.", required=True)},
 		threaded=True,

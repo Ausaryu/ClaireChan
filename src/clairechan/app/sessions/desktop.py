@@ -30,6 +30,7 @@ IDLE_CLOSE_S: float = 30 * 60.0
 
 def session_tool(core: Core, session: Session, name: str, args: dict[str, object]) -> str | CodexProcess | None:
 	conversation = session.conversation
+	codex = session.process if isinstance(session, StreamSession) and isinstance(session.process, CodexProcess) else None
 	if name == "child_session" and args.get("brief"):
 		args["brief"] = f"{args['brief']}{started_by(registry.name(conversation), conversation.id)}"
 	match name:
@@ -55,9 +56,11 @@ def session_tool(core: Core, session: Session, name: str, args: dict[str, object
 				return progress or "No sister sessions."
 			args["session"] = conversation.session
 			args["sisters"] = progress
+		case "press" | "fill":
+			return codex
 		case "context" | "plan_usage":
-			if isinstance(session, StreamSession) and isinstance(session.process, CodexProcess):
-				return session.process
+			if codex:
+				return codex
 			args["session"] = conversation.session
 			args["account"] = session.account.name
 		case _:

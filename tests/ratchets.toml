@@ -2,7 +2,7 @@
 "src/clairechan/app/core.py" = 421
 "src/clairechan/app/hub_link/bridge.py" = 359
 "src/clairechan/claude_code/stream.py" = 307
-"src/clairechan/face/actions/desktop/service.py" = 334
+"src/clairechan/face/actions/desktop/service.py" = 323
 "src/clairechan/face/avatar/__init__.py" = 522
 "src/clairechan/face/bubble/__init__.py" = 306
 "src/clairechan/face/markdown.py" = 384
@@ -29,7 +29,6 @@
 [JsonDict]
 "src/clairechan/app/core.py" = 3
 "src/clairechan/app/hub_link/bridge.py" = 3
-"src/clairechan/app/process.py" = 2
 "src/clairechan/app/sessions/hook_server.py" = 3
 "src/clairechan/app/sessions/mcp_server.py" = 10
 "src/clairechan/app/sessions/remote/session.py" = 3

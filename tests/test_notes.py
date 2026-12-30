@@ -50,7 +50,7 @@ class Turn:
 
 	def hook(self, name: str, **fields: object) -> None:
 		given = body(name, transcript_path=str(self.transcript), **fields)
-		reply(self.server.received, "c1", given, lambda _tool, _input: None, StreamSession)
+		reply(self.server.received, "c1", given, lambda _tool, _input, _task: None,StreamSession)
 
 	def call(self, use: str, **fields: object) -> None:
 		self.hook("PreToolUse", tool_name="Bash", tool_input={}, tool_use_id=use, **fields)

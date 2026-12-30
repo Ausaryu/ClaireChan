@@ -82,7 +82,7 @@ class CodexProcess(Engine[protocol.Message]):
 			name: {"url": server["url"], "default_tools_approval_mode": "approve"} for name, server in self.hub_servers.items()
 		}
 		if self.tools_url:
-			ours["clairechan"] = {"url": self.tools_url}
+			ours["clairechan"] = {"url": self.tools_url, "tool_timeout_sec": settings.TOOL_WAIT_S}
 
 		config = settings.overrides(home, ours, self.denied)
 		if self.choice.effort:

@@ -7,7 +7,7 @@ so it waits until the user is away from keyboard and mouse.
 # Imports
 import ctypes
 import functools
-import re
+import itertools
 import time
 from _ctypes import COMError
 from collections.abc import Callable
@@ -22,7 +22,7 @@ import uiautomation as auto
 from PySide6.QtGui import QImage
 
 from clairechan.conversations.permission import ACTING_TOOLS
-from clairechan.face.actions.desktop.consent import APPROVAL_S, NEVER, access, executable, level
+from clairechan.face.actions.desktop.consent import APPROVED, access, executable, question, usable
 from clairechan.face.actions.desktop.presence import full_screen, idle_s, window_pid
 from clairechan.face.actions.report import Picture
 from clairechan.i18n import tr
@@ -36,9 +36,10 @@ COM: ThreadPoolExecutor = ThreadPoolExecutor(max_workers=1, initializer=auto.Ini
 """ UI Automation's objects only work on the thread that made them, so every call goes through this one. """
 ELEMENTS: dict[str, Element] = {}
 """ What the last `read_window` listed, by the number it gave. """
-JUDGED: dict[str, Element | None] = {}
-""" What `permission` found under each number it judged, which `usable` must find again: another conversation reads a window and
-the numbers change meaning between the question and the action. """
+NUMBERS: itertools.count[int] = itertools.count(1)
+""" Never gives a number twice: another conversation may read a window between the question and the action. """
+JUDGED: dict[str, tuple[str, str]] = {}
+""" The turn and the application of each number `permission` judged, without which `allowed` lets nothing be done. """
 CHROMIUM: str = "Chrome_WidgetWin_1"
 """ Window class of Chromium and Electron (Edge, VS Code, Discord), which build a page's elements once asked, in about 3 s. """
 AWAKE: set[int] = set()
@@ -51,14 +52,6 @@ SHOWN: tuple[int, ...] = (auto.PropertyId.ControlTypeProperty, auto.PropertyId.N
 """ Properties `read_window` lists, read in the same request as the elements: one call each would take seconds. """
 DESCENDANTS: int = 4
 """ `TreeScope_Descendants`. """
-APPROVED: dict[str, float] = {}
-""" When the user's yes to acting in an application, by its program, runs out. """
-SENSITIVE: re.Pattern[str] = re.compile(
-	r"\b(?:send|submit|pay|buy|purchase|checkout|order|confirm|delete|remove|erase|publish|post|transfer|password|sign in|log in"
-	r"|envoyer|valider|payer|acheter|commander|confirmer|supprimer|effacer|publier|virement|mot de passe|connexion|se connecter)\b",
-	re.IGNORECASE,
-)
-""" Names of elements she asks about every time, whatever the application and the yes she already has. """
 LISTED_TYPES: frozenset[str] = frozenset({
 	"Button", "CheckBox", "ComboBox", "Edit", "Hyperlink", "ListItem", "MenuItem", "RadioButton", "TabItem", "TreeItem",
 })
@@ -121,7 +114,7 @@ def list_windows() -> str:
 		(handle, title, *access(window_pid(handle)))
 		for handle in handles if auto.IsWindowVisible(handle) and (title := auto.GetWindowText(handle))
 	]
-	lines = [f"{handle}: {title} ({app}, {level})" for handle, title, app, level in windows if level]
+	lines = [f"{handle}: {title} ({app})" for handle, title, app, open_to_her in windows if open_to_her]
 	return "\n".join(lines) or tr(
 		"No window of an application I may use is open.", "Aucune fenêtre d'une application que je peux utiliser n'est ouverte.",
 	)
@@ -129,16 +122,16 @@ def list_windows() -> str:
 
 @com
 def read_window(window: str) -> str:
-	control, app, level = open_window(window)
+	control, app = open_window(window)
 	if control.ProcessId not in AWAKE and control.ClassName == CHROMIUM:
 		wake(control)
 	AWAKE.add(control.ProcessId)
-	return listing(control, app, level)
+	return listing(control, app)
 
 
 @com
 def look_window(window: str) -> Picture:
-	control, _app, _level = open_window(window)
+	control, _app = open_window(window)
 	hwnd = control.NativeWindowHandle
 	if windll.user32.IsIconic(hwnd):
 		raise RefusedError(tr("The window is minimized, so it draws nothing.", "La fenêtre est réduite, elle ne dessine rien."))
@@ -148,7 +141,7 @@ def look_window(window: str) -> Picture:
 
 @com
 def press(element: str) -> str:
-	found = usable(element)
+	found = allowed(element)
 	done = tr(f"Pressed {found.label}.", f"J'ai appuyé sur {found.label}.")
 	if found.control.FrameworkId == "Gecko":
 		found.control.GetLegacyIAccessiblePattern().DoDefaultAction()
@@ -158,7 +151,7 @@ def press(element: str) -> str:
 
 @com
 def fill(element: str, text: str) -> str:
-	found = usable(element)
+	found = allowed(element)
 	done = tr(f"Wrote into {found.label}.", f"J'ai écrit dans {found.label}.")
 	hwnd = found.control.NativeWindowHandle
 	if hwnd and (found.control.ClassName == "Edit" or found.control.ClassName.startswith("RichEdit")):
@@ -170,25 +163,25 @@ def fill(element: str, text: str) -> str:
 	return in_front(lambda: value.SetValue(text), done)
 
 
-def permission(tool: str, tool_input: dict[str, object], name: str = "Claire") -> str | None:
-	""" Why the session must ask the user before this tool call: her first action in an application since the app started.
-	`name` is her name, which the reason starts with. """
+def permission(tool: str, tool_input: dict[str, object], task: str, name: str = "Claire") -> str | None:
+	""" Why the session must ask the user before this tool call: the first action of a turn in an application, or a sensitive one.
+
+	Args:
+		task: What names the turn, empty when nothing does, and the user is then asked each time.
+		name: Her name, which the reason starts with.
+	"""
 	if tool not in ACTING_TOOLS:
 		return None
 	number = str(tool_input.get("element"))
-	found = JUDGED[number] = ELEMENTS.get(number)
-
-	if not found:
+	if not (found := ELEMENTS.get(number)):
 		return None
-	if SENSITIVE.search(found.label):
-		return f"{name} acts on a sensitive element in {found.app}: {found.label}"
-	if APPROVED.get(found.app, 0.0) > time.monotonic():
-		return None
-	return f"{name} acts in {found.app} for the first time in {round(APPROVAL_S / 60)} min: {found.label}"
+
+	JUDGED[number] = task, found.app
+	return question(task, found.app, found.label, name)
 
 
-def open_window(window: str) -> tuple[auto.Control, str, str]:
-	""" The window `list_windows` gave this id, or the frontmost one of this program, its application and what she may do in it. """
+def open_window(window: str) -> tuple[auto.Control, str]:
+	""" The window `list_windows` gave this id, or the frontmost one of this program, and its application. """
 	if window.isdigit():
 		control = auto.ControlFromHandle(int(window))
 	else:
@@ -197,22 +190,22 @@ def open_window(window: str) -> tuple[auto.Control, str, str]:
 	if not control:
 		raise RefusedError(tr("No such window is open: list them.", "Aucune fenêtre de ce nom n'est ouverte : liste-les."))
 
-	app, level = access(control.ProcessId)
-	if not level:
+	app, open_to_her = access(control.ProcessId)
+	if not open_to_her:
 		raise RefusedError(tr(f"The user did not open {app} to me.", f"L'utilisateur ne m'a pas ouvert {app}."))
-	return control, app, level
+	return control, app
 
 
-def listing(control: auto.Control, app: str, level: str) -> str:
+def listing(control: auto.Control, app: str) -> str:
 	""" The window's title and its elements, numbered for `press` and `fill`. """
 	ELEMENTS.clear()
-	lines = [f"{control.Name} ({app}, {level})"]
+	lines = [f"{control.Name} ({app})"]
 	for element in on_screen(control):
 		if len(ELEMENTS) == MAX_LINES:
 			lines.append(tr("And more, not listed.", "Et d'autres, non listés."))
 			break
 		if label := describe(element):
-			number = str(len(ELEMENTS) + 1)
+			number = str(next(NUMBERS))
 			ELEMENTS[number] = Element(auto.Control(element=element), app, label)
 			lines.append(f"[{number}] {label}")
 	return "\n".join(lines)
@@ -277,20 +270,16 @@ def draw(hwnd: int) -> QImage:
 	return image
 
 
-def usable(element: str) -> Element:
-	""" The element `read_window` listed under this number, once the user lets her act in its application. """
-	found = ELEMENTS.get(element)
-	if element in JUDGED and JUDGED.pop(element) is not found:
-		raise RefusedError(tr(
-			"Another window was read since I was allowed this: read the window again.",
-			"Une autre fenêtre a été lue depuis mon autorisation : relis la fenêtre.",
-		))
-	if not found:
+def allowed(element: str) -> Element:
+	""" The element `read_window` listed under this number, for a call `permission` judged and the user accepted if they had to. """
+	judged = JUDGED.pop(element, None)
+	if not (found := ELEMENTS.get(element)):
 		raise RefusedError(tr("No element has this number: read the window again.", "Aucun élément n'a ce numéro, relis la fenêtre."))
-	if found.app in NEVER or level(found.app) != "act":
-		raise RefusedError(tr(f"The user lets me only read {found.app}.", f"L'utilisateur me laisse seulement lire {found.app}."))
-	if APPROVED.get(found.app, 0.0) <= time.monotonic():
-		APPROVED[found.app] = time.monotonic() + APPROVAL_S
+	if not judged or not usable(found.app):
+		app = found.app
+		raise RefusedError(tr(f"The user did not let me act in {app}.", f"L'utilisateur ne me laisse pas agir dans {app}."))
+
+	APPROVED.add(judged)
 	return found
 
 

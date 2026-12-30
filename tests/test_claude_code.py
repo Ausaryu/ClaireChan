@@ -332,7 +332,7 @@ def test_a_sessions_copy_is_put_where_resume_finds_it_once_over_any_other_of_its
 	assert again.read_text(encoding="utf-8") == '{"type":"user"}\n'
 
 
-def never_ask(_tool: str, _tool_input: JsonDict) -> str | None:
+def never_ask(_tool: str, _tool_input: JsonDict, _task: str) -> str | None:
 	return None
 
 

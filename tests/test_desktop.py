@@ -3,16 +3,14 @@
 import os
 import re
 import subprocess
-import time
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 import uiautomation as auto
 from waiting import eventually
 
 from clairechan import config
-from clairechan.face.actions.desktop import consent, service as desktop
+from clairechan.face.actions.desktop import service as desktop
 
 # Constants
 SW_SHOWNOACTIVATE: int = 4
@@ -20,9 +18,7 @@ SW_SHOWNOACTIVATE: int = 4
 
 # Functions
 @pytest.mark.skipif(not os.environ.get("CLAIRECHAN_UI_TESTS"), reason="Opens a Notepad that takes the focus from the user's window")
-def test_she_asks_before_her_first_action_in_an_app_and_only_reads_one_left_to_reading(
-	tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_she_reads_and_fills_an_app_until_it_is_closed_to_her(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 	user_config = tmp_path / "config.toml"
 	user_config.write_text('apps = { "Notepad.exe" = "act" }\n', encoding="utf-8")
 	monkeypatch.setattr(config, "USER_CONFIG", user_config)
@@ -31,20 +27,20 @@ def test_she_asks_before_her_first_action_in_an_app_and_only_reads_one_left_to_r
 	try:
 		window = eventually(
 			lambda: next(
-				(line.split(":")[0] for line in desktop.list_windows().splitlines() if line.endswith("(notepad.exe, act)")), "",
+				(line.split(":")[0] for line in desktop.list_windows().splitlines() if line.endswith("(notepad.exe)")), "",
 			),
 			"Notepad to be listed",
 		)
 
 		field = edit_number(desktop.read_window(window))
-		assert desktop.permission("mcp__clairechan__fill", {"element": field})
-		desktop.fill(field, "Bonjour")
-		assert desktop.permission("mcp__clairechan__fill", {"element": field}) is None
+		assert desktop.permission("mcp__clairechan__fill", {"element": field}, "t1")
 		desktop.fill(field, "Bonjour")
 		assert '= "Bonjour"' in (listing := desktop.read_window(window))
 
-		user_config.write_text('apps = { "notepad.exe" = "read" }\n', encoding="utf-8")
-		assert desktop.fill(edit_number(listing), "Au revoir") == "The user lets me only read notepad.exe."
+		assert desktop.fill(field, "Au revoir") == "No element has this number: read the window again."
+		user_config.write_text("apps = {}\n", encoding="utf-8")
+		assert desktop.permission("mcp__clairechan__fill", {"element": edit_number(listing)}, "t1") is None
+		assert desktop.fill(edit_number(listing), "Au revoir") == "The user did not let me act in notepad.exe."
 	finally:
 		notepad.kill()
 
@@ -56,49 +52,50 @@ def edit_number(listing: str) -> str:
 	return match[1]
 
 
-
-def test_she_asks_again_after_ten_minutes_and_every_time_for_a_sensitive_element(monkeypatch: pytest.MonkeyPatch) -> None:
-	now = 1000.0
-	monkeypatch.setattr(desktop, "time", SimpleNamespace(monotonic=lambda: now))
-	monkeypatch.setattr(desktop, "APPROVED", {"firefox.exe": now + consent.APPROVAL_S})
-	harmless = desktop.Element(auto.Control(), "firefox.exe", "Edit Search")
-	sensitive = desktop.Element(auto.Control(), "firefox.exe", "Button Envoyer")
-	monkeypatch.setattr(desktop, "ELEMENTS", {"1": harmless, "2": sensitive})
-	monkeypatch.setattr(desktop, "JUDGED", {})
-
-	assert desktop.permission("mcp__clairechan__press", {"element": "1"}) is None
-	assert desktop.permission("mcp__clairechan__press", {"element": "2"})
-	now += consent.APPROVAL_S + 1
-	assert desktop.permission("mcp__clairechan__press", {"element": "1"})
-
-
-def test_a_desktop_permission_starts_with_her_name(monkeypatch: pytest.MonkeyPatch) -> None:
-	monkeypatch.setattr(desktop, "ELEMENTS", {"9": desktop.Element(auto.Control(), "notepad.exe", "Password")})
-	reason = desktop.permission("mcp__clairechan__fill", {"element": "9"}, "Ana")
-	assert reason
-	assert reason.startswith("Ana acts on a sensitive element in notepad.exe")
-
-
-def test_she_refuses_an_element_that_another_conversation_renumbered_since_she_was_allowed_it(
-	monkeypatch: pytest.MonkeyPatch,
-) -> None:
-	monkeypatch.setattr(desktop, "APPROVED", {"outlook.exe": time.monotonic() + consent.APPROVAL_S})
-	monkeypatch.setattr(desktop, "JUDGED", {})
-	harmless = desktop.Element(auto.Control(), "outlook.exe", "Edit Search")
-	send = desktop.Element(auto.Control(), "outlook.exe", "Button Send")
-	monkeypatch.setattr(desktop, "ELEMENTS", {"1": harmless})
-	assert desktop.permission("mcp__clairechan__press", {"element": "1"}) is None
-
-	monkeypatch.setattr(desktop, "ELEMENTS", {"1": send})
-	assert desktop.press("1") == "Another window was read since I was allowed this: read the window again."
-
-
-def test_her_spoken_permission_lets_her_act_where_the_config_only_reads(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.fixture
+def firefox(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+	""" Leaves her Firefox, whose window lists a field and a button that sends. """
 	user_config = tmp_path / "config.toml"
-	user_config.write_text('apps = { "firefox.exe" = "read" }' + chr(10), encoding="utf-8")
+	user_config.write_text('apps = { "firefox.exe" = "read" }\n', encoding="utf-8")
 	monkeypatch.setattr(config, "USER_CONFIG", user_config)
-	monkeypatch.setattr(consent, "GRANTED", {})
-	assert consent.level("firefox.exe") == "read"
-	consent.allow_acting("Firefox")
-	assert consent.level("firefox.exe") == "act"
+	elements = {
+		"1": desktop.Element(auto.Control(), "firefox.exe", "Edit Search"),
+		"2": desktop.Element(auto.Control(), "firefox.exe", "Button Envoyer"),
+	}
+	monkeypatch.setattr(desktop, "ELEMENTS", elements)
+	monkeypatch.setattr(desktop, "JUDGED", {})
+	desktop.APPROVED.clear()
+
+
+@pytest.mark.usefixtures("firefox")
+def test_the_users_yes_lasts_for_the_task_that_asked_except_for_a_sensitive_element() -> None:
+	def asked(element: str, task: str) -> bool:
+		return desktop.permission("mcp__clairechan__press", {"element": element}, task) is not None
+
+	assert asked("1", "t1") and asked("1", "t1")
+	desktop.allowed("1")
+	assert not asked("1", "t1")
+	assert asked("2", "t1")
+	assert asked("1", "t2")
+
+	assert asked("1", "")
+	desktop.allowed("1")
+	assert asked("1", "")
+
+
+@pytest.mark.usefixtures("firefox")
+def test_an_action_nobody_was_asked_about_is_refused() -> None:
+	refusal = "The user did not let me act in firefox.exe."
+	assert desktop.press("1") == refusal
+
+	assert desktop.permission("mcp__clairechan__press", {"element": "2"}, "t1")
+	desktop.allowed("2")
+	assert desktop.press("2") == refusal
+
+
+@pytest.mark.usefixtures("firefox")
+def test_a_desktop_permission_starts_with_her_name() -> None:
+	reason = desktop.permission("mcp__clairechan__press", {"element": "2"}, "t1", "Ana")
+	assert reason
+	assert reason.startswith("Ana acts on a sensitive element in firefox.exe")
 

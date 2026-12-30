@@ -46,7 +46,7 @@ READY: str = "Remote Control active https://claude.ai/code/session_01AbC\r\n"
 
 
 # Functions
-def never_ask(_tool: str, _tool_input: JsonDict) -> str | None:
+def never_ask(_tool: str, _tool_input: JsonDict, _task: str) -> str | None:
 	return None
 
 

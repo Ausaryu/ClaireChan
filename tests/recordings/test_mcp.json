@@ -4,7 +4,10 @@
 		"link tool: {arguments: {*: number}, ask: number, kind: str, name: str}"
 	],
 	"test_another_machine_calls_only_the_tools_left_to_it_and_never_one_that_would_keep_its_conversation_on_the_pc": [
+		"link reason: {ask: number, input: {element: number}, kind: str, task: str, tool: str}",
 		"link reply: {content: [{text: str, type: str}], kind: str, to: number}",
+		"link reply: {kind: str, reason: str, to: number}",
+		"link reply: {kind: str, to: number}",
 		"link tool: {arguments: {}, ask: number, kind: str, name: str}"
 	]
 }
