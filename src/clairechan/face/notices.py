@@ -2,6 +2,8 @@
 # Imports
 import logging
 
+from PySide6.QtWidgets import QMessageBox
+
 from clairechan.conversations.permission import QUESTION_TOOL, questions_of
 from clairechan.face import avatar as avatar_module
 from clairechan.face.actions.agents.ending import Ending
@@ -17,6 +19,16 @@ LOG: logging.Logger = logging.getLogger("clairechan")
 
 
 # Functions
+def confirms_model(provider: str, model: str) -> bool:
+	""" Whether the user lets the conversation's history go to another provider, which `model` needs. """
+	question = tr(
+		f"Send the conversation history to {provider} and continue with {model}?",
+		f"Transférer l'historique à {provider} et continuer avec {model} ?",
+	)
+	buttons = QMessageBox.StandardButton
+	return QMessageBox.question(None, "ClaireChan", question, buttons.Yes | buttons.No, buttons.No) == buttons.Yes
+
+
 def tell_unheard(assistant: Assistant) -> None:
 	""" Whisper did not transcribe what the keys held in time, most often as another program saturates the GPU. """
 	said = tr(
