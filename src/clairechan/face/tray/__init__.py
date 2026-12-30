@@ -108,7 +108,7 @@ class Tray(QSystemTrayIcon):
 		self.speakers = Checklist("Speakers", "\ue7f5", (), set(), self.pick_speakers)
 		self.tools_menu = Submenu("Tools", "\ue71d", [], self.show_tools)
 		self.agent_menu = Submenu("Agent", "\ue99a", self.agent(config), self.show_agent)
-		self.discord = DiscordRows(self, self.save, after=config.discord_transcribe_after)
+		self.discord = DiscordRows(self, self.save, after=config.discord_transcribe_after, hub_dms=config.discord_hub_dms)
 		self.styles_found.connect(self.show_styles)
 		self.find_styles()
 		self.menu = part("menu", Menu)([

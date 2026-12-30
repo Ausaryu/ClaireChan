@@ -17,8 +17,8 @@ from waiting import WAIT_S
 # Constants
 TOKEN: str = "a-token"
 BOT, ADA, BOB, GUILD, GENERAL, STAFF, FORUM, ROLE = range(1, 9)
-""" The bot alone has the role. """
-TEXT, DIRECT, THREAD, FORUM_KIND = 0, 1, 11, 15
+""" The bot alone has the role, which Discord shows its members under. """
+TEXT, DIRECT, THREAD, PRIVATE_THREAD, FORUM_KIND = 0, 1, 11, 12, 15
 READ_AND_WRITE: str = str(1 << 10 | 1 << 11 | 1 << 16 | 1 << 38)
 """ The permissions to view a channel, to write in it and in its threads, and to read its history. """
 NAMES: dict[int, str] = {BOT: "claire", ADA: "ada", BOB: "bob"}
@@ -51,6 +51,9 @@ class FakeDiscord:
 		self.said: dict[int, list[JsonDict]] = {room: [] for room in self.rooms}
 		self.archived: set[int] = set()
 		self.files: dict[int, bytes] = {}
+		self.avatars: dict[int, bytes] = {}
+		self.joined: dict[int, list[int]] = {}
+		""" Who a private thread took in. """
 		self.sent: list[Sent] = []
 		self.pinned: list[int] = []
 		self.bots = {BOT}
@@ -85,7 +88,9 @@ class FakeDiscord:
 		app.router.add_get("/channels/{channel}/threads/archived/public", self.archived_threads)
 		app.router.add_get("/channels/{channel}/threads/archived/private", self.no_threads)
 		app.router.add_get("/channels/{channel}/users/@me/threads/archived/private", self.no_threads)
+		app.router.add_get("/channels/{channel}/thread-members", self.thread_members)
 		app.router.add_get("/files/{file}", self.file)
+		app.router.add_get("/avatars/{user}/{file}", self.avatar)
 		app.router.add_get("/gateway/", self.gateway)
 		app.router.add_route("*", "/{path:.*}", self.other)
 		self.runner = web.AppRunner(app)
@@ -132,9 +137,12 @@ class FakeDiscord:
 			await self.tell("MESSAGE_DELETE", {"id": str(message), "channel_id": str(channel), "guild_id": str(GUILD)})
 		self.do(deleted)
 
-	def start_thread(self, name: str, *, archived: bool) -> int:
+	def start_thread(self, name: str, *, archived: bool, parent: int = FORUM, joined: list[int] | None = None) -> int:
+		""" A thread, private to those in `joined` when given. """
 		async def started() -> int:
-			number = self.thread_room(name, FORUM, ADA, archived=archived)
+			number = self.thread_room(name, parent, ADA, PRIVATE_THREAD if joined is not None else THREAD, archived=archived)
+			if joined is not None:
+				self.joined[number] = joined
 			if archived:
 				self.archived.add(number)
 			await self.tell("THREAD_CREATE", self.rooms[number])
@@ -144,7 +152,7 @@ class FakeDiscord:
 	def drop_channel(self, channel: int) -> None:
 		async def dropped() -> None:
 			room = self.rooms.pop(channel)
-			await self.tell("THREAD_DELETE" if room["type"] == THREAD else "CHANNEL_DELETE", room)
+			await self.tell("THREAD_DELETE" if room["type"] in (THREAD, PRIVATE_THREAD) else "CHANNEL_DELETE", room)
 		self.do(dropped)
 
 	def hang_up(self) -> None:
@@ -161,9 +169,9 @@ class FakeDiscord:
 			"last_message_id": None, "available_tags": [],
 		}
 
-	def thread_room(self, name: str, parent: int, owner: int, *, archived: bool = False) -> int:
+	def thread_room(self, name: str, parent: int, owner: int, kind: int = THREAD, *, archived: bool = False) -> int:
 		number = next(self.numbers) << 22
-		self.rooms[number] = self.room(number, name, THREAD) | {
+		self.rooms[number] = self.room(number, name, kind) | {
 			"parent_id": str(parent), "owner_id": str(owner), "message_count": 0, "member_count": 1,
 			"thread_metadata": {
 				"archived": archived, "auto_archive_duration": 60, "locked": False,
@@ -175,8 +183,8 @@ class FakeDiscord:
 
 	def person(self, user: int) -> JsonDict:
 		return {
-			"id": str(user), "username": NAMES[user], "global_name": NAMES[user].title(), "discriminator": "0", "avatar": None,
-			"bot": user in self.bots,
+			"id": str(user), "username": NAMES[user], "global_name": NAMES[user].title(), "discriminator": "0",
+			"avatar": "a1" if user in self.avatars else None, "bot": user in self.bots,
 		}
 
 	def written(self, channel: int, author: int, text: str, **more: object) -> JsonDict:
@@ -196,13 +204,15 @@ class FakeDiscord:
 		return message if self.rooms[int(message["channel_id"])]["type"] == DIRECT else message | {"guild_id": str(GUILD)}
 
 	def guild(self) -> JsonDict:
-		rooms = [room for room in self.rooms.values() if room["type"] not in (DIRECT, THREAD)]
-		threads = [room for number, room in self.rooms.items() if room["type"] == THREAD and number not in self.archived]
+		rooms = [room for room in self.rooms.values() if room["type"] not in (DIRECT, THREAD, PRIVATE_THREAD)]
+		threads = [
+			room for number, room in self.rooms.items() if room["type"] in (THREAD, PRIVATE_THREAD) and number not in self.archived
+		]
 		return {
 			"id": str(GUILD), "name": "Lab", "owner_id": str(ADA), "member_count": 3, "large": False, "unavailable": False,
 			"roles": [{
-				"id": str(role), "name": name, "permissions": READ_AND_WRITE, "position": 0, "color": 0,
-				"colors": {"primary_color": 0}, "hoist": False, "managed": False, "mentionable": False,
+				"id": str(role), "name": name, "permissions": READ_AND_WRITE, "position": int(role == ROLE), "color": 0,
+				"colors": {"primary_color": 0}, "hoist": role == ROLE, "managed": False, "mentionable": False,
 			} for role, name in ((GUILD, "@everyone"), (ROLE, "Claire"))],
 			"channels": rooms, "threads": threads, "emojis": [], "stickers": [], "features": [], "stage_instances": [],
 			"members": [
@@ -323,6 +333,16 @@ class FakeDiscord:
 
 	async def no_threads(self, _request: web.Request) -> web.Response:
 		return reply({"message": "Missing Access", "code": 50001}, status=403)
+
+	async def thread_members(self, request: web.Request) -> web.Response:
+		thread = request.match_info["channel"]
+		return reply([
+			{"id": thread, "user_id": str(user), "join_timestamp": "2026-01-01T00:00:00+00:00", "flags": 0}
+			for user in self.joined[int(thread)]
+		])
+
+	async def avatar(self, request: web.Request) -> web.Response:
+		return web.Response(body=self.avatars[int(request.match_info["user"])])
 
 	async def file(self, request: web.Request) -> web.Response:
 		return web.Response(body=self.files[int(request.match_info["file"])])

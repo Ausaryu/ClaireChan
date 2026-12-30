@@ -19,19 +19,21 @@ class DiscordRows(QObject):
 	shown = Signal()
 	""" The rows changed, for the menu to draw them again. """
 
-	def __init__(self, parent: QSystemTrayIcon, save: Callable[[str, bool], None], *, after: bool) -> None:
+	def __init__(self, parent: QSystemTrayIcon, save: Callable[[str, bool], None], *, after: bool, hub_dms: bool) -> None:
 		""" Builds the rows, whose switches `save` a setting of the config by its name.
 
 		Args:
 			after: Whether a voice channel is transcribed only once its recording ended.
+			hub_dms: Whether the hub's page shows the private conversations.
 		"""
 		super().__init__(parent)
 		self.forums = ForumRows(parent)
 		self.switch = Switch("", "\ue7e8", on=False, toggled=partial(save, "discord"))
+		self.hub_dms = Switch("", "\ue8bd", on=hub_dms, toggled=partial(save, "discord_hub_dms"))
 		self.state = Entry("", "\ue946", SERVICE.sign_in)
 		self.transcription = Switch("", "\ue720", on=False, toggled=partial(save, "discord_transcription"))
 		self.after = Switch("", "\ue823", on=after, toggled=partial(save, "discord_transcribe_after"))
-		self.settings = Submenu("", "\ue713", [[self.switch, self.state], [self.transcription, self.after]])
+		self.settings = Submenu("", "\ue713", [[self.switch, self.hub_dms, self.state], [self.transcription, self.after]])
 		self.recipients = Submenu("", "\ue716", [], self.show_recipients)
 		self.menu = Submenu("", "discord.svg", [[self.settings, self.recipients]], self.show)
 		self.hints: dict[str, str] = dict(HINTS)
@@ -46,6 +48,7 @@ class DiscordRows(QObject):
 		self.settings.label = tr("Settings", "Paramètres")
 		self.recipients.label = tr("Recipients", "Destinataires")
 		self.switch.label, self.switch.on = tr("Turn on", "Activer"), SERVICE.on
+		self.hub_dms.label = tr("Private messages on the hub", "Messages privés sur le hub")
 		self.state.label = described(SERVICE.state)
 		self.transcription.label = tr("Voice transcription", "Transcription vocale")
 		self.transcription.on = SERVICE.transcription
@@ -64,6 +67,10 @@ class DiscordRows(QObject):
 			self.switch.label: tr(
 				"Connects the bot and keeps the history of its servers on this PC.",
 				"Connecte le bot et garde l'historique de ses serveurs sur ce PC.",
+			),
+			self.hub_dms.label: tr(
+				"Shows the bot's private messages on the web app too, to every paired device.",
+				"Montre aussi les messages privés du bot sur l'application web, à tous les appareils appairés.",
 			),
 			self.state.label: tr(
 				"The state of the bot. A click signs in again, with the token as it is now.",

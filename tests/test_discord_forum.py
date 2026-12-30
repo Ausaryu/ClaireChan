@@ -302,7 +302,7 @@ def test_the_address_of_the_account_never_reaches_a_post(server: FakeDiscord, cl
 ])
 def test_a_link_the_bot_cannot_answer_at_is_refused_with_the_reason(server: FakeDiscord, link: str, refusal: str) -> None:
 	turn_on()
-	rows = DiscordRows(QSystemTrayIcon(), print, after=False)
+	rows = DiscordRows(QSystemTrayIcon(), print, after=False, hub_dms=False)
 	rows.forums.check(link)
 	eventually(rows.forums.isVisible, "the dialog to come back")
 	assert refusal in rows.forums.labelText() and rows.forums.textValue() == link
@@ -323,7 +323,7 @@ def test_a_forum_is_added_by_its_link_then_set_and_removed_in_the_menu(server: F
 		choice = row(Choice, label)
 		choice.picked(next(index for index, text in enumerate(choice.options) if text.startswith(option)))
 
-	rows = DiscordRows(QSystemTrayIcon(), print, after=False)
+	rows = DiscordRows(QSystemTrayIcon(), print, after=False, hub_dms=False)
 	assert [len(section) for section in page()] == [2]
 	turn_on()
 	assert [len(section) for section in page()] == [2, 2]

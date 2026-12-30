@@ -29,6 +29,7 @@ from clairechan.hub import (
 	appearance,
 	calls,
 	clients,
+	discord,
 	from_client,
 	imports,
 	live_view,
@@ -137,8 +138,8 @@ class Hub:
 		""" What the sessions wrote to one another, as the live view last read it: None once a step that may hold a message came. """
 		self.to_wake: set[str] = set()
 		""" The names and addresses of the sessions written to while the PC, which opens their conversations, was away. """
-		self.asked: dict[str, asyncio.Future[to_hub.Tasks | to_hub.Transcribed | to_hub.Branched]] = {}
-		""" The answers waited for of the runners asked for background commands, the words of a dictation or a fork, by request. """
+		self.asked: dict[str, asyncio.Future[to_hub.Tasks | to_hub.Transcribed | to_hub.Branched | to_hub.Browsed]] = {}
+		""" The answers waited for of the runners, by request: background commands, the words of a dictation, a fork, Discord. """
 		self.videos: weakref.WeakValueDictionary[str, asyncio.Queue[to_hub.VideoPiece]] = weakref.WeakValueDictionary()
 		""" The pieces of the videos the runners send, by request, kept while a client's answer reads them. """
 		self.matrix = appearance.read(appearance.matrix_file(self), to_client.Switches)
@@ -288,12 +289,10 @@ def create_app(
 
 	clients.add_clients(app, authorize, hub)
 	clients.add_usage(app, store, authorize)
-	shell_tasks.add_tasks(app, authorize, hub)
+	for add in (shell_tasks.add_tasks, discord.add_discord, maps.add_maps, round_table.add_tables, live_view.add_live_view):
+		add(app, authorize, hub)
 	videos.add_videos(app, authorize, hub, allowed)
-	maps.add_maps(app, authorize, hub)
-	round_table.add_tables(app, authorize, hub)
 	meetings.add_meetings(app, authorize, hub, ears)
-	live_view.add_live_view(app, authorize, hub)
 	security.add_tokens(app, store, authorize)
 	runners.add_runners(app, authorize, hub)
 	return app

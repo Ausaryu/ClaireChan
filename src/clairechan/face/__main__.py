@@ -17,7 +17,7 @@ from typing import assert_never
 
 from PySide6.QtCore import QFileSystemWatcher, QMessageLogContext, QTimer, QtMsgType, qInstallMessageHandler
 from PySide6.QtNetwork import QLocalSocket
-from PySide6.QtWidgets import QApplication, QMessageBox
+from PySide6.QtWidgets import QApplication
 
 from clairechan import garbage, i18n, matrix, modules, parts
 from clairechan.config import USER_CONFIG, Config
@@ -25,7 +25,7 @@ from clairechan.face import actions, notices, reconfigure
 from clairechan.face.actions.agents import asked
 from clairechan.face.actions.agents.children import CHILDREN
 from clairechan.face.actions.desktop import service as desktop
-from clairechan.face.actions.discord import sending as discord
+from clairechan.face.actions.discord import browsing, sending as discord
 from clairechan.face.actions.discord.service import SERVICE as DISCORD
 from clairechan.face.actions.dream import load
 from clairechan.face.actions.everyday.alarms import ALARMS
@@ -195,12 +195,7 @@ def on_message(assistant: Assistant, windows: Windows, message: to_face.Message)
 		case to_face.Focus(busy=busy):
 			assistant.turn.on_focus(busy=busy)
 		case to_face.ConfirmModel(conversation=conversation, provider=provider, model=model):
-			question = i18n.tr(
-				f"Send the conversation history to {provider} and continue with {model}?",
-				f"Transférer l'historique à {provider} et continuer avec {model} ?",
-			)
-			buttons = QMessageBox.StandardButton
-			if QMessageBox.question(None, "ClaireChan", question, buttons.Yes | buttons.No, buttons.No) == buttons.Yes:
+			if notices.confirms_model(provider, model):
 				PEER.send(to_core.ConfirmModel(conversation=conversation, model=model))
 		case to_face.AccountSwitched(account=account):
 			notices.tell_account_switched(assistant, account)
@@ -232,6 +227,8 @@ def on_message(assistant: Assistant, windows: Windows, message: to_face.Message)
 		case to_face.Reason(ask=ask, tool=tool, input=tool_input, task=task, by_user=by_user):
 			call = tool, tool_input, task, assistant.config.name
 			PEER.send(Reply(to=ask, reason=desktop.permission(*call) or discord.permission(*call, by_user=by_user)))
+		case to_face.Browse():
+			browsing.answer_soon(message, private=assistant.config.discord_hub_dms)
 		case to_face.SetAside(reason=reason):
 			notices.tell_set_aside(assistant, reason)
 		case to_face.Stopped():

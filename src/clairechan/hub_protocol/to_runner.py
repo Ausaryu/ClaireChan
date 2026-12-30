@@ -5,6 +5,7 @@ from typing import Literal, dataclass_transform
 import msgspec
 
 from clairechan.hub_protocol.branch import Branch
+from clairechan.hub_protocol.discord import Browse
 from clairechan.hub_protocol.round_tables import Concluded
 from clairechan.hub_protocol.session_messages import Wake
 from clairechan.hub_protocol.shell_asks import Ask
@@ -289,7 +290,7 @@ Message = (
 	Prompt | ChildPrompt | Verdict | Stop | Context | Model | Rename | Focus | Forget | Unqueue | MatrixSet | Prefer | Locate | Reveal
 	| SignIn | Limits | McpAnswer | Conversations | Conversation | Deleted | Held | Copied | Copy | Uncopy | CopyWanted | Wake | Meet
 	| Carry | Carried | Tasks | McpCall | Video | Transcribe | Background | Promote | Followed | Concluded | Branch | Ask
-	| KeptTranscripts
+	| KeptTranscripts | Browse
 )
 DECODER: msgspec.json.Decoder[Message] = msgspec.json.Decoder(Message)
 ENCODER: msgspec.json.Encoder = msgspec.json.Encoder()

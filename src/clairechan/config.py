@@ -99,6 +99,8 @@ class Config:
 	discord_transcription: bool
 	discord_transcribe_after: bool
 	""" Whether a voice channel is transcribed only once its recording ended. """
+	discord_hub_dms: bool
+	""" Whether the hub's page shows the private conversations of the bot too. """
 	apps: dict[str, str]
 	""" The applications whose windows she may use, "read" or "act" alike, by the file name of their program in lower case. """
 	prompt: str
@@ -230,6 +232,7 @@ class Config:
 			discord=file.discord,
 			discord_transcription=file.discord_transcription,
 			discord_transcribe_after=file.discord_transcribe_after,
+			discord_hub_dms=file.discord_hub_dms,
 			apps={program.lower(): level for program, level in file.apps.items()},
 			prompt=file.prompt,
 			model=file.model,

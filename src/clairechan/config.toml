@@ -205,6 +205,9 @@ discord = false
 discord_transcription = false
 discord_transcribe_after = false
 
+# Whether the hub's Discord page shows the bot's private messages with its allowed recipients too, to every device paired with the hub.
+discord_hub_dms = false
+
 # Applications whose windows she may use, by the file name of their program, "read" and "act" meaning the same: she reads them freely, and asks
 # you before she presses a button, fills a field or opens a page. Your yes lasts for the turn of the conversation that asks, in that application,
 # but she asks every time for a button or field that sends, pays, deletes or logs in. Terminals stay closed to her, whatever this says.
