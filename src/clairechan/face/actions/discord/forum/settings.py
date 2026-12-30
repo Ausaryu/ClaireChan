@@ -46,6 +46,8 @@ class Guild(msgspec.Struct, frozen=True):
 	effort: str = "medium"
 	hourly: int = 20
 	""" The most replies in an hour. """
+	acts: bool = False
+	""" Whether she acts on this PC, at the word of its owner or, for others, after a yes on the PC. """
 
 
 # Functions
@@ -82,6 +84,11 @@ def remove(guild: int, forum: int) -> None:
 def of_forum(forum: int) -> tuple[Guild, Forum] | None:
 	""" A forum she may answer in, with its server, None for any other channel. """
 	return next(((guild, known) for guild in load() for known in guild.forums if known.id == forum), None)
+
+
+def acts(forum: int) -> bool:
+	""" Whether she may act on this PC for a forum as the menu has it now. """
+	return bool(place := of_forum(forum)) and place[0].acts
 
 
 def linked(link: str) -> tuple[int, int] | None:

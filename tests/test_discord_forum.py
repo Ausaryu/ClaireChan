@@ -332,11 +332,12 @@ def test_a_forum_is_added_by_its_link_then_set_and_removed_in_the_menu(server: F
 	assert added == Guild(GUILD, "Lab", added.forums) and added.mode is Mode.PASSIVE
 	assert (added.model, added.effort, added.account) == ("sonnet", "medium", "")
 
+	assert not added.acts
 	stale = row(Choice, "Mode")
-	for label, option in (("Model", "Opus"), ("Effort", "High"), ("Replies per hour", "40")):
+	for label, option in (("Model", "Opus"), ("Effort", "High"), ("Replies per hour", "40"), ("Acts for me", "Yes")):
 		pick(label, option)
 	stale.picked(stale.options.index("Active"))
-	assert settings.load() == [Guild(GUILD, "Lab", added.forums, Mode.ACTIVE, model="opus", effort="high", hourly=40)]
+	assert settings.load() == [Guild(GUILD, "Lab", added.forums, Mode.ACTIVE, model="opus", effort="high", hourly=40, acts=True)]
 
 	assert "Remove ideas" in rows.hints
 	row(Entry, "Remove ideas").run()

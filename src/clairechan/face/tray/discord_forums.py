@@ -14,6 +14,7 @@ from clairechan.face.actions.discord.forum.settings import Forum, Guild, Mode
 from clairechan.face.actions.discord.service import SERVICE, RefusedError
 from clairechan.face.menu.rows import Entry, Row, Submenu
 from clairechan.face.tray.choices import EFFORT_CHOICES, picker
+from clairechan.face.tray.discord_requests import RequestWindow
 from clairechan.i18n import tr
 
 # Constants
@@ -31,6 +32,7 @@ class ForumRows(QInputDialog):
 	def __init__(self, tray: QSystemTrayIcon) -> None:
 		super().__init__()
 		self.tray = tray
+		self.requests = RequestWindow(tray)
 		self.resize(520, self.height())
 		self.textValueSelected.connect(self.check)
 		self.checked.connect(self.add)
@@ -55,10 +57,12 @@ class ForumRows(QInputDialog):
 		modes = (
 			(Mode.OFF, tr("Off", "Désactivé")), (Mode.PASSIVE, tr("Passive", "Passif")), (Mode.ACTIVE, tr("Active", "Actif")),
 		)
+		acts = (("false", tr("No", "Non")), ("true", tr("Yes", "Oui")))
 		return Submenu(guild.name, "\ue902", [
 			[
 				picker(save, tr("Mode", "Mode"), "\ue7b3", "mode", guild.mode, modes),
 				picker(save, tr("Replies per hour", "Réponses par heure"), "\ue916", "hourly", str(guild.hourly), HOURLY),
+				picker(save, tr("Acts for me", "Agit pour moi"), "\ue7ef", "acts", str(guild.acts).lower(), acts),
 			],
 			[
 				picker(save, tr("Account", "Compte"), "\ue77b", "account", guild.account, accounts),
@@ -85,6 +89,10 @@ class ForumRows(QInputDialog):
 			tr("Replies per hour", "Réponses par heure"): tr(
 				"The most replies in this server. A call over it is answered later.",
 				"Le plus de réponses dans ce serveur. Un appel de trop reçoit sa réponse plus tard.",
+			),
+			tr("Acts for me", "Agit pour moi"): tr(
+				"Risky: from Discord, your messages act on this PC without a question, and those of others after your yes here.",
+				"Risqué : depuis Discord, tes messages agissent sur ce PC sans question, et ceux des autres après ton oui ici.",
 			),
 			tr("Account", "Compte"): tr(
 				"The Claude account she answers on. The model knows its e-mail address and its organization's instructions.",

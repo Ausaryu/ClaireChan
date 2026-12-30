@@ -55,6 +55,12 @@ class Service(QObject):
 	""" The bot was turned on or off, and its tools with it. """
 	told = Signal(object)
 	""" The bot's new `State`, from its loop. """
+	asked = Signal(object)
+	""" A `Request` of a forum that waits for the user, from its loop. """
+	dropped = Signal(object)
+	""" That request waits no more. """
+	acted = Signal(str, str)
+	""" Where she acted on this PC for a forum, and what she did, from its loop. """
 
 	def __init__(self) -> None:
 		super().__init__()

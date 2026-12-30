@@ -2,8 +2,9 @@
 # Imports
 import contextlib
 import logging
-from collections.abc import Generator
+from collections.abc import Generator, Sequence
 from enum import Enum
+from io import BytesIO
 
 import aiohttp
 import discord
@@ -56,11 +57,12 @@ async def forum_at(client: discord.Client, link: str) -> tuple[settings.Guild, s
 	return settings.Guild(guild.id, guild.name), settings.Forum(channel.id, channel.name, settings.id_now())
 
 
-async def reply(room: discord.Thread, text: str, to: int) -> list[discord.Message]:
-	""" Answers a message, or writes in the post if it is gone. """
+async def reply(room: discord.Thread, text: str, to: int, files: Sequence[tuple[str, bytes]] = ()) -> list[discord.Message]:
+	""" Answers a message, or writes in the post if it is gone, with the names and the contents of files. """
 	reference = discord.MessageReference(message_id=to, channel_id=room.id, fail_if_not_exists=False)
 	first, *others = pieces(text)
-	return [await room.send(first, reference=reference), *[await room.send(piece) for piece in others]]
+	attached = [discord.File(BytesIO(data), filename=name) for name, data in files]
+	return [await room.send(first, reference=reference, files=attached), *[await room.send(piece) for piece in others]]
 
 
 async def pin(message: discord.Message) -> None:

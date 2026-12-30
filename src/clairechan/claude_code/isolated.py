@@ -10,6 +10,7 @@ It still tells the model the account's e-mail address and the instructions of it
 # Imports
 import asyncio
 import subprocess
+from collections.abc import Awaitable, Callable, Sequence
 from pathlib import Path
 
 import stouputils as stp
@@ -53,15 +54,25 @@ async def answer(
 		NotIsolatedError: It has another tool than the search, or an MCP server.
 		OSError:          It did not start, ended without an answer, was refused one by Claude, or took more than `TURN_S`.
 	"""
+	return await turn(
+		[*stream.helper(system_prompt, model, effort, SEARCH), *OPTIONS], messages, read,
+		folder=FOLDER, env=environment(config, token) | VARIABLES, limit_s=TURN_S,
+	)
+
+
+async def turn(
+	arguments: Sequence[str], messages: str, read: Callable[[asyncio.StreamReader], Awaitable[str]], *,
+	folder: str, env: dict[str, str], limit_s: float,
+) -> str:
+	""" What `read` finds in the output of a `claude` given one prompt, stopped with all it started when it does not end by itself. """
 	process = await asyncio.create_subprocess_exec(
-		*COMMAND, *stream.helper(system_prompt, model, effort, SEARCH)[1:], *OPTIONS,
-		cwd=FOLDER, env=environment(config, token) | VARIABLES,
+		*COMMAND, *arguments[1:], cwd=folder, env=env,
 		stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, limit=LINE_BYTES, creationflags=NO_WINDOW,
 	)
 	assert process.stdin
 	assert process.stdout
 	try:
-		async with asyncio.timeout(TURN_S):
+		async with asyncio.timeout(limit_s):
 			process.stdin.write(stream.prompt(messages.replace("@", "\\u0040")).encode())
 			process.stdin.close()
 			return await read(process.stdout)
