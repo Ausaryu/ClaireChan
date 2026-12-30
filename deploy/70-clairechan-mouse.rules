@@ -1,0 +1,4 @@
+# Lets the user who sits at the PC read their mice, for a side button to be a shortcut of ClaireChan's. No keyboard is opened.
+# Every program of that user may then read the movements and the buttons of the mice.
+# sudo cp deploy/70-clairechan-mouse.rules /etc/udev/rules.d/ && sudo udevadm control --reload && sudo udevadm trigger -s input
+SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT_MOUSE}=="1", ENV{ID_INPUT_KEYBOARD}!="1", TAG+="uaccess"

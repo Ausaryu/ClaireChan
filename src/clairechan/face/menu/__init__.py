@@ -384,7 +384,7 @@ class Menu(QWidget):
 		if on_cross or not (self.box.contains(point) or self.opened):
 			self.first_menu().close()
 			return
-		self.pressed = True
+		self.pressed = event.button().value <= Qt.MouseButton.MiddleButton.value  # The others may be a shortcut being recorded
 		if self.opened:
 			return
 

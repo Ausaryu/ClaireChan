@@ -1,4 +1,5 @@
-""" Push to talk: keys the user holds while speaking to her, read from anywhere on Windows, whatever window has the focus.
+""" Push to talk: keys, or side buttons of the mouse, the user holds while speaking to her, read from anywhere, whatever window has
+the focus.
 
 Ctrl held with them asks for dictation: what they hold is typed instead of sent to her.
 """
@@ -12,8 +13,10 @@ import time
 from collections.abc import Callable
 from functools import cache
 
+from clairechan.i18n import tr
+
 if sys.platform != "win32":
-	from clairechan.linux import keys as linux_keys, shortcuts
+	from clairechan.linux import keys as linux_keys, mouse, shortcuts
 
 # Constants
 POLL_S: float = 0.02
@@ -23,8 +26,11 @@ DOWN: int = 0x8000
 CTRL: int = 0x11
 CTRL_KEYS: frozenset[int] = frozenset({CTRL, 0xA2, 0xA3})
 """ Either Ctrl, then the left and the right one, as a shortcut typed in the config may name them. """
-PICKABLE: tuple[int, ...] = (*range(0x08, 0x5E), *range(0x60, 0xA0), *range(0xA6, 0xFF))
-""" Virtual keys a shortcut may hold: all but the mouse buttons, with Ctrl, Shift and Alt once each rather than once per side. """
+MOUSE_BUTTONS: dict[int, int] = {0x05: 4, 0x06: 5, 0x88: 6, 0x89: 7, 0x8A: 8}
+""" The number of each button of the mouse a shortcut may hold, by its virtual key. Windows tells the first two only. """
+PICKABLE: tuple[int, ...] = (0x05, 0x06, *range(0x08, 0x5E), *range(0x60, 0xA0), *range(0xA6, 0xFF))
+""" Virtual keys a shortcut may hold: all but the first three mouse buttons, with Ctrl, Shift and Alt once each rather than once
+per side. """
 REQUESTS_MAPPING: str = "ClaireChanKeys"
 """ Shared memory where she asks the elevated key relay (scripts/key_relay) for her shortcuts' keys, `RELAY_KEYS` bytes.
 She creates it, and any program of the session may write in it: the relay only ever reads the keys `install.ps1` let it read. """
@@ -102,7 +108,11 @@ def held(keys: tuple[int, ...], slot: int) -> bool:
 	""" Whether every key of a non-empty shortcut is down, read directly or, while a window run as administrator has the focus,
 	where Windows hides the keyboard from her, by the relay. """
 	if sys.platform != "win32":
-		return shortcuts.shortcuts().held(keys, slot)
+		buttons = tuple(key for key in keys if key in MOUSE_BUTTONS)
+		others = tuple(key for key in keys if key not in MOUSE_BUTTONS)
+		# Told even without a key, so that the desktop lets go of those it held for her
+		by_desktop = shortcuts.shortcuts().held(others, slot)
+		return bool(keys) and (by_desktop or not others) and (not buttons or mouse.held(buttons))
 	if not keys:
 		return False
 	relayed = relayed_keys(keys[:KEYS_PER_SLOT], slot)
@@ -112,14 +122,14 @@ def held(keys: tuple[int, ...], slot: int) -> bool:
 def ctrl_down() -> bool:
 	""" Read directly only: the relay does not read Ctrl for her. """
 	if sys.platform != "win32":
-		return shortcuts.shortcuts().dictating()
+		return shortcuts.shortcuts().dictating() or mouse.ctrl_down()
 	return bool(ctypes.windll.user32.GetAsyncKeyState(CTRL) & DOWN)
 
 
 def keys_down() -> tuple[int, ...]:
 	""" The keys down, read directly only: a shortcut is recorded in her own menu, which has the focus. """
 	if sys.platform != "win32":
-		return linux_keys.down()
+		return tuple(sorted((*linux_keys.down(), *mouse.buttons_down())))
 	return tuple(key for key in PICKABLE if ctypes.windll.user32.GetAsyncKeyState(key) & DOWN)
 
 
@@ -218,6 +228,8 @@ def key_name(key: int) -> str:
 	>>> key_name(0x82)
 	'F19'
 	"""
+	if key in MOUSE_BUTTONS:
+		return tr(f"Button {MOUSE_BUTTONS[key]}", f"Bouton {MOUSE_BUTTONS[key]}")
 	if sys.platform != "win32":
 		return linux_keys.name(key)
 	if 0x70 <= key <= 0x87:

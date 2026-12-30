@@ -15,8 +15,8 @@ from clairechan.claude_code.pty import spawn
 from clairechan.face.actions.desktop import consent
 from clairechan.face.tray import startup
 from clairechan.hub_protocol.to_runner import Dropped
-from clairechan.linux import files, keys, programs, typing
-from clairechan.voice import dictation, mixer
+from clairechan.linux import files, keys, mouse, programs, shortcuts, typing
+from clairechan.voice import dictation, mixer, push_to_talk
 
 
 # Functions
@@ -39,6 +39,21 @@ def test_a_shortcut_is_told_to_the_desktop_and_shown_with_the_same_keys() -> Non
 	ctrl, alt, space = 0x11, 0x12, 0x20
 	assert keys.trigger((ctrl, alt, space)) == "CTRL+ALT+space"
 	assert not keys.trigger((ctrl, alt))
+
+
+def test_a_side_button_of_the_mouse_is_a_shortcut_and_ctrl_asks_for_dictation(monkeypatch: pytest.MonkeyPatch) -> None:
+	down: set[int] = set()
+	monkeypatch.setattr(mouse.Mice, "down", lambda _mice: frozenset(down))
+	monkeypatch.setattr(shortcuts, "shortcuts", shortcuts.Shortcuts)
+	assert not push_to_talk.held((0x05,), push_to_talk.PUSH_TO_TALK_SLOT)
+	down |= {0x113}
+	assert push_to_talk.held((0x05,), push_to_talk.PUSH_TO_TALK_SLOT)
+	assert not push_to_talk.held((0x05, 0x06), push_to_talk.PUSH_TO_TALK_SLOT)
+	assert not push_to_talk.held((), push_to_talk.CLOSE_KEY_SLOT)
+	assert push_to_talk.shortcut_name((0x05,)) in ("Button 4", "Bouton 4")
+	assert not push_to_talk.ctrl_down()
+	down |= {29}
+	assert push_to_talk.ctrl_down()
 
 
 def test_a_dictation_is_typed_once_its_keys_are_let_go(monkeypatch: pytest.MonkeyPatch) -> None:
