@@ -204,8 +204,10 @@ class Transcriptions:
 		recording.stop.set()
 		await recording.ended.wait()
 		return tr(
-			f"The bot left {named(recording.channel)}, and will post the text in its chat once it is transcribed.",
-			f"Le bot a quitté {named(recording.channel)}, et publiera le texte dans son chat une fois transcrit.",
+			f"The bot left {named(recording.channel)}, and will post the text in its chat once it is transcribed, "
+			"with a copy in the Transcriptions folder of this PC.",
+			f"Le bot a quitté {named(recording.channel)}, et publiera le texte dans son chat une fois transcrit, "
+			"avec une copie dans le dossier Transcriptions de ce PC.",
 		)
 
 	async def close(self) -> None:

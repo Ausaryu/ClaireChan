@@ -11,6 +11,12 @@
 	"test_the_recording_ends_once_everyone_left": [
 		"link recording: {kind: str, on: bool}"
 	],
+	"test_the_user_has_a_copy_of_the_text_even_when_discord_refuses_it": [
+		"link recording: {kind: str, on: bool}"
+	],
+	"test_the_user_who_asks_for_it_is_not_asked_again_and_the_channel_is_still_told": [
+		"link recording: {kind: str, on: bool}"
+	],
 	"test_turning_the_transcription_off_ends_the_one_that_runs_and_takes_its_tools_away": [
 		"link recording: {kind: str, on: bool}"
 	],

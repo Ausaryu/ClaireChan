@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 import test_discord
 from fake_discord import ADA, BOB, BOT, GUILD, FakeDiscord, Sent
-from test_discord import ask, tool, turn_off, turn_on
+from test_discord import ask, ask_for_user, tool, turn_off, turn_on
 from waiting import eventually
 
 from clairechan.face import actions
@@ -79,6 +79,7 @@ def voice(server: FakeDiscord, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) 
 	monkeypatch.setattr(recording, "TICK_S", 0.02)
 	monkeypatch.setattr(transcriber, "POLL_S", 0.02)
 	monkeypatch.setattr(delivering, "TRANSCRIBER", (sys.executable, str(FAKE_TRANSCRIBER)))
+	monkeypatch.setattr(delivering, "TRANSCRIPTIONS", tmp_path / "Transcriptions")
 	monkeypatch.setattr(voice_channel, "FOLDER", tmp_path / "voice")
 	monkeypatch.setattr(service, "MEETING_STATE", tmp_path / "meeting.json")
 	return fake
@@ -162,6 +163,25 @@ def test_each_person_is_transcribed_under_their_name_once_the_channel_is_told_an
 	assert sum("End of the transcription" in sent.body["content"] for sent in server.sent) == 1
 
 
+def test_the_user_who_asks_for_it_is_not_asked_again_and_the_channel_is_still_told(server: FakeDiscord, voice: Voice) -> None:
+	turn_on(transcription=True)
+	move(server, ADA, LOUNGE)
+	assert actions.route("Lance la transcription Discord.") is None
+	assert ask_for_user(START) is None
+	assert IN_LOUNGE in tool(START)
+	assert ask_for_user(START, channel=IN_LOUNGE) is None
+	assert tool(START, channel=IN_LOUNGE) == "The bot now records #lounge of Lab."
+	assert "This voice channel is being transcribed" in server.sent[0].body["content"]
+	eventually(lambda: SERVICE.recording, "her face to know")
+
+	assert actions.route("Arrête la transcription.") is None
+	assert ask_for_user(STOP) is None
+	assert tool(STOP).startswith("The bot left #lounge of Lab")
+	# That yes covered one call: the next turn asks again
+	assert ask(START, channel=IN_LOUNGE)
+	posted(server)
+
+
 def test_a_user_in_no_voice_channel_is_asked_which_one(server: FakeDiscord, voice: Voice) -> None:
 	turn_on(transcription=True)
 	assert "nobody is in a voice channel" in tool(START)
@@ -225,6 +245,32 @@ def test_a_failed_transcription_keeps_the_sound_which_the_next_bot_transcribes(
 	turn_on(transcription=True)
 	assert "0.5 s" in next(iter(posted(server).files.values())).decode()
 	eventually(lambda: not sessions(), "the sound to be deleted")
+
+
+def test_the_user_has_a_copy_of_the_text_even_when_discord_refuses_it(
+	server: FakeDiscord, voice: Voice, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+	refused: list[str] = []
+
+	async def refuse(_channel: discord.VoiceChannel, message: str, _files: list[discord.File]) -> bool:
+		refused.append(message)
+		return False
+
+	with monkeypatch.context() as patch:
+		patch.setattr(delivering, "say", refuse)
+		start(server, voice, ADA)
+		voice.say(ADA, 0.5)
+		stop()
+		eventually(lambda: refused, "Discord to refuse the text")
+		copy, = delivering.TRANSCRIPTIONS.iterdir()
+		assert copy.name.startswith("Discord_") and copy.name.endswith("_lounge.md")
+		assert "**Ada** : 0.5 s" in copy.read_text(encoding="utf-8")
+		turn_off()
+
+	turn_on(transcription=True)
+	content, = posted(server).files.values()
+	assert list(delivering.TRANSCRIPTIONS.iterdir()) == [copy]
+	assert content.decode() == copy.read_text(encoding="utf-8")
 
 
 def test_turning_the_transcription_off_ends_the_one_that_runs_and_takes_its_tools_away(server: FakeDiscord, voice: Voice) -> None:

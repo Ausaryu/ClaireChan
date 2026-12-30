@@ -46,7 +46,8 @@ def permission(
 	Args:
 		task: What names the turn, empty when nothing does, and the user is then asked each time.
 		name: Her name, which the reason starts with.
-		by_user: Whether the user asked for this turn, in which nothing of Discord was read: a trusted recipient needs both.
+		by_user: Whether the user asked for this turn, in which nothing of Discord was read. A transcription then asks
+			nothing, nor does a private message to a trusted recipient.
 	"""
 	if tool not in ACTING_TOOLS or not tool.startswith(PREFIX):
 		return None
@@ -57,7 +58,7 @@ def permission(
 		return None
 
 	recipient = SERVICE.history().recipient(user)
-	if by_user and recipient and recipient.trusted:
+	if by_user and (tool.startswith(f"{PREFIX}transcription_") or (recipient and recipient.trusted)):
 		# No yes was given, so none covers the rest of the turn, where something of Discord may be read
 		JUDGED[call(tool.removeprefix(PREFIX), arguments)] = task, 0
 		return None

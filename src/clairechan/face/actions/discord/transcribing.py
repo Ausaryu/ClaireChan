@@ -1,4 +1,4 @@
-""" The tools that have the bot transcribe a voice channel, each start and each stop agreed to by the user. """
+""" The tools that have the bot transcribe a voice channel, each start and each stop asked for or agreed to by the user. """
 # Imports
 from clairechan.face.actions.discord.sending import Arguments, approve, refusing, voice_channel
 from clairechan.face.actions.discord.service import SERVICE

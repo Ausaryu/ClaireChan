@@ -1,10 +1,12 @@
 """ The text of a recorded voice channel: a process transcribes it, `voice/transcriber.py`, and the bot posts it in the channel's chat.
 
 The folder of a session stays until its text is posted, so that the next bot finishes what this one could not.
+The user's copy is a `.md`, as the hub takes the `.txt` of its folder for meetings.
 """
 # Imports
 import asyncio
 import logging
+import re
 import shutil
 import sys
 from collections.abc import Sequence
@@ -17,7 +19,8 @@ import discord
 import msgspec
 
 from clairechan.claude_code import PROBE_FLAGS
-from clairechan.config import Config
+from clairechan.config import TRANSCRIPTIONS, Config
+from clairechan.face.actions.discord.downloading import safe_name
 from clairechan.i18n import tr
 from clairechan.voice import voice_channel
 from clairechan.voice.voice_channel import SESSION, Session
@@ -68,8 +71,13 @@ class Delivery:
 		await self.post(folder, done=code == 0)
 
 	async def post(self, folder: Path, *, done: bool) -> None:
-		""" Gives the channel its text and drops the session, or says once that it failed and keeps it for the next bot. """
+		""" Gives the user, then the channel, the text and drops the session, or says once that it failed and keeps it. """
 		session = voice_channel.load(folder)
+		text = voice_channel.transcript(folder, session) if done else ""
+		if text:
+			TRANSCRIPTIONS.mkdir(parents=True, exist_ok=True)
+			(TRANSCRIPTIONS / copy_name(session)).write_text(text, encoding="utf-8")
+
 		channel = self.bot.get_channel(session.channel_id)
 		if not isinstance(channel, discord.VoiceChannel):
 			LOG.warning("The voice channel transcribed in %s cannot be seen any more", folder)
@@ -84,7 +92,6 @@ class Delivery:
 				))
 			return
 
-		text = voice_channel.transcript(folder, session)
 		name = f"transcription_{datetime.fromtimestamp(session.started_at):%Y-%m-%d_%H-%M}.md"
 		files = [discord.File(BytesIO(text.encode()), filename=name)] if text else []
 		if await say(channel, summary(session, understood=bool(text)), files):
@@ -92,6 +99,16 @@ class Delivery:
 
 
 # Functions
+def copy_name(session: Session) -> str:
+	""" The file of the user's copy, the same when a text is delivered again.
+
+	>>> copy_name(Session(guild="", channel="a/b: c?", channel_id=1, started_at=datetime(2026, 12, 30, 21, 2, 5).timestamp()))
+	'Discord_2026-12-30_21-02-05_a_b_ c_.md'
+	"""
+	channel = re.sub(r"[\\/]", "_", session.channel)
+	return safe_name(f"Discord_{datetime.fromtimestamp(session.started_at):%Y-%m-%d_%H-%M-%S}_{channel}.md", session.channel_id)
+
+
 def summary(session: Session, *, understood: bool) -> str:
 	""" The message a text is joined to. """
 	lasted = voice_channel.duration(session)

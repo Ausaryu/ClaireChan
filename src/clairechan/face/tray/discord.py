@@ -70,8 +70,8 @@ class DiscordRows(QObject):
 				"L'état du bot. Un clic le reconnecte, avec le jeton tel qu'il est maintenant.",
 			),
 			self.transcription.label: tr(
-				"Your sessions may have the bot transcribe a voice channel, once you agree.",
-				"Tes sessions peuvent faire transcrire un salon vocal au bot, avec ton accord.",
+				"Your sessions may have the bot transcribe a voice channel, when you ask or once you agree.",
+				"Tes sessions peuvent faire transcrire un salon vocal au bot, à ta demande ou avec ton accord.",
 			),
 			self.after.label: tr(
 				"Leaves the graphics card to your game until the recording ends.",

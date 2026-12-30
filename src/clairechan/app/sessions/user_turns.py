@@ -1,4 +1,4 @@
-""" Which turns the user asked for, and in which nothing of Discord was read, so that one may write without asking them again.
+""" Which turns the user asked for without reading Discord, in which a session writes or transcribes without asking them again.
 
 Whatever is not known to come from them counts as not asked: a prompt of the phone or of Claude's apps, the end of a task,
 the message of another session, a prompt told again after a restart.
@@ -15,7 +15,11 @@ from clairechan.hub_protocol.events import plain
 
 # Constants
 SEND: str = "mcp__clairechan__discord_send_dm"
-""" The tool that may act without a question in a turn the user asked for. """
+""" The tool that writes without a question, to a trusted recipient, in a turn the user asked for. """
+TRANSCRIPTION: frozenset[str] = frozenset({
+	"mcp__clairechan__discord_transcription_start", "mcp__clairechan__discord_transcription_stop",
+})
+""" Those that start and stop a transcription without a question in such a turn. """
 NO_WORDS: frozenset[str] = frozenset({
 	SEND, "mcp__clairechan__discord_send_channel", "mcp__clairechan__discord_recipients",
 	"mcp__clairechan__discord_allow_recipient", "mcp__clairechan__discord_remove_recipient",
@@ -34,7 +38,9 @@ class Turn:
 	""" The requests of the user given to the session, which it has not told it took yet. """
 	running: bool = False
 	asked: bool = False
-	""" Whether the running turn holds the user's requests alone, and nothing of Discord. """
+	""" Whether the running turn holds the user's requests alone, and nothing of Discord but the names below. """
+	named: bool = False
+	""" Whether a transcription tool gave it names of channels, which others write: a private message is then asked about. """
 
 
 class UserTurns:
@@ -51,7 +57,7 @@ class UserTurns:
 				self.turns[conversation].expected.append(plain(text))
 
 	def follow(self, conversation: str, event: hooks.Event) -> bool:
-		""" Follows a hook, and tells whether it is a private message sent because the user asked for it. """
+		""" Follows a hook, and tells whether it is a call that may do without a question, as the user asked for it. """
 		with self.lock:
 			turn = self.turns[conversation]
 			match event:
@@ -62,15 +68,18 @@ class UserTurns:
 					turn.asked = known and (turn.asked or not turn.running)
 					turn.running = True
 				case hooks.TurnEnd():
-					turn.running = turn.asked = False
+					turn.running = turn.asked = turn.named = False
+				case hooks.PreToolUse(tool_name=tool) if tool in TRANSCRIPTION:
+					turn.named = True
 				case hooks.PreToolUse(tool_name=tool) if "discord" in tool.lower() and tool not in NO_WORDS:
 					turn.asked = False
 				case _:
 					pass
+			free = TRANSCRIPTION if turn.named else TRANSCRIPTION | {SEND}
 			asked = turn.asked
 
 		match event:
-			case hooks.PreToolUse(tool_name=tool, agent_id="") if asked and tool == SEND:
+			case hooks.PreToolUse(tool_name=tool, agent_id="") if asked and tool in free:
 				return only_the_user_joined(Path(event.transcript_path))
 			case _:
 				return False

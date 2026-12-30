@@ -179,16 +179,18 @@ ACTIONS: list[Action] = [
 	),
 	Action(
 		name="discord_transcription_start",
-		description="Has the user's bot join a Discord voice channel, transcribe what each person says and post the text in its chat. "
+		description="Has the user's bot join a Discord voice channel, transcribe what each person says, post the text in its chat "
+		"and keep a copy in the Transcriptions folder. "
 		"Only when the user says Discord, as in « transcription Discord »: a transcription alone is meeting_start. "
-		"Call it without a channel first: it tells where the user is, or whom to ask. The user is asked before anything is recorded.",
+		"Call it without a channel first: it tells where the user is, or whom to ask. "
+		"The user is asked before anything is recorded, unless the request is theirs.",
 		run=transcribing.start,
 		parameters={"channel": Parameter("The voice channel, as this tool gave it: `#lounge | Lab (12/123)`.")},
 		threaded=True,
 	),
 	Action(
 		name="discord_transcription_stop",
-		description="Stops the transcription of the Discord voice channel, once the user agrees. Call it first when they want "
+		description="Stops the transcription of the Discord voice channel, when the user wants it. Call it first when they want "
 		"the transcription stopped without saying which: it tells what runs.",
 		run=transcribing.stop,
 		parameters={"discord_only": Parameter("Whether the user means the Discord one while the PC's runs too.", kind="boolean")},
