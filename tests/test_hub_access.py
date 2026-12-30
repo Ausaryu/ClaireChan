@@ -153,3 +153,8 @@ def test_only_a_browsers_push_service_may_be_subscribed(store: Store, tmp_path: 
 		good = {"endpoint": "https://updates.push.services.mozilla.com/wpush/v2/abc"}
 		assert client.post("/api/push", json=good, headers=headers).status_code == 204
 
+
+def test_no_proxy_keeps_a_file_of_the_page(client: TestClient) -> None:
+	for address in ("/static/js/main.js", "/static/style.css", "/sw.js"):
+		assert client.get(address).headers["Cache-Control"] == "private, no-cache", address
+

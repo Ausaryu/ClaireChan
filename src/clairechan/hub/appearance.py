@@ -4,6 +4,7 @@ import base64
 import binascii
 import hashlib
 import json
+import os
 import struct
 import time
 from pathlib import Path
@@ -14,6 +15,8 @@ import stouputils as stp
 from fastapi import FastAPI, Response
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.staticfiles import PathLike
+from starlette.types import Scope
 from stouputils.typing import JsonDict
 
 from clairechan.hub import from_client, to_client
@@ -35,8 +38,22 @@ STATIC: Path = Path(__file__).with_name("static")
 NOT_LOADED: frozenset[str] = frozenset({"sw.js", "bricolage-OFL.txt"})
 """ What the page never loads, so that the service worker neither keeps it nor counts it in its version:
 itself and the font's licence. """
+FRESH: str = "private, no-cache"
+""" Asked again at each load, and kept by no proxy on the way: one that serves an old file beside a new one breaks the page. """
 ROUTES: dict[str, str] = {"index.html": "/", "manifest.webmanifest": "/manifest.webmanifest"}
 """ The files of `STATIC` the hub serves at the root, which the service worker keeps under that address. """
+
+
+# Classes
+class Fresh(StaticFiles):
+	""" The files of the page, which only its browser keeps. """
+
+	def file_response(
+		self, full_path: PathLike, stat_result: os.stat_result, scope: Scope, status_code: int = 200,
+	) -> Response:
+		response = super().file_response(full_path, stat_result, scope, status_code)
+		response.headers["Cache-Control"] = FRESH
+		return response
 
 
 # Functions
@@ -177,7 +194,7 @@ def service_worker() -> str:
 def add_pages(app: FastAPI, hub: Hub) -> None:
 	""" Serves the PWA.
 	Its manifest and its icons `/face.png`, `/icon.png` and `/favicon.ico` take her name and face once the PC told them. """
-	app.mount("/static", StaticFiles(directory=STATIC), name="static")
+	app.mount("/static", Fresh(directory=STATIC), name="static")
 
 	# The same page at each of its addresses, which only its script reads
 	@app.get("/")
@@ -217,5 +234,5 @@ def add_pages(app: FastAPI, hub: Hub) -> None:
 	@app.get("/sw.js")
 	async def serve_service_worker() -> Response:
 		# At the root, so that it controls the whole site
-		return Response(service_worker(), media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+		return Response(service_worker(), media_type="text/javascript", headers={"Cache-Control": FRESH})
 
