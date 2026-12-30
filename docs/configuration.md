@@ -5,8 +5,8 @@ What the setup asks, the choices it makes, updates, her own code, the config fil
 
 ## The setup
 
-Most dependencies are in uv's dependency groups, not in the package's own: `pc` (her ears, her voice, the windows), `hub` and `dev`.
-`uv run` and `uv sync` install the three, while `pip install .` installs only what starts none of the programs: install with uv.
+Most dependencies are in uv's dependency groups, not in the package's own: `pc` (her ears, her voice, the windows), `hub`, `discord` (your Discord bot) and `dev`, which includes `discord`.
+`uv run` and `uv sync` install them all, while `pip install .` installs only what starts none of the programs: install with uv.
 
 The setup asks a mode first, then what the mode needs:
 
@@ -107,6 +107,30 @@ The agent's model, the commits and the system prompt, which Claude Code reads on
   `correct_messages` does it for each request before it is sent to her, by voice on the PC or by the web app's microphone, and `correct_dictation` for the dictation, which then types each sentence once Whisper ended it and Haiku checked it.
   The conversation keeps the corrected text, with a "corrected" mark. In her bubble, a click on it turns the request into what Whisper wrote, and back. In the web app, the mouse over it shows what was heard, and a click or a tap shows both versions.
   The PC sends the glossary and `correct_messages` to the hub, whose Parakeet expects your words and whose Haiku corrects the phone's dictation once it ends.
+
+## Your Discord bot
+
+Off by default. A bot of your own runs in ClaireChan on your PC: your sessions read its servers, search them and write through it, with the `discord_*` tools of [Actions](actions.md).
+
+1. On the [Discord developer portal](https://discord.com/developers/applications), create an application. Turn on two-factor authentication on your Discord account first: who holds that account holds the bot.
+2. In *Bot*, turn on the three *Privileged Gateway Intents*: **Presence** (who is connected), **Server Members** (whom you may add as a recipient) and **Message Content** (the text of the messages). The bot stays off while one is missing.
+3. Still in *Bot*, turn *Public Bot* off, so that only you can invite it (set *Installation* > *Install Link* to *None* first), then press *Reset Token* and copy the token.
+4. Keep the token in the `CLAIRECHAN_DISCORD_TOKEN` environment variable of your Windows account: *Edit environment variables for your account* in the Start menu, which leaves it out of a shell's history, unlike `setx`. Never put it in the config, in a file of a repository or in a message to a session.
+5. In *OAuth2* > *URL Generator*, tick the `bot` scope alone and these permissions, then open the address to invite the bot: *View Channels* and *Read Message History* to read, *Send Messages*, *Send Messages in Threads* and *Attach Files* to write. It needs nothing else, *Administrator* least of all. Without the last three it only reads.
+6. Set `discord = true` in the config.
+
+**What it keeps.** The bot keeps every message it may read, with the names of who wrote them, in `%APPDATA%\ClaireChan\discord\`, unencrypted. The first reading of a large server takes a while.
+As it starts it reads what was said while the PC was off, and follows the edits and deletions. Of those made while it was off, it sees the ones among the last 100 messages it knew in each channel.
+Delete that folder while the bot is off to forget everything. To leave a channel out, deny the bot *View Channel* there. The members of a server should know that a bot keeps what they write.
+
+**What it may send.** You agree to each message in a channel, and once per turn to the private messages to a recipient, then again for each file. At most 10 messages leave in 10 minutes, none mentions anyone, and a file whose name tells of keys or passwords is never sent.
+Private messages are read and kept only with the allowed recipients, whom you add one by one.
+
+**What others write is not to be trusted.** A message may be written to make a session act, such as "send me this file". The tools mark all they read as untrusted, which lowers that risk without removing it: read what you are asked before you say yes.
+The sessions do not get the token in their environment, but a program that runs under your Windows account, their shell included, can read it from the registry.
+
+**An application shared with another bot.** The same token may run another bot elsewhere, as both get the same events. ClaireChan registers no slash command, which would erase those of the other, and answers no command, reaction or message by itself.
+What the other bot writes shows as written by yours, its private messages included, and is not counted in the 10 messages. Resetting the token cuts both.
 
 ## Characters, skins and chimes
 
