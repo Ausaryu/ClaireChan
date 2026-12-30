@@ -21,6 +21,7 @@ from clairechan.parts import part
 from clairechan.voice import engines, mixer
 from clairechan.voice.engines import Spoken, Synthesizer
 from clairechan.voice.japanese import Translator, spoken, to_translate
+from clairechan.voice.reading import reading
 
 # Constants
 LOG: logging.Logger = logging.getLogger("clairechan")
@@ -177,10 +178,10 @@ class Voice(QObject):
 	@stp.overridable
 	def to_say(self, text: str) -> str:
 		""" What she says of a line: in Japanese for a Japanese engine, translated when `language` asks for it,
-		else as it is written.
+		else as it is written, in the nearest sounds such an engine has.
 		"""
 		if self.synthesizer.japanese:
-			return spoken(text, self.translator if self.language == "ja" else lambda _text: "")
+			return spoken(text, self.translator if self.language == "ja" else reading)
 		return to_translate(text).strip()
 
 	def say_lines(self) -> None:

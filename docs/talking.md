@@ -39,7 +39,7 @@ You may pause while you speak: she sends your request after 15 s of silence, or 
 - **Her menu**, with a left or a right click on her tray icon or a right click on her pill, has *Session*, *Appearance*, *Voice*, *Listening*, *Meetings*, *Controls*, *Agent*, *Tools* and *System*. Each setting is saved in the config at once; the regexes, `prompt`, `apps` and `trusted_folders` stay in the file.
 - **Her voice**: Claude Haiku translates each line into Japanese, which takes a little of your plan's usage, and AivisSpeech says it on the CPU, about 4 s after the bubble shows.
   `voice_engine` picks another engine: `voicevox` (the [VOICEVOX](https://voicevox.hiroshiba.jp/) app, which you start), `windows` (the voice of Windows' speech settings), or one a package adds through `clairechan.voices`.
-  `voice_language = "same"` has her say her lines as they are written, without Haiku.
+  `voice_language = "same"` has her say her lines as they are written, without Haiku: a Japanese voice then reads French and English with its accent, through the espeak-ng library (`libespeak-ng1` on Ubuntu).
 
 A game that runs as administrator hides the keyboard from her. `scripts/key_relay/install.ps1`, run once from an elevated PowerShell, builds a small relay into Program Files that reads only the keys of her two shortcuts, at most four each, and runs elevated at each logon.
 Run it again after recording other keys. An anti-cheat may still flag an elevated process that runs all the time: remove it with `Unregister-ScheduledTask 'ClaireChan key relay (admin)' -TaskPath '\ClaireChan\' -Confirm:$false; Stop-Process -Name key-relay; Remove-Item -Recurse "$env:ProgramFiles\ClaireChan"`.

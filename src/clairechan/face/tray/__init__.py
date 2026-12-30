@@ -22,6 +22,7 @@ from clairechan.face import actions, sounds
 from clairechan.face.avatar import face
 from clairechan.face.menu import Menu
 from clairechan.face.menu.rows import Checklist, Choice, Entry, KeyPicker, Row, Slider, Submenu, Switch
+from clairechan.face.tray import fresh
 from clairechan.face.tray.choices import offered, session_choices, tools_of
 from clairechan.face.tray.clicks import wire
 from clairechan.face.tray.devices import chosen_devices, device_parts, voice_styles
@@ -151,8 +152,7 @@ class Tray(QSystemTrayIcon):
 	def __init__(self, config: Config) -> None:
 		super().__init__(QIcon(face(64)))
 		self.setToolTip(config.name)
-		self.meeting_microphones = config.meeting_microphones
-		self.meeting_speakers = config.meeting_speakers
+		self.meeting_microphones, self.meeting_speakers = config.meeting_microphones, config.meeting_speakers
 		self.styles: list[tuple[int, str]] = [(config.voice_style, f"#{config.voice_style}")]
 		self.voice_style = Choice("Voice style", "\ue77b", (self.styles[0][1],), 0, self.pick_style)
 		self.microphones = Checklist("Microphones", "\ue720", (), set(), self.pick_microphones)
@@ -183,7 +183,7 @@ class Tray(QSystemTrayIcon):
 			],
 			[Entry("Quit", "\ue7e8", self.quit_requested.emit)],
 		], hints=HINTS)
-		wire(self, self.menu.toggle_by, self.quit_requested.emit)
+		wire(self, partial(fresh.toggle, self), self.quit_requested.emit)
 
 	@stp.overridable
 	def appearance(self, config: Config) -> list[list[Row]]:

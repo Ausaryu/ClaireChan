@@ -1,5 +1,7 @@
 """ Where the tray menu opens, what a click on it does, and how it closes. """
 # Imports
+from dataclasses import replace
+
 import pytest
 from PySide6.QtCore import QEvent, QPoint, QRect, QSize, Qt
 from PySide6.QtGui import QCursor, QGuiApplication, QHelpEvent, QMouseEvent
@@ -13,6 +15,7 @@ from clairechan.face import menu as menu_module, tray as tray_module
 from clairechan.face.menu import Menu
 from clairechan.face.menu.painting import MAX_OPTIONS, option_rects, slider_track
 from clairechan.face.menu.rows import Checklist, Choice, Entry, KeyPicker, Row, Slider, Submenu, Switch
+from clairechan.face.tray import fresh
 from clairechan.voice.push_to_talk import KEYS_PER_SLOT
 
 
@@ -265,4 +268,20 @@ def test_the_tray_menu_holds_the_settings_in_submenus_and_explains_each_of_them(
 	]
 	eventually(lambda: len(tray.voice_style.options) > 1, "the voice styles to be listed")
 	assert tray.voice_style.options[tray.voice_style.index] == "Mai (Calm)"
+
+
+def test_the_menu_opens_on_the_settings_as_they_stand(app: QApplication, monkeypatch: pytest.MonkeyPatch) -> None:
+	monkeypatch.setattr(tray_module, "voice_styles", list)
+	before = replace(Config.load(), voice_language="same", voice=False, voice_style=1)
+	tray = tray_module.Tray(before)
+	now = replace(before, voice_language="ja", voice=True, voice_style=2)
+	monkeypatch.setattr(Config, "load", lambda: now)
+	fresh.toggle(tray, QRect(0, 0, 10, 10))
+	page = next(row for row, _ in tray.menu.rows if isinstance(row, Submenu) and row.label == "Voice")
+	rows = {row.label: row for section in page.sections for row in section}
+	says, aloud, style = rows["Says"], rows["Speak aloud"], rows["Voice style"]
+	assert isinstance(says, Choice) and says.options[says.index] == "Japanese"
+	assert isinstance(aloud, Switch) and aloud.on
+	assert isinstance(style, Choice) and style.options[style.index] == "#2"
+	tray.menu.close()
 

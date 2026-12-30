@@ -40,6 +40,7 @@ from clairechan.hub_protocol.settings import HubSettings, read_token
 from clairechan.i18n import tr
 from clairechan.launcher import READY
 from clairechan.link import PEER, to_face
+from clairechan.linux import muting
 from clairechan.modules import skins
 from clairechan.paths import APP_DATA, CRASH_FILE, LOG_FILE
 from clairechan.runner import wsl
@@ -266,10 +267,7 @@ def run() -> None:
 		target=push_to_talk.watch,
 		args=(lambda: listener.config.push_to_talk, listener.holding, listener.ctrl_held, listener.press), daemon=True,
 	).start()
-	if sys.platform != "win32":
-		from clairechan.linux import muting
-		muted = (listener.holding, lambda: listener.config.push_to_talk_mutes)
-		threading.Thread(target=muting.follow, args=muted, daemon=True).start()
+	muting.start(listener.holding, lambda: listener.config.push_to_talk_mutes)
 	# Its waits for the session and Whisper would otherwise freeze the app until they are done
 	threading.Thread(target=report_ready, args=(core.focused(), listener, face), daemon=True).start()
 	# A transcription the last run left unstopped, once Whisper is loaded so it is not loaded twice

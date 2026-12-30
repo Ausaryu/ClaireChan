@@ -130,7 +130,8 @@ voice = true
 voice_engine = ""
 
 # "ja" to say her lines in Japanese, translated by Claude Haiku for a Japanese engine, or "same" to say them as they are written:
-# a Japanese engine then says only the lines already in Japanese. Empty for the character's.
+# a Japanese engine then reads French and English with its accent, through the espeak-ng library, and says nothing without it.
+# Empty for the character's.
 voice_language = ""
 
 # Her voice, by its style id in the engine, 0 for the character's. 1431611904 is Claire's AivisSpeech voice, Mai (MAHOPROGRAM, ACML 1.0, https://hub.aivis-project.com/aivm-models/e9339137-2ae3-4d41-9394-fb757a7e61e6).

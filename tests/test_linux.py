@@ -17,7 +17,7 @@ from clairechan.face.actions.desktop import consent
 from clairechan.face.tray import startup
 from clairechan.hub_protocol.to_runner import Dropped
 from clairechan.linux import files, keys, mouse, muting, programs, shortcuts, typing
-from clairechan.voice import dictation, mixer, push_to_talk
+from clairechan.voice import dictation, mixer, push_to_talk, reading
 
 
 # Functions
@@ -126,4 +126,11 @@ def test_the_app_started_by_the_desktop_finds_what_the_user_installed(monkeypatc
 def test_a_program_has_the_name_the_config_gives_it_on_windows() -> None:
 	assert consent.executable(1 << 30) == ""
 	assert consent.executable(mixer.os.getpid()).startswith("python")
+
+
+@pytest.mark.skipif(reading.espeak() is None, reason="needs the espeak-ng library")
+def test_a_japanese_voice_reads_french_as_it_is_written() -> None:
+	said = reading.reading("Bonjour, **je suis** Claire !")
+	assert said.startswith("ボンジュル、") and said.endswith("!")
+	assert not reading.reading("")
 

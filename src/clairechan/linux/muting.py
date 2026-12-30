@@ -5,6 +5,7 @@ A call that runs under Wayland sees no key of the user's while another window ha
 # Imports
 import logging
 import subprocess
+import sys
 import threading
 import time
 from collections.abc import Callable, Mapping
@@ -28,6 +29,12 @@ class Recording(msgspec.Struct):
 
 
 # Functions
+def start(holding: threading.Event, wanted: Callable[[], tuple[str, ...]]) -> None:
+	""" Follows `holding` on a thread, on Linux only. """
+	if sys.platform != "win32":
+		threading.Thread(target=follow, args=(holding, wanted), daemon=True).start()
+
+
 def follow(holding: threading.Event, wanted: Callable[[], tuple[str, ...]]) -> None:
 	""" Mutes what the applications `wanted` names record while `holding` is set, for as long as the app runs. """
 	while True:

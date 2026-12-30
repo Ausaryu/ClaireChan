@@ -16,6 +16,7 @@ from clairechan.face.assistant import Assistant
 from clairechan.face.avatar.pill import Pill
 from clairechan.face.bubble.choices import Keeping, Option, Permit, Picked
 from clairechan.face.dreaming import Dreams
+from clairechan.face.tray import fresh
 from clairechan.i18n import tr
 from clairechan.link import PEER, to_core
 from clairechan.modules import skins
@@ -85,7 +86,7 @@ class Windows:
 			dismissed.connect(lambda: PEER.send(to_core.Hush()))
 
 	def toggle_menu(self) -> None:
-		self.tray.menu.toggle_by(self.pill.geometry())
+		fresh.toggle(self.tray, self.pill.geometry())
 
 	@stp.overridable
 	def on_click(self) -> None:
