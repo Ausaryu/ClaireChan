@@ -35,3 +35,4 @@ def follow() -> None:
 							LAST[:] = [(x, y)]
 	except Exception as error:  # noqa: BLE001 # her menu then opens at the end of the panel
 		LOG.warning("The clicks on her tray icon are not followed: %r", error)
+

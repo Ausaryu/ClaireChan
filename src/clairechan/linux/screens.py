@@ -29,6 +29,7 @@ def capture(screen: QScreen, path: Path) -> bool:
 			told = answered(connection, SCREENSHOT, "Screenshot", "sa{sv}", "", options, wait_s=WAIT_S)
 	except (OSError, TimeoutError, DBusErrorResponse):
 		return False
+
 	taken = local(str(told["uri"][1]))
 	if taken is None:
 		return False

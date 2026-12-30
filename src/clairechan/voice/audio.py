@@ -114,8 +114,8 @@ def whisper_setup(name: str, *, gpu: bool | None = None) -> tuple[str, str, str]
 
 
 def microphone(wanted: Callable[[], bool] = lambda: True) -> Iterator[Audio]:
-	""" The microphone's frames, silence while it is not `wanted`, its stream then closed. It is opened again when it delivers none
-	for `STALL_S`, as a restarted app's sometimes does. """
+	""" The microphone's frames, silence while it is not `wanted`, its stream then closed.
+	It is opened again when it delivers none for `STALL_S`, as a restarted app's sometimes does. """
 	frames: queue.Queue[Audio] = queue.Queue()
 
 	def on_frame(data: Features, _count: int, _time: object, status: sd.CallbackFlags) -> None:

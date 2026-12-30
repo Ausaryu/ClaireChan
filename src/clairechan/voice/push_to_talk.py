@@ -234,6 +234,7 @@ def key_name(key: int) -> str:
 		return linux_keys.name(key)
 	if 0x70 <= key <= 0x87:
 		return f"F{key - 0x6F}"
+
 	scan = ctypes.windll.user32.MapVirtualKeyW(key, 0)
 	buffer = ctypes.create_unicode_buffer(32)
 	length = ctypes.windll.user32.GetKeyNameTextW(scan << 16, buffer, len(buffer))

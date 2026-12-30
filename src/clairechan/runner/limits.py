@@ -82,8 +82,8 @@ def rotate(runner: Host) -> None:
 
 
 def compared(pool: Pool) -> list[Account]:
-	""" The accounts whose limits are asked here, claude-swap telling those it holds. An account signed in by a token file alone
-	tells none, and one alone of its engine has none to be compared with. """
+	""" The accounts whose limits are asked here, claude-swap telling those it holds.
+	An account signed in by a token file alone tells none, and one alone of its engine has none to be compared with. """
 	codex = [account for account in pool.accounts if account.engine == "codex"]
 	claude = [account for account in pool.accounts if account.engine == "claude"]
 	read_here = [account for account in claude if not account.login and (account.config or not account.token)]

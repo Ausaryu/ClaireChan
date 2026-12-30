@@ -58,8 +58,8 @@ LONG: str = "ː"
 LAST_SOUND: dict[str, str] = {"tʃ": "ʧ", "dʒ": "ʒ", "ʤ": "ʒ"}
 NOISE: re.Pattern[str] = re.compile(r"```.*?```|https?://\S+|[*_`#>|~]+", re.DOTALL)
 LINK: re.Pattern[str] = re.compile(r"\[([^\]]*)\]\([^)]*\)")
-PIECE: re.Pattern[str] = re.compile(r"(.+?)([.!?…]+(?=\s|$)|[,;:]+(?=\s|$)|\n+|$)", re.DOTALL)
-STOPS: dict[str, str] = {"!": "!", "?": "?", ".": "。", "…": "。", "\n": "。", ",": "、", ";": "、", ":": "、"}
+PIECE: re.Pattern[str] = re.compile(r"(.+?)([.!?\u2026]+(?=\s|$)|[,;:]+(?=\s|$)|\n+|$)", re.DOTALL)
+STOPS: dict[str, str] = {"!": "!", "?": "?", ".": "。", "\u2026": "。", "\n": "。", ",": "、", ";": "、", ":": "、"}
 
 
 # Functions

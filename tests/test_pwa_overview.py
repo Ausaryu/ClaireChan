@@ -66,8 +66,10 @@ def test_what_waits_comes_first_with_the_longest_waiting_on_top_and_the_terminal
 def test_the_terminals_are_sorted_by_machine_each_with_its_color(chrome: Devtools) -> None:
 	with driven(chrome, EVENTS[C1], ".hers", touch=False) as page:
 		tell(page, OVERVIEW | {"sessions": {"server": [SESSIONS[1] | {"id": "s1", "title": "Le serveur"}], "pc": SESSIONS}})
-		assert texts(page, "#children .terminal-machine, #children .terminal .label") == ["PC", "Les tests", "Refaire le menu", "server", "Le serveur"]
-		colors = "[...document.querySelectorAll('#children .terminal')].map((each) => getComputedStyle(each, '::before').backgroundColor)"
+		listed = texts(page, "#children .terminal-machine, #children .terminal .label")
+		assert listed == ["PC", "Les tests", "Refaire le menu", "server", "Le serveur"]
+		color = "getComputedStyle(each, '::before').backgroundColor"
+		colors = f"[...document.querySelectorAll('#children .terminal')].map((each) => {color})"
 		first, second, other = json.loads(str(page.run(f"JSON.stringify({colors})")))
 		assert first == second != other
 def test_a_conversation_of_a_plugin_is_listed_in_its_tab_only(chrome: Devtools) -> None:

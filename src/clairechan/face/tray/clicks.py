@@ -55,9 +55,9 @@ def toggle_menu(tray: QSystemTrayIcon, toggle_by: Callable[[QRect], None]) -> No
 
 
 def panel_end() -> QPoint:
-	""" The right end of the main screen's panel, where tray icons sit. Wayland tells neither the icon's place nor the cursor's
-	over the panel.
-	"""
+	""" The right end of the main screen's panel, where tray icons sit.
+	Wayland tells neither the icon's place nor the cursor's over the panel. """
 	screen = QGuiApplication.primaryScreen()
 	whole, free = screen.geometry(), screen.availableGeometry()
 	return QPoint(free.right(), free.top() if free.top() > whole.top() else free.bottom())
+

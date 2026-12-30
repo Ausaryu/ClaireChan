@@ -164,6 +164,7 @@ def describe(connection: DBusConnection, node: Node) -> str:
 		role = str(on(connection, node, "GetRoleName"))
 	except (TimeoutError, DBusErrorResponse):
 		return ""
+
 	name = name_of(connection, node)
 	text = ""
 	if role in FIELDS and role != "password text":
