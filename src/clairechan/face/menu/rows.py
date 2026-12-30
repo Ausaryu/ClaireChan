@@ -15,7 +15,7 @@ class Entry:
 	""" A row that does something, the menu closing as it does. """
 	label: str
 	glyph: str
-	""" Its icon, a character of the Segoe MDL2 Assets font. """
+	""" Its icon, a character of the Segoe MDL2 Assets font or the name of an SVG file of this folder. """
 	run: Callable[[], None]
 
 

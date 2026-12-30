@@ -43,12 +43,12 @@ from clairechan.face.bubble.paper import BUTTON_RADIUS, paint_button, paint_pape
 from clairechan.face.effects import ACCENT
 from clairechan.face.markdown import INK
 from clairechan.face.menu.painting import (
-	ICONS,
 	MAX_OPTIONS,
 	MUTED,
 	OPTION,
 	option_rects,
 	paint_hover,
+	paint_icon,
 	paint_options,
 	paint_slider,
 	paint_switch,
@@ -540,9 +540,7 @@ class Menu(QWidget):
 
 	@stp.overridable
 	def paint_row(self, painter: QPainter, row: Row, rect: QRectF, *, hovered: bool) -> None:
-		painter.setPen(ACCENT if hovered else MUTED)
-		painter.setFont(QFont(ICONS, 11))
-		painter.drawText(QRectF(rect.left() + 6, rect.top(), 24, rect.height()), Qt.AlignmentFlag.AlignCenter, row.glyph)
+		paint_icon(painter, QRectF(rect.left() + 6, rect.top(), 24, rect.height()), row.glyph, hovered=hovered)
 		painter.setPen(INK)
 		painter.setFont(QFont("Segoe UI", 10))
 		painter.drawText(rect.adjusted(38, 0, 0, 0), Qt.AlignmentFlag.AlignVCenter, row.label)

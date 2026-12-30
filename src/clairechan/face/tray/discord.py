@@ -23,7 +23,7 @@ class DiscordRows(QObject):
 		self.state = Entry("", "\ue946", SERVICE.sign_in)
 		self.settings = Submenu("", "\ue713", [[self.switch, self.state]])
 		self.recipients = Submenu("", "\ue716", [], self.show_recipients)
-		self.menu = Submenu("", "\ue8f2", [[self.settings, self.recipients]])
+		self.menu = Submenu("", "discord.svg", [[self.settings, self.recipients]])
 		self.hints: dict[str, str] = dict(HINTS)
 		""" Those of the whole menu, as a hint is found by the label of its row. """
 		self.show()

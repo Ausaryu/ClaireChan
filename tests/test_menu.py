@@ -3,8 +3,8 @@
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import QEvent, QPoint, QRect, QSize, Qt
-from PySide6.QtGui import QCursor, QGuiApplication, QHelpEvent, QMouseEvent
+from PySide6.QtCore import QEvent, QPoint, QRect, QRectF, QSize, Qt
+from PySide6.QtGui import QColor, QCursor, QGuiApplication, QHelpEvent, QImage, QMouseEvent, QPainter
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QToolTip
 from waiting import eventually
@@ -16,7 +16,7 @@ from clairechan.face import menu as menu_module, tray as tray_module
 from clairechan.face.actions.discord.history import History, Recipient
 from clairechan.face.actions.discord.service import SERVICE, State
 from clairechan.face.menu import Menu
-from clairechan.face.menu.painting import MAX_OPTIONS, option_rects, slider_track
+from clairechan.face.menu.painting import MAX_OPTIONS, option_rects, paint_icon, slider_track
 from clairechan.face.menu.rows import Checklist, Choice, Entry, KeyPicker, Row, Slider, Submenu, Switch
 from clairechan.face.tray.discord import DiscordRows
 from clairechan.voice.push_to_talk import KEYS_PER_SLOT
@@ -151,6 +151,19 @@ def test_a_shortcut_of_more_keys_than_the_relay_reads_is_refused_and_asked_for_a
 	menu.record_keys()
 	assert menu.recording is None and not menu.too_many
 	assert shortcuts == [tuple(range(0x41, 0x41 + KEYS_PER_SLOT))]
+
+
+@pytest.mark.parametrize("hovered", [False, True])
+def test_the_discord_logo_stays_black_under_the_cursor_as_its_brand_asks(app: QApplication, *, hovered: bool) -> None:
+	image = QImage(240, 240, QImage.Format.Format_ARGB32)
+	image.fill(Qt.GlobalColor.transparent)
+	painter = QPainter(image)
+	painter.scale(10, 10)
+	paint_icon(painter, QRectF(0, 0, 24, 24), "discord.svg", hovered=hovered)
+	painter.end()
+
+	# Its forehead, between the eyes
+	assert image.pixelColor(120, 100) == QColor(Qt.GlobalColor.black)
 
 
 def test_resting_on_a_submenu_row_opens_it_beside_the_menu_and_another_row_or_escape_closes_it(app: QApplication) -> None:
