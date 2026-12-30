@@ -1,0 +1,84 @@
+""" A `claude` that answers strangers: it has no tool, no MCP server, no file and no memory, and one that has any answers nothing.
+
+`claude` reads the file an `@` names in a prompt by itself, without a tool: the account's files would go to whoever writes one.
+Attachments are off for that reason, and no `@` reaches it.
+It still tells the model the account's e-mail address and the instructions of its organization, which no option takes away.
+"""
+# Imports
+import asyncio
+import subprocess
+from pathlib import Path
+
+import stouputils as stp
+
+from clairechan.claude_code import NO_WINDOW, environment, stream
+
+# Constants
+COMMAND: tuple[str, ...] = ("claude",)
+OPTIONS: tuple[str, ...] = ("--strict-mcp-config", "--safe-mode", "--disable-slash-commands")
+""" Beside those of `stream.helper`: no MCP server, plugin, hook, skill nor `CLAUDE.md`. """
+VARIABLES: dict[str, str] = {
+	"CLAUDE_CODE_DISABLE_ATTACHMENTS": "1", "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1", "CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1",
+}
+FOLDER: str = Path.home().anchor
+""" Where it runs, which the model is told: a folder that does not name the user. """
+LINE_BYTES: int = 2**24
+TURN_S: float = 300.0
+
+
+# Classes
+class NotIsolatedError(Exception):
+	""" It had something to act with, and was stopped before it answered. """
+
+
+# Functions
+async def answer(
+	system_prompt: str, messages: str, *, model: str, effort: str, config: Path | None = None, token: Path | None = None,
+) -> str:
+	""" What the model answers, by a process of its own that keeps nothing.
+
+	Args:
+		messages: JSON, whose `@` are written as escapes.
+		config:   The folder of the account, as `environment` takes it.
+		token:    The file of its token.
+
+	Raises:
+		NotIsolatedError: It has a tool or an MCP server.
+		OSError:          It did not start, ended without an answer, was refused one by Claude, or took more than `TURN_S`.
+	"""
+	process = await asyncio.create_subprocess_exec(
+		*COMMAND, *stream.helper(system_prompt, model, effort)[1:], *OPTIONS, cwd=FOLDER, env=environment(config, token) | VARIABLES,
+		stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, limit=LINE_BYTES, creationflags=NO_WINDOW,
+	)
+	assert process.stdin
+	assert process.stdout
+	try:
+		async with asyncio.timeout(TURN_S):
+			process.stdin.write(stream.prompt(messages.replace("@", "\\u0040")).encode())
+			process.stdin.close()
+			return await read(process.stdout)
+	finally:
+		if process.returncode is None:
+			await asyncio.to_thread(stp.kill_process_tree, process.pid)
+			await process.wait()
+
+
+async def read(output: asyncio.StreamReader) -> str:
+	checked = False
+	while line := await output.readline():
+		for event in stream.read(line.decode()):
+			match event:
+				case stream.Started(tools=tools, servers=servers):
+					if tools or servers:
+						raise NotIsolatedError(f"{len(tools)} tools and {len(servers)} MCP servers")
+					checked = True
+				case stream.Used(tool=tool) | stream.Asked(tool=tool):
+					raise NotIsolatedError(tool)
+				case stream.Finished(failed=False, text=text) if checked:
+					return text
+				case stream.Finished(text=text):
+					raise ConnectionError(text)
+				case _:
+					pass
+	raise ConnectionError("claude stopped")
+
