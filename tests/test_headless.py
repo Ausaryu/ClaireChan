@@ -27,7 +27,7 @@ import clairechan.engines.codex_process as codex_module
 from clairechan.app.hub_link.link import HubLink
 from clairechan.app.hub_link.writing import SisterTexts
 from clairechan.app.sessions import cut, session as session_module
-from clairechan.app.sessions.mcp_server import ActionServer, text_result
+from clairechan.app.sessions.mcp_server import ACTING, ActionServer, text_result
 from clairechan.app.sessions.stream import UNANSWERED, StreamSession
 from clairechan.claude_code import hooks, stream
 from clairechan.config import Config
@@ -495,6 +495,21 @@ def test_codex_acts_in_an_application_only_once_the_user_said_yes(
 		core.permissions.answer(shown_request.request, allowed=allowed)
 		assert wait_for(pressed)["result"]["content"][0]["text"] == told
 	assert tasks == ["tu1"]
+
+
+@pytest.mark.parametrize("name", ACTING)
+def test_a_claude_session_reaches_every_tool_that_acts(headless: Headless, monkeypatch: pytest.MonkeyPatch, name: str) -> None:
+	tools = ActionServer(Link())
+	tools.core = headless.core
+	tools.offer({"main": [{"name": name}], "child": []})
+
+	def call(name: str, _args: JsonDict) -> JsonDict:
+		return text_result(f"did {name}")
+
+	monkeypatch.setattr(tools, "call", call)
+	headless.core.tools = tools
+	headless.core.type("Hello")
+	assert session_call(headless.session, name) == f"did {name}"
 
 
 def test_codex_compacts_the_calling_thread_after_answering(codex: Headless) -> None:

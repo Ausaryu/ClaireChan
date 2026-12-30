@@ -12,6 +12,7 @@ from clairechan.claude_code import Choice, hooks as claude_hooks, is_claude, pee
 from clairechan.claude_code.thinking import Thought
 from clairechan.conversations import registry
 from clairechan.conversations.accounts import Account
+from clairechan.conversations.permission import ACTING_TOOLS
 from clairechan.conversations.registry import Conversation
 from clairechan.engines.codex_process import CodexProcess
 from clairechan.engines.engine import Engine, Told
@@ -56,7 +57,7 @@ def session_tool(core: Core, session: Session, name: str, args: dict[str, object
 				return progress or "No sister sessions."
 			args["session"] = conversation.session
 			args["sisters"] = progress
-		case "press" | "fill":
+		case _ if f"mcp__clairechan__{name}" in ACTING_TOOLS:
 			return codex
 		case "context" | "plan_usage":
 			if codex:
