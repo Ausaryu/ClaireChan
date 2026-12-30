@@ -23,15 +23,17 @@ TOLD_CHARS: int = 10_000
 """ How much of the end of a command's output its session is told. """
 SUDO: str = r'''
 trap : INT
-printf '%s\n\n' "$1"
+stty -echo
+printf '\033]7777;asked\007%s\n\n' "$1"
 sudo -kn true 2>/dev/null && { printf 'Enter: run, Ctrl+C: cancel '; read -r _ || exit; }
-sudo -k sh -c 'printf "\033]7777;began\007"; eval "$1"' sh "$1"
+sudo -k sh -c 'printf "\033]7777;began\007"; stty echo; eval "$1"' sh "$1"
 printf '\033]7777;%s\007' "$?"
-exec "${SHELL:-sh}"
 '''
-""" Runs `$1` as root, then leaves the user a shell.
+""" Runs `$1` as root, then ends, which closes the terminal.
 `sudo -k` asks the password whatever was typed before: it is the user's word for this command, given by Enter where sudo asks none.
-The marks, which a terminal does not show, tell when the command began, the password being behind, and its exit code. """
+The marks, which a terminal does not show, tell where it starts, when the command began, the password being behind, and its exit code.
+Nothing typed shows until then: a password typed too soon never reaches the session. """
+ASKED: str = "\x1b]7777;asked\x07"
 BUSY: str = "A program still runs in the terminal of this conversation. Ask the user to end it."
 REFUSED: str = "The password was not given, or was refused."
 CLOSED: str = "The user closed the terminal before it ended."
@@ -93,7 +95,7 @@ class Shells:
 			self.tell(to_hub.Shell(conversation, shell.printed, reset=True))
 
 	def start(self, conversation: str, cwd: str, program: list[str], lines: int = 24, columns: int = 80) -> Shell:
-		folder = cwd if Path(cwd).is_dir() else str(Path.home())
+		folder = cwd if cwd and Path(cwd).is_dir() else str(Path.home())
 		env = {**os.environ, "TERM": "xterm-256color"}
 		if sys.platform != "win32":
 			# Started in the background, this process ignores Ctrl+C, and so would all it starts
@@ -123,6 +125,11 @@ class Shells:
 	def tell_ran(self, conversation: str, command: str, code: int | None, output: str) -> None:
 		self.tell(to_hub.Shell(conversation, "", ran=shell_asks.Ran(command, code, output)))
 
+	def tell_unfinished(self, conversation: str, shell: Shell, why: str) -> None:
+		""" Tells the session why its command did not end, with what its terminal showed, but for what the user did there before. """
+		printed = plain(shell.printed.rpartition(BEGAN if shell.began else ASKED)[2])
+		self.tell_ran(conversation, shell.command, None, f"{why}\n\n```\n{printed}\n```")
+
 	def read(self, conversation: str, shell: Shell) -> None:
 		try:
 			while True:
@@ -146,14 +153,16 @@ class Shells:
 			return
 		shell.began = shell.began or BEGAN in shell.printed
 		if ended := ENDED.search(shell.printed):
-			output = plain(shell.printed[:ended.start()].rpartition(BEGAN)[2]) if shell.began else REFUSED
-			self.tell_ran(conversation, shell.command, int(ended[1]) if shell.began else None, output)
+			if shell.began:
+				self.tell_ran(conversation, shell.command, int(ended[1]), plain(shell.printed[:ended.start()].rpartition(BEGAN)[2]))
+			else:
+				self.tell_unfinished(conversation, shell, REFUSED)
 			shell.command = ""
 
 	def end(self, conversation: str, shell: Shell) -> None:
 		""" Ends a shell and tells so, under the lock. """
 		if shell.command:
-			self.tell_ran(conversation, shell.command, None, CLOSED)
+			self.tell_unfinished(conversation, shell, CLOSED)
 		del self.live[conversation]
 		pty.release(shell.terminal)
 		self.tell(to_hub.Shell(conversation, "", ended=True))

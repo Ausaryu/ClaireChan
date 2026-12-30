@@ -9,7 +9,7 @@ import { load, save, state } from "./state.js";
 import { placeContext } from "./context.js";
 
 // The terminal of a conversation, on the machine that holds it, where the user types what only they can, such as a sudo password,
-// in a panel beside it. Closing the panel leaves it running: opened again, it shows all it printed
+// in a panel beside it. Its cross ends it. Hidden by its button of the header, it goes on: shown again, it has all it printed
 
 const WIDTH = "claire.shellWidth";
 // A panel being dragged asks once it settles: each asking has all the terminal printed told again
@@ -59,6 +59,16 @@ function start(conversation) {
 	settle();
 }
 
+// Closes the panel of a terminal that ended, for the next one to start anew
+function drop(conversation) {
+	opened.delete(conversation);
+	if (shown?.conversation === conversation) {
+		shown.terminal.dispose();
+		shown = null;
+	}
+	if (conversation === state.current) placeContext();
+}
+
 function settle() {
 	clearTimeout(settling);
 	settling = setTimeout(openShell, SETTLE_MS);
@@ -68,12 +78,9 @@ export function wireShell() {
 	const panel = $("shell-panel");
 	const grip = $("shell-grip");
 	$("shell").onclick = toggleShell;
-	$("close-shell").onclick = toggleShell;
-	$("end-shell").onclick = () => {
+	$("close-shell").onclick = () => {
 		ask({ kind: "close" });
-		toggleShell();
-		shown.terminal.dispose();
-		shown = null;
+		drop(state.current);
 	};
 	for (const [name, text] of Object.entries(KEYS)) {
 		const key = element("button", "", name);
@@ -110,12 +117,16 @@ export function onShellAsked(message) {
 	opened.add(message.conversation);
 	if (message.conversation !== state.current) return;
 	placeContext();
+	// Its machine may have started again since the panel opened
+	settle();
 	// What is being written to her goes on
 	if (!/** @type {HTMLTextAreaElement} */ ($("text")).value) shown.terminal.focus();
 }
 
 /** @param {Protocol.ToClient.Shell} message */
 export function onShell(message) {
+	// All it printed comes with the end only when its machine is away, which it then says
+	if (message.ended && !message.reset) return drop(message.conversation);
 	if (message.conversation !== shown?.conversation) return;
 	if (message.reset) shown.terminal.reset();
 	shown.terminal.write(message.text);

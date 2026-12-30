@@ -48,6 +48,13 @@ def test_the_terminal_takes_the_place_of_the_context_and_grows_by_its_edge(chrom
 
 		click(page, "toggle-context")
 		assert page.run(SHOWN) == '["context"]'
+		click(page, "shell")
+		click(page, "shell")
+		assert {"kind": "close"} not in asked(page), "hiding it leaves it running"
+		click(page, "shell")
+		click(page, "close-shell")
+		assert "shell-panel" not in str(page.run(SHOWN))
+		assert {"kind": "close"} in asked(page)
 		assert page.run("window.__errors") == []
 
 
@@ -96,4 +103,19 @@ def test_each_conversation_keeps_its_own_terminal_open(chrome: Devtools) -> None
 		assert "shell-panel" in str(page.run(SHOWN))
 		pick(page, "Report")
 		assert "shell-panel" not in str(page.run(SHOWN))
+
+
+def test_a_terminal_that_ended_leaves_the_page_and_starts_anew_when_opened_again(chrome: Devtools) -> None:
+	with hub_page(chrome, {}, mock=MOCK) as page:
+		over = {"kind": "shell", "text": "", "reset": False, "ended": True}
+		for conversation in ("c1", "c2"):
+			tell(page, {"kind": "shell_asked", "conversation": conversation})
+			tell(page, over | {"conversation": conversation})
+		assert "shell-panel" not in str(page.run(SHOWN))
+		pick(page, "Report")
+		assert "shell-panel" not in str(page.run(SHOWN))
+
+		click(page, "shell")
+		tell(page, over | {"conversation": "c2", "text": "Not connected.", "reset": True})
+		eventually(lambda: "Not connected." in str(page.run(ROWS)), "why there is none")
 

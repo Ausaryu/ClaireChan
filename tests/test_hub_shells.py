@@ -47,6 +47,8 @@ def test_a_command_reaches_the_terminal_of_its_conversation_whole_and_its_end_th
 
 		send(server, to_hub.Event(conversation=conversation.id, event=to_hub.Reply(text="Tape ton mot de passe.")))
 		send(server, to_hub.Shell(conversation.id, "", ran=shell_asks.Ran(LONG, 100, "E: Unable to locate package")))
+		send(server, to_hub.Shell(conversation.id, "", ended=True))
+		assert receive_until(page, "shell")["ended"], "a page that shows no terminal is told too, for it not to open"
 		prompt = receive_until(server, "prompt")
 		assert prompt["conversation"] == conversation.id
 		assert "exit code 100" in prompt["text"] and "Unable to locate package" in prompt["text"]

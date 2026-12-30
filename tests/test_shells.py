@@ -44,6 +44,10 @@ class Machine:
 
 
 # Functions
+def shown(why: str, printed: str) -> str:
+	return f"{why}\n\n```\n{printed}\n```"
+
+
 @pytest.fixture
 def machine(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Machine]:
 	(tmp_path / "sudo").write_text(FAKE_SUDO)
@@ -77,12 +81,12 @@ def test_a_command_runs_as_root_once_the_password_is_typed_and_its_session_never
 	eventually(lambda: machine.ran, "the end of the command")
 	assert machine.ran == [shell_asks.Ran("echo $((6*7)); exit 3", 3, "42")]
 
-	# The user is left a shell, which a next command takes the place of, asking the password again
+	eventually(lambda: machine.told[-1].ended, "the terminal closed by itself")
 	machine.ask(shell_asks.Sudo("echo $((7*7))"))
-	eventually(lambda: "".join(each.text for each in machine.told).count("Password: ") >= 3, "the password asked again")
+	eventually(lambda: "".join(each.text for each in machine.told).count("Password: ") == 2, "the password asked again")
 	machine.ask(shell_asks.Typed("wrong\r"))
 	eventually(lambda: len(machine.ran) == 2, "the refusal")
-	assert machine.ran[1] == shell_asks.Ran("echo $((7*7))", None, REFUSED)
+	assert machine.ran[1] == shell_asks.Ran("echo $((7*7))", None, shown(REFUSED, "echo $((7*7))\n\nPassword:"))
 
 
 def test_a_command_neither_takes_a_terminal_in_use_nor_leaves_its_session_waiting_once_closed(machine: Machine) -> None:
@@ -96,7 +100,7 @@ def test_a_command_neither_takes_a_terminal_in_use_nor_leaves_its_session_waitin
 	machine.ask(shell_asks.Sudo("true"))
 	machine.prints("Password: ")
 	machine.ask(shell_asks.Closed())
-	assert machine.ran[1] == shell_asks.Ran("true", None, CLOSED)
+	assert machine.ran[1] == shell_asks.Ran("true", None, shown(CLOSED, "true\n\nPassword:"))
 
 
 def test_a_password_prompt_left_with_ctrl_c_tells_the_session(machine: Machine) -> None:
@@ -104,5 +108,28 @@ def test_a_password_prompt_left_with_ctrl_c_tells_the_session(machine: Machine) 
 	machine.prints("Password: ")
 	machine.ask(shell_asks.Typed("\x03"))
 	eventually(lambda: machine.ran, "the refusal")
-	assert machine.ran == [shell_asks.Ran("true", None, REFUSED)]
+	assert machine.ran == [shell_asks.Ran("true", None, shown(REFUSED, "true\n\nPassword:"))]
+
+
+def test_a_conversation_without_a_folder_has_its_terminal_in_the_users_own(
+	machine: Machine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+	monkeypatch.setenv("HOME", str(tmp_path))
+	machine.shells.on_message(to_runner.Shell("c1", shell_asks.Opened(24, 200)))
+	machine.ask(shell_asks.Typed("pwd\r"))
+	machine.prints(str(tmp_path))
+
+
+def test_a_session_reads_what_a_command_cut_short_printed_but_neither_the_password_nor_what_came_before(machine: Machine) -> None:
+	machine.ask(shell_asks.Opened(24, 80))
+	machine.ask(shell_asks.Typed("echo pri''vate\r"))
+	machine.prints("private")
+	eventually(lambda: "private" in machine.told[-1].text or machine.told[-1].text.endswith("$ "), "the prompt back")
+	machine.ask(shell_asks.Sudo("echo step''s; cat"))
+	machine.prints("Password: ")
+	machine.ask(shell_asks.Typed("secret\r"))
+	machine.prints("steps")
+	machine.ask(shell_asks.Closed())
+	assert machine.ran == [shell_asks.Ran("echo step''s; cat", None, shown(CLOSED, "steps"))]
+	assert "secret" not in "".join(each.text for each in machine.told)
 
