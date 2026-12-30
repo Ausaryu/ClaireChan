@@ -1,8 +1,7 @@
 /* The Discord page: the conversations, the messages of one, and who can read it. page.js says which stand side by side */
 
-/* The brand allows its logo in black or white only, never in a color of the page */
-svg.discord-logo { fill: #fff; stroke: none; }
-@media (prefers-color-scheme: light) { svg.discord-logo { fill: #000; } }
+/* Filled in the color of the icons beside it, at the user's word, though the brand asks for black or white */
+svg.discord-logo { fill: currentColor; stroke: none; }
 .bar > .discord-logo { flex: none; width: 24px; height: 24px; margin-right: 4px; }
 #discord-who[hidden] { display: none; }
 
