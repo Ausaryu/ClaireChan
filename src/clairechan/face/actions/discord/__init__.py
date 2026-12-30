@@ -89,7 +89,10 @@ ACTIONS: list[Action] = [
 		name="discord_send_dm",
 		description=f"Sends a private Discord message from the user's bot to an allowed recipient. {LIMIT}",
 		run=sending.send_dm,
-		parameters={"user": RECIPIENT, **MESSAGE},
+		parameters={
+			"user": Parameter("Their username then their exact id, both from discord_recipients, as in `ada (123)`.", required=True),
+			**MESSAGE,
+		},
 		threaded=True,
 	),
 	Action(

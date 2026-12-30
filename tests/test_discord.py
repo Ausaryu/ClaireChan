@@ -27,6 +27,8 @@ from clairechan.face.actions.report import Picture
 # Constants
 MISSED: int = 250
 """ More messages than two pages hold. """
+TO_ADA: str = f"ada ({ADA})"
+""" Ada as `discord_send_dm` takes her. """
 
 
 # Functions
@@ -194,7 +196,10 @@ def test_a_recipient_is_added_only_by_their_exact_id_and_username_once_the_user_
 def test_a_private_message_asks_once_a_turn_and_each_time_with_a_file(server: FakeDiscord, tmp_path: Path) -> None:
 	turn_on()
 	allow(ADA, "ada")
-	first: dict[str, str | None] = {"user": str(ADA), "text": "Hello @everyone"}
+	bare: dict[str, str | None] = {"user": str(ADA), "text": "Hello @everyone"}
+	assert ask("discord_send_dm", **bare) is None
+	assert tool("discord_send_dm", **bare) == f'Give `user` as "{TO_ADA}".'
+	first: dict[str, str | None] = {"user": TO_ADA, "text": "Hello @everyone"}
 	assert tool("discord_send_dm", **first) == "The user was not asked about this."
 	reason = "Claire wants to write on Discord to ada until the end of this task, from this message on"
 	assert ask("discord_send_dm", **first) == reason
@@ -203,7 +208,7 @@ def test_a_private_message_asks_once_a_turn_and_each_time_with_a_file(server: Fa
 	assert tool("discord_send_dm", **first) == "The user was not asked about this."
 
 	answered = server.say(ADA, "Yes?", 100 + ADA)
-	reply: dict[str, str | None] = {"user": str(ADA), "text": "Nothing", "reply_to": str(answered)}
+	reply: dict[str, str | None] = {"user": TO_ADA, "text": "Nothing", "reply_to": str(answered)}
 	assert ask("discord_send_dm", **reply) is None
 	assert tool("discord_send_dm", **reply).startswith("Sent as the message ")
 	assert ask("discord_send_dm", "the next turn", **reply)
@@ -211,9 +216,9 @@ def test_a_private_message_asks_once_a_turn_and_each_time_with_a_file(server: Fa
 
 	path = tmp_path / "notes.txt"
 	path.write_bytes(b"some notes")
-	attached = {"user": str(ADA), "attachments": [str(path)]}
+	attached = {"user": TO_ADA, "attachments": [str(path)]}
 	assert ask("discord_send_dm", **attached) == f"{reason} with these files: {path}"
-	assert tool("discord_send_dm", user=str(ADA), attachments=json.dumps([str(path)])).startswith("Sent as the message ")
+	assert tool("discord_send_dm", user=TO_ADA, attachments=json.dumps([str(path)])).startswith("Sent as the message ")
 
 	hello, nothing, notes = server.sent
 	assert (hello.channel, hello.body["content"], hello.body["allowed_mentions"]["parse"]) == (100 + ADA, "Hello @everyone", [])
@@ -266,7 +271,7 @@ def test_no_more_than_ten_messages_leave_in_ten_minutes_even_after_a_restart(ser
 def test_waiting_for_a_private_message_ends_with_it_and_says_from_where_to_wait_again(server: FakeDiscord) -> None:
 	turn_on()
 	allow(ADA, "ada")
-	message: dict[str, str | None] = {"user": str(ADA), "text": "Which one?"}
+	message: dict[str, str | None] = {"user": TO_ADA, "text": "Which one?"}
 	ask("discord_send_dm", **message)
 	sent = tool("discord_send_dm", **message).removeprefix("Sent as the message ").rstrip(".")
 

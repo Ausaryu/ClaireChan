@@ -78,7 +78,7 @@ def asked(tool: str, arguments: Arguments, name: str) -> tuple[str, int]:
 	joined = tr(f" with these files: {files}", f" avec ces fichiers : {files}") if files else ""
 	match tool:
 		case "send_dm":
-			recipient = allowed(arguments)
+			recipient = addressee(arguments)
 			return tr(
 				f"{name} wants to write on Discord to {recipient.name} until the end of this task, from this message on{joined}",
 				f"{name} veut écrire sur Discord à {recipient.name} jusqu'à la fin de cette tâche, à partir de ce message{joined}",
@@ -112,7 +112,7 @@ def approve(tool: str, arguments: Arguments) -> None:
 
 @refusing
 def send_dm(arguments: Arguments) -> str:
-	recipient = allowed(arguments)
+	recipient = addressee(arguments)
 	approve("send_dm", arguments)
 	history = SERVICE.history()
 	if not history.dm(recipient.id):
@@ -235,9 +235,20 @@ def sendable(text: str) -> Path:
 	return path
 
 
+def addressee(arguments: Arguments) -> Recipient:
+	""" The recipient of a message, whose name the call gives beside their id: the user reads the arguments when asked. """
+	recipient = allowed(arguments)
+	expected = f"{recipient.name} ({recipient.id})"
+	if arguments.get("user") == expected:
+		return recipient
+	raise RefusedError(tr(f'Give `user` as "{expected}".', f"Donne `user` sous la forme « {expected} »."))
+
+
 def allowed(arguments: Arguments) -> Recipient:
-	""" The recipient whose exact id the call gives. """
-	if recipient := SERVICE.history().recipient(number(arguments, "user")):
+	""" The recipient whose exact id the call gives, alone or after their name as in `ada (123)`. """
+	value = arguments.get("user") or ""
+	named = re.fullmatch(r".+ \(([0-9]+)\)", value)
+	if recipient := SERVICE.history().recipient(number({"user": named[1] if named else value}, "user")):
 		return recipient
 	raise RefusedError(tr(
 		"This person is not an allowed recipient: ask the user, then use discord_allow_recipient.",
