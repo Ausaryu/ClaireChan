@@ -9,6 +9,7 @@ import pytest
 if sys.platform == "win32":
 	pytest.skip("the desktop of Linux", allow_module_level=True)
 
+from clairechan import launcher
 from clairechan.app.hub_link import explorer
 from clairechan.claude_code.pty import spawn
 from clairechan.face.actions.desktop import consent
@@ -80,6 +81,13 @@ def test_a_program_in_a_hidden_terminal_reads_its_keys_and_ends_with_it(tmp_path
 	terminal.close(force=True)
 	assert not terminal.isalive()
 	terminal.close(force=True)
+
+
+def test_the_app_started_by_the_desktop_finds_what_the_user_installed(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+	monkeypatch.setenv("HOME", str(tmp_path))
+	own = f"{tmp_path}/.local/bin"
+	assert launcher.search_path("/usr/bin") == f"{own}:/usr/bin"
+	assert launcher.search_path(f"/usr/bin:{own}") == f"/usr/bin:{own}"
 
 
 def test_a_program_has_the_name_the_config_gives_it_on_windows() -> None:

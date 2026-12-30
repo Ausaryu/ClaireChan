@@ -36,13 +36,19 @@ def role_python(role: str) -> str:
 	return str(named if named.exists() else sys.executable)
 
 
+def search_path(path: str) -> str:
+	""" Where the app finds `claude`: a Linux desktop starts its programs without the user's own folder, which its shells add. """
+	own = str(Path.home() / ".local" / "bin")
+	return path if sys.platform == "win32" or own in path.split(os.pathsep) else os.pathsep.join(filter(None, (own, path)))
+
+
 def main() -> None:
 	""" Runs the app until it quits for good, or fails to start on code that is not a change it can put aside. """
 	logging.basicConfig(filename=LAUNCHER_LOG, level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 	files: list[str] = []
 	since = ""
 	# Each process that loads numpy reserves some 30 MB per core otherwise, for large matrix products the app never makes
-	env = os.environ | {"OPENBLAS_NUM_THREADS": "1"}
+	env = os.environ | {"OPENBLAS_NUM_THREADS": "1", "PATH": search_path(os.environ.get("PATH", ""))}
 	relay = True
 	crashes = 0
 	while True:
