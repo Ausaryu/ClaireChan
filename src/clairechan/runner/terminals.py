@@ -46,6 +46,8 @@ class Terminals:
 		self.added = Login()
 		""" The last login of the machine's own Claude Code claude-swap was asked to hold, once each. """
 		self.asking = asyncio.Lock()
+		self.told: dict[str, tuple[object, float]] = {}
+		""" On which connection the limits of each account were last told, and when these were read. """
 
 	async def follow(self, runner: Runner) -> None:
 		""" Takes the accounts in as the runner starts, lists them now and then, and moves the terminals with the account in use. """
@@ -93,8 +95,12 @@ class Terminals:
 			at = slot.usage_fetched_at.timestamp() if slot.usage_fetched_at else 0.0
 			if (told := limits_of(slot, account.name)) is None:
 				pool.failures[account.name] = pool.failures.get(account.name, 0) + 1
-			elif at > pool.read_at.get(account.name, 0.0):
+				continue
+			if at > pool.read_at.get(account.name, 0.0):
 				pool.update(account.name, told.used, told.resets, allowed=told.allowed, at=at)
+			# A hub that restarted knows none of them
+			if runner.socket and self.told.get(account.name) != (runner.socket, at):
+				self.told[account.name] = (runner.socket, at)
 				await runner.send(to_hub.Event(conversation="", event=told))
 		if changed:
 			limits.changed(runner, before)

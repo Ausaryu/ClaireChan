@@ -46,5 +46,9 @@
 		"sqlite trigger forget_message: CREATE TRIGGER forget_message AFTER DELETE ON events WHEN old.kind IN ('prompt','reply') BEGIN DELETE FROM messages WHERE rowid = old.id; END",
 		"sqlite trigger index_message: CREATE TRIGGER index_message AFTER INSERT ON events WHEN new.kind IN ('prompt','reply') BEGIN INSERT INTO messages(rowid, body) VALUES(new.id, json_extract(new.data, '$.text')); END",
 		"sqlite user_version: 21"
+	],
+	"test_the_limits_already_read_are_told_again_to_a_hub_that_comes_back": [
+		"hub runner>hub accounts: {in_use: str, kind: str, labels: {pro: str}, logins: {pro: str}, names: [str], terminals: {*: bool}}",
+		"hub runner>hub event/limits: {conversation: str, event: {account: str, allowed: bool, kind: str, resets: {five_hour: number}, used: {five_hour: number}}, kind: str}"
 	]
 }

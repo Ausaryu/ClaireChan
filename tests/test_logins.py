@@ -9,6 +9,7 @@ import msgspec
 import pytest
 from fastapi.testclient import TestClient
 from hub_clients import receive_until, runner
+from test_runner import Hub
 
 from clairechan.claude_code import swap
 from clairechan.claude_code.swap import Slot, Used, Window
@@ -206,6 +207,24 @@ def test_the_limits_of_an_account_are_those_claude_swap_lists() -> None:
 	assert told
 	assert (told.used, told.allowed, told.resets) == ({"five_hour": 0.34, "seven_day": 1.0}, False, {"five_hour": 2_000_000_000})
 	assert limits_of(Slot(1, "pro@x.org"), "pro") is None
+
+
+def test_the_limits_already_read_are_told_again_to_a_hub_that_comes_back(held: Swap) -> None:
+	used, when = Used(Window(34.0, datetime.fromtimestamp(2_000_000_000, UTC)), None), datetime.fromtimestamp(1_000_000_000, UTC)
+	slots = [Slot(1, "pro@x.org", active=True, usage=used, usage_fetched_at=when)]
+
+	async def scenario() -> None:
+		runner = machine()
+		# Read while the hub is out of reach, then told once on each connection
+		await runner.terminals.take(runner, slots)
+		for _ in range(2):
+			runner.socket = hub = Hub()
+			await runner.terminals.take(runner, slots)
+			await runner.terminals.take(runner, slots)
+			assert [sent["event"]["used"] for sent in hub.sent if sent["kind"] == "event"] == [{"five_hour": 0.34}]
+		await runner.close()
+
+	asyncio.run(scenario())
 
 
 def test_the_machines_own_login_is_no_other_account_when_one_of_the_file_is_signed_in_as_it(
