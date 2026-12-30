@@ -9,7 +9,8 @@ VOLUME_STEP: float = 0.05
 
 
 # Classes
-@dataclass(frozen=True)
+# Its label moves with the state it tells, for one that tells any
+@dataclass
 class Entry:
 	""" A row that does something, the menu closing as it does. """
 	label: str
@@ -109,7 +110,8 @@ class Checklist:
 		return f"{len(self.chosen)} chosen" if self.chosen else self.none
 
 
-@dataclass(frozen=True)
+# Its label moves with the language, for one that has two
+@dataclass
 class Submenu:
 	""" A row that shows its own `sections` in a menu beside this one. """
 	label: str

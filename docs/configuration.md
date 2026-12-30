@@ -124,7 +124,9 @@ You need a Discord account, a server where you hold *Manage Server*, and about t
    - To read: *View Channels* and *Read Message History*.
    - To write: *Send Messages*, *Send Messages in Threads* and *Attach Files*. Without these three it only reads.
    - Nothing else, *Administrator* least of all. A private channel stays out of its reach until you add the bot to it.
-8. **Turn it on.** Set `discord = true` in the config, then ask Claire who is connected on Discord: she answers with the people of your server, or says what is missing.
+8. **Turn it on.** Turn on *Discord integration* > *Settings* > *Turn on* in the tray menu, or `discord = true` in the config. The row below tells the state of the bot: *Connected, reading the history*, then *Connected*.
+   - *No token*, *Discord refuses the token* or *Privileged intents are missing* point at step 6, 5 or 4. A click on the row signs in again, such as after a new token.
+   - Then ask Claire who is connected on Discord: she answers with the people of your server.
 
 **Finding an id.** Claire finds those of the channels, the messages and the people of your servers by herself. To give her one, such as to check whom you allow, turn on [Developer Mode](https://support.discord.com/hc/articles/206346498) in Discord's settings, then right-click a person, a channel or a message and copy its id.
 *Copy Link* on a channel needs no Developer Mode: the id is the last number of `https://discord.com/channels/<server>/<channel>`.

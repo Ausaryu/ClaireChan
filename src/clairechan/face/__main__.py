@@ -168,6 +168,7 @@ def on_message(assistant: Assistant, windows: Windows, message: to_face.Message)
 	# Her lines follow the language of what was just said to her, which her ears know
 	if isinstance(message, to_face.Ear):
 		i18n.heard = message.language
+		windows.tray.discord.show()
 	match message:
 		case to_face.Welcome(tools_url=tools_url, terminal=terminal, hub_servers=hub_servers):
 			CHILDREN.tools_url, CHILDREN.hub_servers = tools_url, hub_servers

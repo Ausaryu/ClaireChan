@@ -7,9 +7,11 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QToolTip
 from waiting import eventually
 
+from clairechan import i18n
 from clairechan.claude_code import catalog
 from clairechan.config import Config
 from clairechan.face import menu as menu_module, tray as tray_module
+from clairechan.face.actions.discord.service import SERVICE, State
 from clairechan.face.menu import Menu
 from clairechan.face.menu.painting import MAX_OPTIONS, option_rects, slider_track
 from clairechan.face.menu.rows import Checklist, Choice, Entry, KeyPicker, Row, Slider, Submenu, Switch
@@ -265,4 +267,39 @@ def test_the_tray_menu_holds_the_settings_in_submenus_and_explains_each_of_them(
 	]
 	eventually(lambda: len(tray.voice_style.options) > 1, "the voice styles to be listed")
 	assert tray.voice_style.options[tray.voice_style.index] == "Mai (Calm)"
+
+
+@pytest.mark.parametrize(("language", "title", "settings", "rows"), [
+	("en", "Discord integration", "Settings", ["Turn on", "No token in CLAIRECHAN_DISCORD_TOKEN"]),
+	("fr", "Intégration Discord", "Paramètres", ["Activer", "Pas de jeton dans CLAIRECHAN_DISCORD_TOKEN"]),
+])
+def test_the_discord_menu_turns_the_bot_on_and_tells_its_state_in_the_language_heard(
+	app: QApplication, monkeypatch: pytest.MonkeyPatch, language: str, title: str, settings: str, rows: list[str],
+) -> None:
+	monkeypatch.setattr(tray_module, "starts_with_windows", lambda: False)
+	monkeypatch.setattr(tray_module, "voice_styles", list[tuple[int, str]])
+	monkeypatch.setattr(SERVICE, "state", State.NO_TOKEN)
+	tray = tray_module.Tray(Config.load())
+	saved: list[tuple[str, str]] = []
+
+	def save(key: str, value: str) -> None:
+		saved.append((key, value))
+
+	tray.setting_changed.connect(save)
+	monkeypatch.setattr(i18n, "heard", language)
+	tray.discord.show()
+
+	page = next(row for row, _ in tray.menu.rows if row.label == title)
+	assert isinstance(page, Submenu)
+	tray.menu.unfold(page)
+	inner, = (row for row, _ in tray.menu.chain()[-1].rows)
+	assert isinstance(inner, Submenu) and inner.label == settings
+	tray.menu.chain()[-1].unfold(inner)
+	shown = [row for row, _ in tray.menu.chain()[-1].rows]
+	assert [row.label for row in shown] == rows
+	assert {title, settings, *rows} <= set(tray.menu.hints)
+
+	assert isinstance(shown[0], Switch)
+	shown[0].toggled(not shown[0].on)
+	assert saved == [("discord", "true")]
 
