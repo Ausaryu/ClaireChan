@@ -207,6 +207,8 @@ export const fr = {
 	toAnotherSession: "À une autre session",
 	messageRefused: "Non remis : {0}",
 	tasks: "Commandes en arrière-plan",
+	commandsTitle: "Les commandes que Claude Code a laissées tourner en arrière-plan, toutes conversations confondues : appuie sur l'une pour voir sa sortie",
+	noEndedCommands: "Aucune commande terminée dans les dernières conversations.",
 	shell: "Terminal",
 	endShell: "Terminer le terminal",
 	shellEnded: "Terminal terminé",
