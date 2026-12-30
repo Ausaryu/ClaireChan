@@ -196,6 +196,10 @@ minecraft_packs = {}
 # Folders where she may start child sessions: a project below them that Claude Code does not trust yet gets trusted for her, instead of waiting for you to accept the prompt.
 trusted_folders = []
 
+# Your own Discord bot, which keeps the history of its servers on this PC and gives your sessions tools to read, search and write there.
+# Its token goes in the CLAIRECHAN_DISCORD_TOKEN environment variable, never here: docs/configuration.md says how to create it.
+discord = false
+
 # Applications whose windows she may use, by the file name of their program, "read" and "act" meaning the same: she reads them freely, and asks
 # you before she presses a button, fills a field or opens a page. Your yes lasts for the turn of the conversation that asks, in that application,
 # but she asks every time for a button or field that sends, pays, deletes or logs in. Terminals stay closed to her, whatever this says.
