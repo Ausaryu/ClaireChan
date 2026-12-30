@@ -37,6 +37,9 @@ from clairechan.link import Link
 from clairechan.runner import limits, tokens
 
 # Constants
+if sys.argv == ["-c"]:
+	# A worker of pytest-xdist, whose program soundcard names on Linux by what follows `-c`
+	sys.argv.append("pytest")
 pytest_plugins: list[str] = ["pc_app"] if find_spec("faster_whisper") else []
 """ The fixtures of the PC app, whose packages a machine that only runs a hub or a runner lacks: it runs the other tests. """
 WINDOWS_ONLY: tuple[str, ...] = ("test_desktop.py", "test_hidden_apps.py", "test_push_to_talk.py", "test_minecraft.py")
@@ -49,7 +52,9 @@ collect_ignore_glob: list[str] = ["fake_*.py", *(() if sys.platform == "win32" e
 @pytest.fixture(scope="session")
 def app() -> Iterator[QApplication]:
 	os.environ["QT_QPA_PLATFORM"] = "offscreen"
-	yield QApplication([])
+	application = QApplication([])
+	i18n.read_english_dates()
+	yield application
 
 
 @pytest.fixture(scope="session")

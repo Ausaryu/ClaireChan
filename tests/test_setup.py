@@ -255,6 +255,7 @@ def test_a_claude_account_added_on_the_pc_is_signed_in_on_the_server_with_a_last
 		return real_run([BASH, "-c", command[-1]], input=input, text=True, env=server, check=check)
 
 	monkeypatch.setattr(setup_accounts.subprocess, "run", run)
+	monkeypatch.setattr(setup_accounts.shutil, "which", found)
 	monkeypatch.setattr(setup_accounts.sys, "platform", "win32")
 	monkeypatch.setattr(setup_accounts.getpass, "getpass", lambda _prompt="": "sk-ant-oat01-secret")
 	answer(monkeypatch, "pro", str(data / "claude-pro"), "me@vps", "-i ~/.ssh/claire")
