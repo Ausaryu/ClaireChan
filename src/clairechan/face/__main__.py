@@ -55,8 +55,8 @@ def run(core: str) -> None:
 	qInstallMessageHandler(log_qt_message)
 	faulthandler.enable()
 	app = QApplication(sys.argv)
-	# The name of her icon in the tray
-	app.setApplicationName("Claire")
+	i18n.read_english_dates()
+	app.setApplicationName("Claire")  # the name of her icon in the tray
 	garbage.collect_on_qt_thread()
 	app.setQuitOnLastWindowClosed(False)
 	if sys.platform != "win32":

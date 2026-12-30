@@ -1,6 +1,8 @@
 """ What the PC app does of Linux: its keys, its files, the programs it starts and the terminal her sessions are typed into. """
 # Imports
 import json
+import os
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -133,4 +135,22 @@ def test_a_japanese_voice_reads_french_as_it_is_written() -> None:
 	said = reading.reading("Bonjour, **je suis** Claire !")
 	assert said.startswith("ボンジュル、") and said.endswith("!")
 	assert not reading.reading("")
+
+
+def test_a_desktop_in_french_leaves_the_reset_of_a_limit_readable() -> None:
+	""" Qt sets the language of the desktop as an application starts, so a process of its own starts one, as hers do. """
+	probe = "\n".join((
+		"from datetime import datetime",
+		"from PySide6.QtCore import QCoreApplication",
+		"from clairechan import i18n",
+		"from clairechan.claude_code.panels import limit_reset",
+		"app = QCoreApplication([])",
+		"now, message = datetime(2026, 12, 31, 22), 'Your limit · resets 11pm (Europe/Paris)'",
+		"before = limit_reset(message, now)",
+		"i18n.read_english_dates()",
+		"print(before, limit_reset(message, now) - int(now.timestamp()))",
+	))
+	french = os.environ | {"LC_ALL": "fr_FR.UTF-8"}
+	run = subprocess.run([sys.executable, "-c", probe], capture_output=True, text=True, check=True, env=french)
+	assert run.stdout.split()[1] == "3600"
 

@@ -174,8 +174,8 @@ def report_previous_crash() -> None:
 
 
 def quit_when_told(app: QCoreApplication) -> None:
-	""" Has the app quit on SIGTERM, as the end of the user's session sends, closing her sessions: a Claude Code left alone exits
-	by itself, and Remote Control then drops its session from claude.ai's list. """
+	""" Has the app quit on SIGTERM, as the end of the user's session sends, closing her sessions:
+	a Claude Code left alone exits by itself, and Remote Control then drops its session from claude.ai's list. """
 	# Qt's event loop runs no Python handler by itself: the signal wakes it through a socket
 	woken, waker = socket.socketpair()
 	for end in (woken, waker):
@@ -207,6 +207,7 @@ def run() -> None:
 	signal.signal(signal.SIGINT, signal.SIG_DFL)
 
 	app = QCoreApplication(sys.argv)
+	i18n.read_english_dates()
 	if sys.platform != "win32":
 		quit_when_told(app)
 	garbage.collect_on_qt_thread()
