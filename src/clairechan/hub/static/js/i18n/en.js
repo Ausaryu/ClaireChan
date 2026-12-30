@@ -187,6 +187,7 @@ export const en = {
 	shell: "Terminal",
 	endShell: "End the terminal",
 	shellEnded: "Terminal ended",
+	printed: "What it printed",
 	noTasks: "This conversation ran no command in the background.",
 	noTaskOutput: "Its output is not on the machine any more, or this version of Claude Code did not tell where it is.",
 	emptyTaskOutput: "(nothing yet)",
