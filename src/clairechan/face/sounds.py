@@ -19,8 +19,10 @@ from pathlib import Path
 
 import msgspec
 import numpy as np
+import sounddevice as sd
 
 from clairechan import modules
+from clairechan.voice import mixer
 
 # Constants
 DEFAULT: str = "bells"
@@ -149,6 +151,13 @@ def current() -> Pack:
 	if not CURRENT:
 		CURRENT.append(load(DEFAULT))
 	return CURRENT[0]
+
+
+def ring(cue: str) -> None:
+	""" Plays the sound of her pack for `cue`, one of `CUES`, without blocking. """
+	sound = current().sounds[cue]
+	tail = np.zeros((round(mixer.TAIL_S * sound.rate), *sound.samples.shape[1:]), np.float32)
+	sd.play(np.concatenate([sound.samples, tail]), sound.rate, latency=mixer.LATENCY)
 
 
 def available() -> list[tuple[str, str]]:

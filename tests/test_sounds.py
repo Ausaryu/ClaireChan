@@ -10,10 +10,11 @@ from PySide6.QtWidgets import QApplication
 
 from clairechan import modules
 from clairechan.config import Config
-from clairechan.face import avatar as avatar_module, reconfigure, sounds
+from clairechan.face import reconfigure, sounds
 from clairechan.face.assistant import Assistant
 from clairechan.face.avatar import Avatar
 from clairechan.face.avatar.pill import Pill
+from clairechan.voice import mixer
 
 # Constants
 MANIFEST: str = 'format = 1\nname = "Clicks"\nlicense = "CC0-1.0"\n'
@@ -68,10 +69,13 @@ def test_a_broken_pack_is_told_and_leaves_her_the_bells(cues: str, why: str) -> 
 def test_a_pack_picked_in_the_config_rings_at_once(app: QApplication, monkeypatch: pytest.MonkeyPatch) -> None:
 	played: list[tuple[list[float], int]] = []
 
-	def play(samples: sounds.Samples, rate: int) -> None:
-		played.append((samples.tolist(), rate))
+	def play(samples: sounds.Samples, rate: int, latency: float | str) -> None:
+		tail = round(mixer.TAIL_S * rate)
+		assert not samples[len(samples) - tail:].any()
+		played.append((samples[:len(samples) - tail].tolist(), rate))
+		assert latency == mixer.LATENCY
 
-	monkeypatch.setattr(avatar_module.sd, "play", play)
+	monkeypatch.setattr(sounds.sd, "play", play)
 	pack("clicks", 'wake = [440]\ndone = "done.wav"\n', wav="done.wav")
 	config = Config.load()
 	assistant = Assistant(Avatar(), Pill(), config)

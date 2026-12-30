@@ -66,7 +66,6 @@ def test_her_sound_has_her_name_in_the_mixer(tmp_path: Path, monkeypatch: pytest
 	mixer.name_session("Ana Maria", tmp_path / "ana.png")
 	assert mixer.os.environ["PULSE_PROP"] == "application.name='Ana Maria'"
 	assert '"application.name": "Ana Maria"' in mixer.os.environ["PIPEWIRE_PROPS"]
-	assert f'"node.latency": "{mixer.BUFFER}"' in mixer.os.environ["PIPEWIRE_ALSA"]
 
 
 def test_a_program_in_a_hidden_terminal_reads_its_keys_and_ends_with_it(tmp_path: Path) -> None:

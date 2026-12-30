@@ -3,7 +3,7 @@
 "src/clairechan/app/hub_link/bridge.py" = 359
 "src/clairechan/claude_code/stream.py" = 307
 "src/clairechan/face/actions/desktop/service.py" = 300
-"src/clairechan/face/avatar/__init__.py" = 522
+"src/clairechan/face/avatar/__init__.py" = 520
 "src/clairechan/face/bubble/__init__.py" = 306
 "src/clairechan/face/markdown.py" = 384
 "src/clairechan/face/menu/__init__.py" = 571

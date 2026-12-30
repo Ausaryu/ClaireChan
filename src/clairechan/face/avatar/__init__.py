@@ -8,7 +8,6 @@ import math
 import random
 from typing import override
 
-import sounddevice as sd
 import stouputils as stp
 from PySide6.QtCore import (
 	QEasingCurve,
@@ -517,6 +516,5 @@ def face(size: int, skin: skins.Skin | None = None, pose: str = "idle") -> QPixm
 
 def chime(cue: str) -> None:
 	""" Rings the sound of her pack for `cue`, one of `sounds.CUES`, without blocking. """
-	sound = sounds.current().sounds[cue]
-	sd.play(sound.samples, sound.rate)
+	sounds.ring(cue)
 
