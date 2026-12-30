@@ -247,6 +247,11 @@ button:not(:disabled):active { transform: scale(0.97); }
 .item::before { content: ""; position: absolute; left: 3px; top: 7px; bottom: 7px; width: 3px; border-radius: 3px; background: transparent; }
 .item.current::before { background: var(--accent); }
 .item .label { flex: 1; min-width: 0; font-size: 0.94rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* A title edited in its place, which moves nothing around it */
+.retitle { min-width: 0; margin: -3px -7px; padding: 2px 6px; border: 1px solid var(--accent); border-radius: 6px; outline: 0; background: var(--bg); color: var(--text); font: inherit; }
+.title > .retitle { display: block; width: min(100%, 32rem); }
+.item > .retitle { flex: 1; font-size: 0.94rem; }
+#title { touch-action: manipulation; }
 .item .meta { flex: none; display: flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 0.75rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 /* A row is one line: the machine is its square and a turn at work its dot, their words left to the header of the conversation */
 .item .meta :is(.env, .busy) { gap: 0; font-size: 0; }
@@ -613,7 +618,7 @@ time.at {
 	background: var(--bg);
 }
 .title { flex: 1; min-width: 0; }
-.title > div:first-child { font-family: var(--display); font-size: 1.1rem; font-weight: 650; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.title > :is(div:first-child, .retitle) { font-family: var(--display); font-size: 1.1rem; font-weight: 650; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .page .bar { padding-left: 8px; }
 .where { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 3px; font-size: 0.75rem; color: var(--muted); }
 .where > * { flex: none; }
@@ -1112,7 +1117,7 @@ dialog button { width: 100%; padding: 13px; border: 0; border-radius: 12px; back
 	.more.open { display: flex; }
 	.bar .more .icon.small:not([hidden]) { display: flex; gap: 10px; width: auto; height: 40px; padding: 0 12px; justify-content: flex-start; color: var(--text); }
 	.more span { display: inline; font-size: 0.9rem; white-space: nowrap; }
-	.title > div:first-child { font-size: 1.02rem; }
+	.title > :is(div:first-child, .retitle) { font-size: 1.02rem; }
 	/* One line of chips that scrolls sideways, instead of three wrapped ones */
 	.where { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(to left, transparent, #000 20px); }
 	.field { flex-direction: column; align-items: stretch; gap: 6px; padding: 8px 0; }
