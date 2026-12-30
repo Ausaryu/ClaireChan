@@ -8,6 +8,8 @@ import { forgetMaps } from "./maps/outbox.js";
 import { forgetLetters } from "./outbox.js";
 
 const RETRY_MS = [1000, 2000, 5000, 10000];
+// The path something other than the hub last refused, which the banner tells until that path answers
+let barred = "";
 
 // Connection
 
@@ -35,11 +37,15 @@ export function connect() {
 		$("offline").hidden = true;
 	};
 	socket.onmessage = (message) => receive(JSON.parse(message.data));
-	socket.onclose = (closing) => {
+	socket.onclose = async (closing) => {
 		state.connected = false;
-		if (closing.code === 4401 && load(TOKEN_KEY) === token) {
-			forget(t("tokenRefused"));
-			return;
+		if (closing.code === 4401) {
+			const latest = await latestToken();
+			if (state.socket !== socket) return;
+			if (latest === token) {
+				forget(t("tokenRefused"));
+				return;
+			}
 		}
 		const wait = RETRY_MS[Math.min(state.failures++, RETRY_MS.length - 1)];
 		$("offline").hidden = state.failures < 2;
@@ -57,27 +63,57 @@ export function send(message) {
 	return false;
 }
 
-// A call to the hub's API with the device's token: a refused token is forgotten, and any failure throws
+// A call to the hub's API with the device's token, where any failure throws. The hub alone may refuse the token, which is then
+// forgotten: a proxy in front of it or a service a plugin relays also answers 401, which the banner tells.
 export async function api(path, init = {}) {
 	const token = state.token;
+	const address = path.split("?")[0];
 	const response = await fetch(path, { ...init, headers: { ...init.headers, Authorization: `Bearer ${token}` } });
-	if (response.status === 401 && token === state.token) forget(t("tokenRefused"));
-	if (!response.ok) {
-		const why = (await response.json().catch(() => null))?.error || String(response.status);
-		throw Object.assign(new Error(why), { status: response.status });
+	if (response.ok) {
+		if (barred === address) {
+			barred = "";
+			if (state.connected) $("offline").hidden = true;
+		}
+		return response;
 	}
-	return response;
+
+	const told = await response.json().catch(() => null);
+	let why = told?.error || String(response.status);
+	if (response.status === 401) {
+		if ([told?.error, told?.detail].includes("unauthorized")) {
+			const latest = await latestToken();
+			if (latest && latest !== token) {
+				state.token = latest;
+				return api(path, init);
+			}
+			if (latest) forget(t("tokenRefused"));
+		} else {
+			barred = address;
+			why = t("refusedElsewhere", address, response.headers.get("WWW-Authenticate") || why);
+			$("offline").textContent = why;
+			$("offline").hidden = false;
+		}
+	}
+	throw Object.assign(new Error(why), { status: response.status });
 }
 
-// A token lasts a few weeks once issued: the hub asks for a new one each day the page is used, the former one ending at once
-export async function renew() {
+// The token that works, once no tab is renewing it: the hub refuses the former one before the page has the new one
+const latestToken = () => navigator.locks.request(TOKEN_KEY, () => load(TOKEN_KEY) || state.token);
+
+// A token lasts a few weeks once issued: the hub asks for a new one each day the page is used, the former one ending at once.
+// `api` would wait for the lock this holds.
+export const renew = () => navigator.locks.request(TOKEN_KEY, async () => {
+	const former = state.token;
+	state.token = load(TOKEN_KEY) || former;
+	if (state.token !== former) return;
 	try {
-		const { token } = await (await api("/api/token", { method: "POST" })).json();
+		const response = await fetch("/api/token", { method: "POST", headers: { Authorization: `Bearer ${former}` } });
+		const { token } = await response.json();
 		if (!token) return;
 		state.token = token;
 		save(TOKEN_KEY, token);
 	} catch { /* kept until the next day it is asked */ }
-}
+});
 
 // Signing out revokes the token on the hub too, so that a copy of it left elsewhere opens nothing
 export async function signOut() {

@@ -355,6 +355,7 @@ export const fr = {
 	usageFailed: "La consommation n'a pas pu être chargée : {0}.",
 	hubDown: "le hub ne répond pas",
 	tokenRefused: "Le hub a refusé le jeton de cet appareil : il a été révoqué ou remplacé. Demande-en un nouveau avec clairechan-hub pair.",
+	refusedElsewhere: "Autre chose que le hub a refusé {0} ({1}). Cet appareil garde son jeton : recharge la page si cela dure.",
 	offline: "Le hub est injoignable : cet appareil réessaie. Vérifie que Tailscale ou le VPN y accède.",
 	removedConversation: "Conversation supprimée",
 	loadFailed: "La conversation n'a pas pu être chargée ({0}) : rouvre-la dans un instant.",

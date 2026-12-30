@@ -355,6 +355,7 @@ export const en = {
 	usageFailed: "The consumption could not be loaded: {0}.",
 	hubDown: "the hub did not answer",
 	tokenRefused: "The hub refused this device's token: it was revoked or replaced. Get a new one with clairechan-hub pair.",
+	refusedElsewhere: "Something other than the hub refused {0} ({1}). This device keeps its token: reload the page if this stays.",
 	offline: "The hub is unreachable: this device keeps trying. Check that Tailscale or the VPN reaches it.",
 	removedConversation: "Deleted conversation",
 	loadFailed: "The conversation could not be loaded ({0}): open it again in a moment.",
