@@ -79,6 +79,8 @@ def voice(server: FakeDiscord, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) 
 	monkeypatch.setattr(recording, "TICK_S", 0.02)
 	monkeypatch.setattr(transcriber, "POLL_S", 0.02)
 	monkeypatch.setattr(delivering, "TRANSCRIBER", (sys.executable, str(FAKE_TRANSCRIBER)))
+	# The debug allocator of the development mode stops CTranslate2's Python at its exit, as in `test_changes.py`
+	monkeypatch.setenv("PYTHONDEVMODE", "")
 	monkeypatch.setattr(delivering, "TRANSCRIPTIONS", tmp_path / "Transcriptions")
 	monkeypatch.setattr(voice_channel, "FOLDER", tmp_path / "voice")
 	monkeypatch.setattr(service, "MEETING_STATE", tmp_path / "meeting.json")
