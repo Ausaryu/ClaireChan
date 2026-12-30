@@ -2,6 +2,7 @@
 # Imports
 import asyncio
 import json
+import threading
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -137,4 +138,18 @@ def test_a_plugin_tells_a_conversation_and_learns_it_is_gone(client: TestClient,
 	assert asyncio.run(plugin.host.tell(conversation.id, "Antoine answered"))
 	assert [prompt.text for prompt in store.prompts(conversation.id)] == ["Antoine answered"]
 	assert not asyncio.run(plugin.host.tell("gone", "Antoine answered"))
+
+
+def test_the_token_of_a_call_to_a_plugin_is_read_on_the_loop_as_the_rest_of_the_store(
+	client: TestClient, store: Store, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+	paired = {"Authorization": f"Bearer {store.pair('phone', 'client')}"}
+	loop: list[int] = []
+	client.app.state.hub.loop.call_soon_threadsafe(lambda: loop.append(threading.get_ident()))  # pyright: ignore[reportAttributeAccessIssue]
+	read: list[int] = []
+	device = store.device
+	monkeypatch.setattr(store, "device", lambda token: read.append(threading.get_ident()) or device(token))  # pyright: ignore[reportUnknownLambdaType, reportUnknownArgumentType]
+	assert client.get("/api/plugins", headers=paired).status_code == 200
+	assert client.get("/api/plugins/example/state", headers=paired).status_code == 200
+	assert read == loop * 2
 

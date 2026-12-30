@@ -26,13 +26,14 @@ from typing import TYPE_CHECKING
 
 import msgspec
 import stouputils as stp
-from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
+from fastapi import APIRouter, Depends, FastAPI
 from fastapi.responses import JSONResponse
 from starlette.requests import HTTPConnection
 
 from clairechan import modules
 from clairechan.claude_code import Choice
 from clairechan.hub import clients, deliveries, from_client, to_client
+from clairechan.hub.maps import client_of
 from clairechan.hub.push import notification
 from clairechan.hub.round_table import course, seats
 from clairechan.hub.store import Device
@@ -237,9 +238,7 @@ async def waiting_of(plugin: HubPlugin) -> list[Waiting]:
 
 def add_plugins(app: FastAPI, authorize: Callable[[HTTPConnection, str], Device | None], hub: Hub) -> None:
 	""" Lists the plugins for the page and gives each its routes. Its files are served by `appearance.add_pages`. """
-	def paired(request: Request) -> None:
-		if authorize(request, "client") is None:
-			raise HTTPException(401, "unauthorized")
+	paired = client_of(authorize)
 
 	@app.get("/api/plugins", dependencies=[Depends(paired)])
 	async def listed() -> JSONResponse:
