@@ -25,7 +25,7 @@ from clairechan.voice import voice_channel
 from clairechan.voice.voice_channel import Recorder, Session
 
 if TYPE_CHECKING:
-	from discord.ext import voice_recv
+	from clairechan.face.actions.discord.receiving import Listener
 
 # Constants
 LOG: logging.Logger = logging.getLogger("clairechan")
@@ -66,9 +66,9 @@ class Recording:
 			self.session.save(self.folder)
 		self.recorder.hear(user, pcm, at)
 
-	def over(self, client: voice_recv.VoiceRecvClient, now: float) -> str:
+	def over(self, client: Listener, now: float) -> str:
 		""" Why it must end now, empty when it goes on. """
-		if client.is_connected() and client.is_listening():
+		if client.is_connected():
 			self.connected = now
 		here = self.channel.guild.me.voice
 		if self.stop.is_set():
@@ -77,7 +77,7 @@ class Recording:
 			return tr("the longest duration is reached", "durée maximale atteinte")
 		if not people(self.channel):
 			return tr("nobody is left", "plus personne dans le salon")
-		if (here and here.channel != self.channel) or now - self.connected >= LOST_S:
+		if (here and here.channel != self.channel) or not client.is_listening() or now - self.connected >= LOST_S:
 			return tr("the bot lost the channel", "le bot a perdu le salon")
 		return ""
 
@@ -235,7 +235,7 @@ class Transcriptions:
 		if not task.cancelled() and (error := task.exception()):
 			LOG.error("A Discord transcription stopped: %s", type(error).__name__)
 
-	async def record(self, recording: Recording, client: voice_recv.VoiceRecvClient) -> None:
+	async def record(self, recording: Recording, client: Listener) -> None:
 		""" Follows a recording to its end, and has the bot leave whatever happens. """
 		reason = ""
 		try:
@@ -246,7 +246,9 @@ class Transcriptions:
 					await asyncio.wait_for(recording.stop.wait(), TICK_S)
 		finally:
 			try:
-				await client.disconnect(force=True)
+				# `discord.py` waits 30 s to leave a channel it has already left
+				if client.is_listening():
+					await client.disconnect(force=True)
 			finally:
 				recording.recorder.close_all()
 				recording.session = msgspec.structs.replace(recording.session, ended_at=time.time())

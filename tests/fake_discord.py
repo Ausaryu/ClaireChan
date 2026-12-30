@@ -61,6 +61,8 @@ class FakeDiscord:
 		self.intents = 0
 		self.close_code = 0
 		""" What the gateway closes a bot that identifies with, 0 to accept it. """
+		self.voice_endpoint = ""
+		""" Where the bot connects to a voice channel, empty when no test expects it to. """
 		self.unexpected: list[str] = []
 		self.loop = asyncio.new_event_loop()
 		self.thread = threading.Thread(target=self.loop.run_forever, daemon=True)
@@ -352,6 +354,14 @@ class FakeDiscord:
 		return reply({"message": "404: Not Found", "code": 0}, status=404)
 
 	# The gateway
+	async def move_bot(self, channel: str | None) -> None:
+		await self.tell("VOICE_STATE_UPDATE", {
+			"guild_id": str(GUILD), "channel_id": channel, "user_id": str(BOT), "session_id": "voice", "deaf": False, "mute": False,
+			"self_deaf": False, "self_mute": True, "self_video": False, "suppress": False, "request_to_speak_timestamp": None,
+		})
+		if channel:
+			await self.tell("VOICE_SERVER_UPDATE", {"token": "t", "guild_id": str(GUILD), "endpoint": self.voice_endpoint})
+
 	async def tell(self, event: str, data: JsonDict) -> None:
 		for number, socket in enumerate(self.sockets):
 			await socket.send_json({"op": 0, "s": number + 1, "t": event, "d": data})
@@ -377,6 +387,8 @@ class FakeDiscord:
 						"resume_gateway_url": f"{self.url}/gateway/", "application": {"id": "99", "flags": 0},
 					})
 					await self.tell("GUILD_CREATE", self.guild())
+				case 4 if self.voice_endpoint:
+					await self.move_bot(asked["d"]["channel_id"])
 				case 6:
 					# The session is over: the bot identifies again
 					await socket.send_json({"op": 9, "d": False})
