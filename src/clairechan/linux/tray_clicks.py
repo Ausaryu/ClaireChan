@@ -12,7 +12,7 @@ LOG: logging.Logger = logging.getLogger("clairechan")
 MONITOR: DBusAddress = DBusAddress("/org/freedesktop/DBus", "org.freedesktop.DBus", "org.freedesktop.DBus.Monitoring")
 CLICKS: str = "type='method_call',interface='org.kde.StatusNotifierItem',member='Activate'"
 LAST: list[tuple[int, int]] = []
-""" The top left of the icon last clicked, once one was. The clicks on every app's icon count: the last one before ours opens is on ours. """
+""" The top left of the icon last clicked, once one was. Other apps' icons count too: hers is the last one clicked as she opens. """
 
 
 # Functions
