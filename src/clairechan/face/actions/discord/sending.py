@@ -98,7 +98,8 @@ def asked(tool: str, arguments: Arguments, name: str) -> tuple[str, int]:
 
 
 def call(tool: str, arguments: Arguments) -> str:
-	return json.dumps([tool, dict(arguments)], sort_keys=True)
+	# The `PreToolUse` hook that asks the user adds its `reason` to the arguments the tool then gets
+	return json.dumps([tool, {name: value for name, value in arguments.items() if name != "reason"}], sort_keys=True)
 
 
 def approve(tool: str, arguments: Arguments) -> None:

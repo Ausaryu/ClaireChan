@@ -16,7 +16,7 @@ from PySide6.QtWidgets import QApplication
 from stouputils.typing import JsonDict
 from waiting import WAIT_S, eventually
 
-from clairechan.claude_code import DISCORD_TOKEN, environment
+from clairechan.claude_code import DISCORD_TOKEN, environment, hooks
 from clairechan.face.actions import discord as group, tools
 from clairechan.face.actions.discord import reading, sending, service
 from clairechan.face.actions.discord.bot import Bot
@@ -234,6 +234,15 @@ def test_a_message_in_a_channel_asks_the_user_each_time(server: FakeDiscord) -> 
 	private: dict[str, str | None] = {"channel": str(100 + ADA), "text": "Hello"}
 	assert ask("discord_send_channel", **private) is None
 	assert tool("discord_send_channel", **private) == "No server channel has this id: list them."
+
+
+def test_an_approved_call_goes_through_with_the_arguments_its_hook_hands_back(server: FakeDiscord) -> None:
+	turn_on()
+	message: dict[str, str | None] = {"channel": str(GENERAL), "text": "Hello"}
+	reason = ask("discord_send_channel", **message)
+	assert reason
+	answer: JsonDict = json.loads(hooks.tool_decision("ask", reason, dict(message)))
+	assert tool("discord_send_channel", **answer["hookSpecificOutput"]["updatedInput"]).startswith("Sent as the message ")
 
 
 def test_no_more_than_ten_messages_leave_in_ten_minutes_even_after_a_restart(server: FakeDiscord) -> None:
