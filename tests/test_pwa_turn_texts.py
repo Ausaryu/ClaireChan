@@ -80,6 +80,24 @@ def test_a_cut_turn_the_app_takes_up_again_is_not_shown_as_a_sister_sessions_rep
 		assert labels == ["Sister session", "Cut turn taken up again"]
 
 
+@pytest.mark.parametrize("touch", [True, False])
+def test_what_a_command_run_as_root_printed_scrolls_in_a_small_box_from_its_end(chrome: Devtools, touch: bool) -> None:  # noqa: FBT001
+	lines = "\n".join(f"Get:{number} http://archive.example.org/ubuntu resolute/main amd64 Packages" for number in range(40))
+	ran: JsonDict = {"id": 13, "kind": "prompt", "text": f"It ended.\n\n```\n{lines}\n```", "origin": "terminal", "at": 13}
+	with driven(chrome, [ran], ".written pre", touch=touch) as page:
+		box = "document.querySelector('.written pre')"
+		assert page.run(f"{box}.clientHeight < 200 && {box}.scrollHeight > 500")
+		inside = f"""(at) => {{
+			const [outer, range] = [{box}.getBoundingClientRect(), document.createRange()];
+			range.setStart({box}.firstChild, at); range.setEnd({box}.firstChild, at + 1);
+			const letter = range.getBoundingClientRect();
+			return letter.top >= outer.top && letter.bottom <= outer.bottom;
+		}}"""
+		assert page.run(f"[0, {len(lines) - 1}].map({inside})") == [False, True]
+		page.run(f"{box}.scrollTop = -{box}.scrollHeight")
+		assert page.run(f"[0, {len(lines) - 1}].map({inside})") == [True, False]
+
+
 def test_a_message_of_another_session_looks_like_the_app_s_own_and_folds_and_a_background_task_does_not_stand_out(
 	chrome: Devtools,
 ) -> None:

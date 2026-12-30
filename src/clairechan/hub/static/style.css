@@ -705,6 +705,8 @@ time.at {
 .msg.written .from { margin-bottom: 4px; }
 .msg.written .from img { width: 16px; height: 16px; border-radius: 50%; }
 .msg pre { margin: 10px 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--code); overflow-x: auto; white-space: pre; font-family: var(--mono); font-size: 0.84rem; line-height: 1.5; tab-size: 4; }
+/* What a command printed scrolls in a few lines, from its end, which tells how it went */
+.msg.written[data-origin="terminal"] pre { display: flex; flex-direction: column-reverse; align-items: flex-start; max-height: 12em; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .steps { align-self: flex-start; max-width: 100%; min-width: 0; font-size: 0.85rem; color: var(--muted); }
 .steps summary, .steps .step-line { display: flex; gap: 8px; align-items: center; min-width: 0; }
 .steps summary { cursor: pointer; list-style: none; padding: 4px 10px 4px 8px; margin-left: -8px; border-radius: 10px; }

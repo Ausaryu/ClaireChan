@@ -307,6 +307,7 @@ function heardMark(node, event) {
 // A prompt the app wrote itself, such as the order to read a child session's report: neither the user's nor hers
 function written(event) {
 	const node = element("div", "msg written");
+	node.dataset.origin = event.origin;
 	const label = element("div", "from");
 	label.append(faceImage(), element("span", "", t({ app: "toldAgain", table: "table", terminal: "shell" }[event.origin] || "fromChild")));
 	node.append(label);
