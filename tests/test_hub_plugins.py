@@ -1,5 +1,6 @@
 """ The plugins of the hub: the tab the page lists, their routes, their tools and the conversations they run. """
 # Imports
+import asyncio
 import json
 from collections.abc import Iterator
 from pathlib import Path
@@ -98,3 +99,11 @@ def test_a_session_no_hook_asks_the_user_for_is_refused_the_tools_that_wait_for_
 	(tmp_path / ".claude" / "settings.json").write_text('{"permissions": {"deny": ["mcp__maps"]}}', encoding="utf-8")
 	assert folder_denied(tmp_path) == ["mcp__maps"]
 
+
+
+def test_a_conversation_a_plugin_starts_is_marked_as_its_own_and_does_not_wait_for_its_replies(client: TestClient, store: Store) -> None:
+	hub = client.app.state.hub  # pyright: ignore[reportAttributeAccessIssue]
+	plugin = hub.plugins["example"]
+	made = asyncio.run(plugin.host.converse("Review", "Read it"))
+	assert (held := store.conversation(made)) and held.plugin == "example"
+	assert hub.glance.why(made, to_hub.Reply(text="Done."), alone=not held.plugin) is None

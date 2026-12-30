@@ -1362,6 +1362,10 @@
 						"default": "",
 						"type": "string"
 					},
+					"plugin": {
+						"default": "",
+						"type": "string"
+					},
 					"resume_at": {
 						"default": 0,
 						"type": "integer"
@@ -2074,6 +2078,10 @@
 						"type": "string"
 					},
 					"model": {
+						"default": "",
+						"type": "string"
+					},
+					"plugin": {
 						"default": "",
 						"type": "string"
 					},
@@ -5482,6 +5490,10 @@
 						"default": "",
 						"type": "string"
 					},
+					"plugin": {
+						"default": "",
+						"type": "string"
+					},
 					"resume_at": {
 						"default": 0,
 						"type": "integer"
@@ -5817,6 +5829,10 @@
 						"type": "string"
 					},
 					"model": {
+						"default": "",
+						"type": "string"
+					},
+					"plugin": {
 						"default": "",
 						"type": "string"
 					},

@@ -558,6 +558,10 @@ time.at {
 .plugin-waiting:hover { background: var(--raised); }
 .plugin-waiting strong { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .plugin-waiting span { font-size: 0.72rem; color: var(--accent-strong); }
+.plugin-talks { flex: none; padding: 6px 16px; border-bottom: 1px solid var(--line); }
+.plugin-talks[hidden] { display: none; }
+.plugin-talks summary { cursor: pointer; font-size: 0.8rem; color: var(--muted); }
+.plugin-talk-list { display: flex; flex-direction: column; max-height: min(40vh, 20rem); margin-top: 6px; overflow-y: auto; scrollbar-width: thin; }
 .plugin-root { display: flex; flex-direction: column; gap: 16px; }
 .plugin-root[hidden] { display: none; }
 @media (min-width: 761px) and (min-height: 461px) { .plugin-open { display: none; } }
