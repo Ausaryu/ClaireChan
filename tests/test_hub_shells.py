@@ -103,8 +103,8 @@ def test_a_command_that_would_not_show_as_it_is_is_refused(client: TestClient, s
 
 def test_a_session_is_told_of_the_terminal_as_it_starts(client: TestClient, store: Store) -> None:
 	with runner(client, store.pair("server", "runner")) as server:
-		params = {"protocolVersion": "2025-06-18"}
-		send(server, to_hub.Mcp(call="c", request=msgspec.Raw(json.dumps({"id": 1, "method": "initialize", "params": params}).encode())))
+		starting = {"id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18"}}
+		send(server, to_hub.Mcp(call="c", request=msgspec.Raw(json.dumps(starting).encode())))
 		answer = decoded(receive_until(server, "mcp_answer"))
 		assert isinstance(answer, to_runner.McpAnswer)
 		instructions = json.loads(bytes(answer.answer))["result"]["instructions"]
