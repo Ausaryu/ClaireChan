@@ -1,7 +1,11 @@
 """ How a menu paints its rows' values, its sliders, switches and open lists. """
 # Imports
+from functools import cache
+from pathlib import Path
+
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QLinearGradient, QPainter, QPen
+from PySide6.QtSvg import QSvgRenderer
 
 from clairechan.face.bubble.paper import GOLD
 from clairechan.face.effects import ACCENT
@@ -21,9 +25,33 @@ MUTED: QColor = QColor(INK.red(), INK.green(), INK.blue(), 150)
 TRACK_LEFT: float = 132.0
 """ Where the slider's track starts, from the left of its row, past its icon and label. """
 CHECKED: str = "\ue73e"
+LOGO_WIDTH: float = 16.0
+""" As wide as the characters of `ICONS` beside it. """
 
 
 # Functions
+def paint_icon(painter: QPainter, place: QRectF, glyph: str, *, hovered: bool) -> None:
+	""" The icon of a row in the middle of `place`: a character of `ICONS`, or an SVG file, which keeps its own color.
+
+	Discord allows its logo in color, black or white, and never recolored: https://discord.com/branding
+	"""
+	if glyph.endswith(".svg"):
+		drawing = logo(glyph)
+		box = QRectF(0, 0, LOGO_WIDTH, LOGO_WIDTH * drawing.viewBoxF().height() / drawing.viewBoxF().width())
+		box.moveCenter(place.center())
+		drawing.render(painter, box)
+		return
+	painter.setPen(ACCENT if hovered else MUTED)
+	painter.setFont(QFont(ICONS, 11))
+	painter.drawText(place, Qt.AlignmentFlag.AlignCenter, glyph)
+
+
+@cache
+def logo(name: str) -> QSvgRenderer:
+	""" The drawing of an SVG file of this folder. """
+	return QSvgRenderer(str(Path(__file__).with_name(name)))
+
+
 def paint_value(painter: QPainter, value: str, row: QRectF, chevron: str, *, hovered: bool) -> None:
 	""" `value` at the right end of a row, cut to `SHOWN_WIDTH`, before a `chevron` that tells a click shows more. """
 	painter.setPen(ACCENT if hovered else MUTED)

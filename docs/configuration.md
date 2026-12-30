@@ -124,7 +124,9 @@ You need a Discord account, a server where you hold *Manage Server*, and about t
    - To read: *View Channels* and *Read Message History*.
    - To write: *Send Messages*, *Send Messages in Threads* and *Attach Files*. Without these three it only reads.
    - Nothing else, *Administrator* least of all. A private channel stays out of its reach until you add the bot to it.
-8. **Turn it on.** Set `discord = true` in the config, then ask Claire who is connected on Discord: she answers with the people of your server, or says what is missing.
+8. **Turn it on.** Turn on *Discord integration* > *Settings* > *Turn on* in the tray menu, or `discord = true` in the config. The row below tells the state of the bot: *Connected, reading the history*, then *Connected*.
+   - *No token*, *Discord refuses the token* or *Privileged intents are missing* point at step 6, 5 or 4. A click on the row signs in again, such as after a new token.
+   - Then ask Claire who is connected on Discord: she answers with the people of your server.
 
 **Finding an id.** Claire finds those of the channels, the messages and the people of your servers by herself. To give her one, such as to check whom you allow, turn on [Developer Mode](https://support.discord.com/hc/articles/206346498) in Discord's settings, then right-click a person, a channel or a message and copy its id.
 *Copy Link* on a channel needs no Developer Mode: the id is the last number of `https://discord.com/channels/<server>/<channel>`.
@@ -138,7 +140,7 @@ Private messages are read and kept only with the allowed recipients, whom you ad
 
 **Files you download.** Ask Claire for a file joined to a message she can read: it is saved in a new `discord-<date>-<random>` folder of your downloads, under a cleaned name, marked as coming from the Internet as a browser does. Nothing opens, runs, extracts or checks it, and the mark only stops the programs that heed it: treat it as a file from a stranger.
 
-**Recipients you trust.** Ask Claire to write to an allowed recipient without asking you, and agree: the private messages and files you ask her to send them then go at once. A channel still asks each time, and the limit and the file names never sent stay.
+**Recipients you trust.** Ask Claire to write to an allowed recipient without asking you, and agree, or turn on *Without asking me* under their name in *Discord integration* > *Recipients*, where you also remove them: the private messages and files you ask her to send them then go at once. A channel still asks each time, and the limit and the file names never sent stay.
 It holds only in a turn that your own words opened on this PC, by voice or typed, and in which nothing of Discord was read. You are asked as before when another session, the end of a task, a timer or your phone opened or joined the turn, in a Codex session, and whenever the app cannot tell.
 What it cannot see: a message of Discord read in an earlier turn, which the session still remembers, or that reached it by its shell, a file or a subagent's report. Trust only those to whom you would let any file of this PC go.
 

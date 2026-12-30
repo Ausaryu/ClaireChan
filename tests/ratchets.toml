@@ -5,8 +5,8 @@
 "src/clairechan/face/avatar/__init__.py" = 522
 "src/clairechan/face/bubble/__init__.py" = 306
 "src/clairechan/face/markdown.py" = 384
-"src/clairechan/face/menu/__init__.py" = 580
-"src/clairechan/face/tray/__init__.py" = 433
+"src/clairechan/face/menu/__init__.py" = 578
+"src/clairechan/face/tray/__init__.py" = 388
 "src/clairechan/voice/listener.py" = 356
 
 [cast]

@@ -44,7 +44,7 @@ For your phone, run `uv run clairechan-setup --mode both`, then scan the QR code
 
 ## License
 
-The code and the character, the images of Claire included, are under the [MIT license](LICENSE).
+The code and the character, the images of Claire included, are under the [MIT license](LICENSE). The Discord logo is a trademark of Discord Inc. and is not part of it.
 
 Its dependencies, installed unmodified, keep their own licences, mostly MIT, BSD or Apache-2.0. The others are weak copyleft, which applies to their own code only:
 PySide6 (LGPL-3.0), and in the PC app pyte (LGPL-3.0) and py7zr (LGPL-2.1 or later); in the hub, pywebpush and its py-vapid (MPL-2.0, copyleft per file).
