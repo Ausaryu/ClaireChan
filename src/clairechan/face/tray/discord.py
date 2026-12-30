@@ -1,11 +1,13 @@
 """ The rows of the tray menu about the user's Discord bot, in the language last heard and with its state as it changes. """
 # Imports
 from collections.abc import Callable
+from functools import partial
 
 from PySide6.QtCore import QObject, Signal, Slot
 
+from clairechan.face.actions.discord.history import History, Recipient
 from clairechan.face.actions.discord.service import SERVICE, described
-from clairechan.face.menu.rows import Entry, Submenu, Switch
+from clairechan.face.menu.rows import Entry, Row, Submenu, Switch
 from clairechan.face.tray.hints import HINTS
 from clairechan.i18n import tr
 
@@ -20,7 +22,8 @@ class DiscordRows(QObject):
 		self.switch = Switch("", "\ue7e8", on=False, toggled=switched)
 		self.state = Entry("", "\ue946", SERVICE.sign_in)
 		self.settings = Submenu("", "\ue713", [[self.switch, self.state]])
-		self.menu = Submenu("", "\ue8f2", [[self.settings]])
+		self.recipients = Submenu("", "\ue716", [], self.show_recipients)
+		self.menu = Submenu("", "\ue8f2", [[self.settings, self.recipients]])
 		self.hints: dict[str, str] = dict(HINTS)
 		""" Those of the whole menu, as a hint is found by the label of its row. """
 		self.show()
@@ -31,6 +34,7 @@ class DiscordRows(QObject):
 	def show(self) -> None:
 		self.menu.label = tr("Discord integration", "Intégration Discord")
 		self.settings.label = tr("Settings", "Paramètres")
+		self.recipients.label = tr("Recipients", "Destinataires")
 		self.switch.label, self.switch.on = tr("Turn on", "Activer"), SERVICE.on
 		self.state.label = described(SERVICE.state)
 		self.hints |= {
@@ -39,6 +43,10 @@ class DiscordRows(QObject):
 				"Ton propre bot Discord, par lequel tes sessions lisent et écrivent.",
 			),
 			self.settings.label: tr("Turns the bot on and tells its state.", "Active le bot et donne son état."),
+			self.recipients.label: tr(
+				"Whom the bot may write to in private. Ask Claire to allow someone.",
+				"À qui le bot peut écrire en privé. Demande à Claire d'autoriser quelqu'un.",
+			),
 			self.switch.label: tr(
 				"Connects the bot and keeps the history of its servers on this PC.",
 				"Connecte le bot et garde l'historique de ses serveurs sur ce PC.",
@@ -49,4 +57,35 @@ class DiscordRows(QObject):
 			),
 		}
 		self.shown.emit()
+
+	def show_recipients(self) -> None:
+		""" Lists the recipients as they are now, or the state of the bot while its history is not open. """
+		history = SERVICE.kept
+		if not history:
+			self.recipients.sections = [[self.state]]
+			return
+		without, remove = tr("Without asking me", "Sans mon accord"), tr("Remove, with the messages", "Retirer, avec les messages")
+		self.hints |= {
+			without: tr(
+				"What you ask to send them, files included, goes without another question.",
+				"Ce que tu demandes de leur envoyer, fichiers compris, part sans autre question.",
+			),
+			remove: tr(
+				"The bot no longer writes to them, and the private messages kept on this PC are erased.",
+				"Le bot ne leur écrit plus, et les messages privés gardés sur ce PC sont effacés.",
+			),
+		}
+		self.recipients.sections = [
+			[Submenu(person.name, "\ue77b", recipient_rows(history, person, without, remove)) for person in history.recipients()]
+			or [Entry(tr("Nobody yet", "Personne pour l'instant"), "\ue946", lambda: None)],
+		]
+
+
+# Functions
+def recipient_rows(history: History, person: Recipient, without: str, remove: str) -> list[list[Row]]:
+	""" The rows of one recipient, a click of the user on them being their agreement. """
+	return [
+		[Switch(without, "\ue8d7", person.trusted, lambda on: history.trust(person.id, trusted=on))],
+		[Entry(remove, "\ue74d", partial(history.disallow, person.id))],
+	]
 

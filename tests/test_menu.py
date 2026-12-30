@@ -1,5 +1,7 @@
 """ Where the tray menu opens, what a click on it does, and how it closes. """
 # Imports
+from pathlib import Path
+
 import pytest
 from PySide6.QtCore import QEvent, QPoint, QRect, QSize, Qt
 from PySide6.QtGui import QCursor, QGuiApplication, QHelpEvent, QMouseEvent
@@ -11,10 +13,12 @@ from clairechan import i18n
 from clairechan.claude_code import catalog
 from clairechan.config import Config
 from clairechan.face import menu as menu_module, tray as tray_module
+from clairechan.face.actions.discord.history import History, Recipient
 from clairechan.face.actions.discord.service import SERVICE, State
 from clairechan.face.menu import Menu
 from clairechan.face.menu.painting import MAX_OPTIONS, option_rects, slider_track
 from clairechan.face.menu.rows import Checklist, Choice, Entry, KeyPicker, Row, Slider, Submenu, Switch
+from clairechan.face.tray.discord import DiscordRows
 from clairechan.voice.push_to_talk import KEYS_PER_SLOT
 
 
@@ -292,7 +296,7 @@ def test_the_discord_menu_turns_the_bot_on_and_tells_its_state_in_the_language_h
 	page = next(row for row, _ in tray.menu.rows if row.label == title)
 	assert isinstance(page, Submenu)
 	tray.menu.unfold(page)
-	inner, = (row for row, _ in tray.menu.chain()[-1].rows)
+	inner, _ = (row for row, _ in tray.menu.chain()[-1].rows)
 	assert isinstance(inner, Submenu) and inner.label == settings
 	tray.menu.chain()[-1].unfold(inner)
 	shown = [row for row, _ in tray.menu.chain()[-1].rows]
@@ -302,4 +306,33 @@ def test_the_discord_menu_turns_the_bot_on_and_tells_its_state_in_the_language_h
 	assert isinstance(shown[0], Switch)
 	shown[0].toggled(not shown[0].on)
 	assert saved == [("discord", "true")]
+
+
+def test_the_recipients_of_the_bot_are_trusted_and_removed_from_the_menu(
+	app: QApplication, monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+) -> None:
+	history = History(tmp_path / "history.db")
+	history.allow(Recipient(2, "ada"))
+	history.allow(Recipient(3, "bob"))
+	monkeypatch.setattr(SERVICE, "kept", history)
+	monkeypatch.setattr(i18n, "heard", "en")
+	discord = DiscordRows(app, lambda _on: None)
+
+	def people() -> dict[str, list[Row]]:
+		assert discord.recipients.opening
+		discord.recipients.opening()
+		rows = [row for section in discord.recipients.sections for row in section]
+		return {row.label: [inner for section in row.sections for inner in section] for row in rows if isinstance(row, Submenu)}
+
+	trust, _ = people()["ada"]
+	assert isinstance(trust, Switch) and not trust.on
+	trust.toggled(not trust.on)
+	assert history.recipients() == [Recipient(2, "ada", trusted=True), Recipient(3, "bob")]
+
+	trust, remove = people()["ada"]
+	assert isinstance(trust, Switch) and trust.on
+	assert isinstance(remove, Entry)
+	remove.run()
+	assert list(people()) == ["bob"]
+	history.close()
 
