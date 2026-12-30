@@ -112,12 +112,22 @@ The agent's model, the commits and the system prompt, which Claude Code reads on
 
 Off by default. A bot of your own runs in ClaireChan on your PC: your sessions read its servers, search them and write through it, with the `discord_*` tools of [Actions](actions.md).
 
-1. On the [Discord developer portal](https://discord.com/developers/applications), create an application. Turn on two-factor authentication on your Discord account first: who holds that account holds the bot.
-2. In *Bot*, turn on the three *Privileged Gateway Intents*: **Presence** (who is connected), **Server Members** (whom you may add as a recipient) and **Message Content** (the text of the messages). The bot stays off while one is missing.
-3. Still in *Bot*, turn *Public Bot* off, so that only you can invite it (set *Installation* > *Install Link* to *None* first), then press *Reset Token* and copy the token.
-4. Keep the token in the `CLAIRECHAN_DISCORD_TOKEN` environment variable of your Windows account: *Edit environment variables for your account* in the Start menu, which leaves it out of a shell's history, unlike `setx`. Never put it in the config, in a file of a repository or in a message to a session.
-5. In *OAuth2* > *URL Generator*, tick the `bot` scope alone and these permissions, then open the address to invite the bot: *View Channels* and *Read Message History* to read, *Send Messages*, *Send Messages in Threads* and *Attach Files* to write. It needs nothing else, *Administrator* least of all. Without the last three it only reads.
-6. Set `discord = true` in the config.
+You need a Discord account, a server where you hold *Manage Server*, and about ten minutes.
+
+1. **Protect your account.** Turn on two-factor authentication in Discord, *User Settings* > *My Account*: who holds your account holds the bot.
+2. **Create the application.** On the [Discord developer portal](https://discord.com/developers/applications), press *New Application* and name it: its bot, on the *Bot* page, takes this name.
+3. **Keep it yours.** Set *Installation* > *Install Link* to *None* and save, then turn *Public Bot* off in *Bot*, so that only you can invite it.
+4. **Turn on what it may know.** In *Bot*, turn on the three *Privileged Gateway Intents* and save: **Presence** (who is connected), **Server Members** (whom you may add as a recipient) and **Message Content** (the text of the messages). The bot stays off while one is missing.
+5. **Copy its token.** Still in *Bot*, press *Reset Token*, then *Copy*: Discord shows it once. It is the bot's password, so never put it in the config, in a file of a repository or in a message, to a session included. If it leaks, press *Reset Token* again.
+6. **Give it to ClaireChan.** Open *Edit environment variables for your account* from the Start menu, press *New* under the user variables, name it `CLAIRECHAN_DISCORD_TOKEN` and paste the token as its value. Unlike `setx`, this leaves it out of a shell's history.
+7. **Invite the bot.** In *OAuth2* > *URL Generator*, tick the `bot` scope alone, then the permissions below, open the address it gives and pick your server.
+   - To read: *View Channels* and *Read Message History*.
+   - To write: *Send Messages*, *Send Messages in Threads* and *Attach Files*. Without these three it only reads.
+   - Nothing else, *Administrator* least of all. A private channel stays out of its reach until you add the bot to it.
+8. **Turn it on.** Set `discord = true` in the config, then ask Claire who is connected on Discord: she answers with the people of your server, or says what is missing.
+
+**Finding an id.** Claire finds those of the channels, the messages and the people of your servers by herself. To give her one, such as to check whom you allow, turn on [Developer Mode](https://support.discord.com/hc/articles/206346498) in Discord's settings, then right-click a person, a channel or a message and copy its id.
+*Copy Link* on a channel needs no Developer Mode: the id is the last number of `https://discord.com/channels/<server>/<channel>`.
 
 **What it keeps.** The bot keeps every message it may read, with the names of who wrote them, in `%APPDATA%\ClaireChan\discord\`, unencrypted. The first reading of a large server takes a while.
 As it starts it reads what was said while the PC was off, and follows the edits and deletions. Of those made while it was off, it sees the ones among the last 100 messages it knew in each channel.
