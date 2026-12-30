@@ -19,12 +19,19 @@ class DiscordRows(QObject):
 	shown = Signal()
 	""" The rows changed, for the menu to draw them again. """
 
-	def __init__(self, parent: QSystemTrayIcon, switched: Callable[[bool], None]) -> None:
+	def __init__(self, parent: QSystemTrayIcon, save: Callable[[str, bool], None], *, after: bool) -> None:
+		""" Builds the rows, whose switches `save` a setting of the config by its name.
+
+		Args:
+			after: Whether a voice channel is transcribed only once its recording ended.
+		"""
 		super().__init__(parent)
 		self.forums = ForumRows(parent)
-		self.switch = Switch("", "\ue7e8", on=False, toggled=switched)
+		self.switch = Switch("", "\ue7e8", on=False, toggled=partial(save, "discord"))
 		self.state = Entry("", "\ue946", SERVICE.sign_in)
-		self.settings = Submenu("", "\ue713", [[self.switch, self.state]])
+		self.transcription = Switch("", "\ue720", on=False, toggled=partial(save, "discord_transcription"))
+		self.after = Switch("", "\ue823", on=after, toggled=partial(save, "discord_transcribe_after"))
+		self.settings = Submenu("", "\ue713", [[self.switch, self.state], [self.transcription, self.after]])
 		self.recipients = Submenu("", "\ue716", [], self.show_recipients)
 		self.menu = Submenu("", "discord.svg", [[self.settings, self.recipients]], self.show)
 		self.hints: dict[str, str] = dict(HINTS)
@@ -40,6 +47,9 @@ class DiscordRows(QObject):
 		self.recipients.label = tr("Recipients", "Destinataires")
 		self.switch.label, self.switch.on = tr("Turn on", "Activer"), SERVICE.on
 		self.state.label = described(SERVICE.state)
+		self.transcription.label = tr("Voice transcription", "Transcription vocale")
+		self.transcription.on = SERVICE.transcription
+		self.after.label = tr("Transcribe after the recording", "Transcrire après l'enregistrement")
 		self.menu.sections[1:] = self.forums.sections() if SERVICE.on else []
 		self.hints |= self.forums.hints() | {
 			self.menu.label: tr(
@@ -58,6 +68,14 @@ class DiscordRows(QObject):
 			self.state.label: tr(
 				"The state of the bot. A click signs in again, with the token as it is now.",
 				"L'état du bot. Un clic le reconnecte, avec le jeton tel qu'il est maintenant.",
+			),
+			self.transcription.label: tr(
+				"Your sessions may have the bot transcribe a voice channel, once you agree.",
+				"Tes sessions peuvent faire transcrire un salon vocal au bot, avec ton accord.",
+			),
+			self.after.label: tr(
+				"Leaves the graphics card to your game until the recording ends.",
+				"Laisse la carte graphique à ton jeu jusqu'à la fin de l'enregistrement.",
 			),
 		}
 		self.shown.emit()

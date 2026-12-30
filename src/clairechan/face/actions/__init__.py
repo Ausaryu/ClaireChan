@@ -73,11 +73,11 @@ def layout() -> matrix.Layout:
 
 
 def enabled() -> list[Action]:
-	""" The actions the matrix leaves on, in order, those of Discord only while its bot is on. """
+	""" The actions the matrix leaves on, in order, those of Discord only while the config has them on. """
 	where = layout()
 	return [
 		action for action in ACTIONS
-		if CURRENT[0].action_on(where, action.group, action.name) and (action.group != "discord" or DISCORD.on)
+		if CURRENT[0].action_on(where, action.group, action.name) and (action.group != "discord" or DISCORD.offers(action.name))
 	]
 
 
@@ -89,6 +89,7 @@ def phrases() -> dict[str, re.Pattern[str]]:
 
 def route(request: str) -> tuple[Action, dict[str, str | None]] | None:
 	""" The action on whose phrases are the whole request, with the punctuation around it, and the arguments it gives.
+	While a Discord voice channel is transcribed, "stop the transcription" goes to the session, which finds out which one is meant.
 
 	>>> route("Capture l'écran 2.")[0].name, route("Capture l'écran 2.")[1]["screen"]
 	('screenshot', '2')
@@ -102,7 +103,9 @@ def route(request: str) -> tuple[Action, dict[str, str | None]] | None:
 	True
 	"""
 	found = match_phrase(phrases(), request)
-	return (find(found[0]), found[1].groupdict()) if found else None
+	if not found or (found[0] == "meeting_stop" and DISCORD.recording):
+		return None
+	return find(found[0]), found[1].groupdict()
 
 
 def reload_matrix() -> bool:

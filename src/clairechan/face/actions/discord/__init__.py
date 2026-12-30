@@ -5,7 +5,7 @@ that answers people on Discord, is offered one or may call it.
 """
 # Imports
 from clairechan.face.actions.base import Action, Group, Parameter
-from clairechan.face.actions.discord import downloading, reading, recipients, sending
+from clairechan.face.actions.discord import downloading, reading, recipients, sending, transcribing
 from clairechan.face.actions.discord.history import SENDS
 
 # Constants
@@ -175,6 +175,23 @@ ACTIONS: list[Action] = [
 		description="Takes someone off the allowed recipients, and drops the private messages kept with them.",
 		run=recipients.remove_recipient,
 		parameters={"user": RECIPIENT},
+		threaded=True,
+	),
+	Action(
+		name="discord_transcription_start",
+		description="Has the user's bot join a Discord voice channel, transcribe what each person says and post the text in its chat. "
+		"Only when the user says Discord, as in « transcription Discord »: a transcription alone is meeting_start. "
+		"Call it without a channel first: it tells where the user is, or whom to ask. The user is asked before anything is recorded.",
+		run=transcribing.start,
+		parameters={"channel": Parameter("The voice channel, as this tool gave it: `#lounge | Lab (12/123)`.")},
+		threaded=True,
+	),
+	Action(
+		name="discord_transcription_stop",
+		description="Stops the transcription of the Discord voice channel, once the user agrees. Call it first when they want "
+		"the transcription stopped without saying which: it tells what runs.",
+		run=transcribing.stop,
+		parameters={"discord_only": Parameter("Whether the user means the Discord one while the PC's runs too.", kind="boolean")},
 		threaded=True,
 	),
 ]

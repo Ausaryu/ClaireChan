@@ -38,6 +38,12 @@
 	"test_a_claude_session_reaches_every_tool_that_acts[discord_send_dm]": [
 		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [str], updated: number}], focused: str}"
 	],
+	"test_a_claude_session_reaches_every_tool_that_acts[discord_transcription_start]": [
+		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [str], updated: number}], focused: str}"
+	],
+	"test_a_claude_session_reaches_every_tool_that_acts[discord_transcription_stop]": [
+		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [str], updated: number}], focused: str}"
+	],
 	"test_a_claude_session_reaches_every_tool_that_acts[discord_trust_recipient]": [
 		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [str], updated: number}], focused: str}"
 	],

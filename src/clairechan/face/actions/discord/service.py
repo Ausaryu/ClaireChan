@@ -10,7 +10,7 @@ import logging
 import os
 import threading
 import traceback
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from enum import Enum, auto
 from typing import TYPE_CHECKING
 
@@ -19,13 +19,16 @@ from PySide6.QtCore import QObject, Signal, Slot
 from clairechan.claude_code import DISCORD_TOKEN
 from clairechan.face.actions.discord.history import FILE, History
 from clairechan.i18n import tr
-from clairechan.paths import user_variable
+from clairechan.link import PEER, to_core
+from clairechan.paths import MEETING_STATE, user_variable
 
 if TYPE_CHECKING:
 	from clairechan.face.actions.discord.bot import Bot
 
 # Constants
 LOG: logging.Logger = logging.getLogger("clairechan")
+TRANSCRIPTION: str = "discord_transcription"
+""" What the names of the tools that transcribe a voice channel start with. """
 RETRY_S: float = 30.0
 """ How long before the bot tries again to sign in, when Discord did not answer. Once signed in, `discord.py` does it itself. """
 ANSWER_S: float = 60.0
@@ -61,11 +64,17 @@ class Service(QObject):
 	""" That request waits no more. """
 	acted = Signal(str, str)
 	""" Where she acted on this PC for a forum, and what she did, from its loop. """
+	recorded = Signal(str)
+	""" The voice channel the bot starts to record, empty once it left it, from its loop. """
 
 	def __init__(self) -> None:
 		super().__init__()
 		self.on = False
 		self.state = State.OFF
+		self.transcription = False
+		""" Whether the tools that transcribe a voice channel are offered. """
+		self.recording = ""
+		""" The voice channel being recorded. """
 		self.kept: History | None = None
 		""" What the bot saw, opened by its loop the first time it runs. """
 		self.bot: Bot | None = None
@@ -74,16 +83,55 @@ class Service(QObject):
 		self.changing = asyncio.Lock()
 		self.loop: asyncio.AbstractEventLoop | None = None
 		self.told.connect(self.on_told)
+		self.recorded.connect(self.on_recorded)
 
 	@Slot(object)
 	def on_told(self, state: State) -> None:
 		self.state = state if self.on else State.OFF
 
-	def apply(self, *, on: bool) -> None:
-		if on != self.on:
-			self.on = on
+	@Slot(str)
+	def on_recorded(self, channel: str) -> None:
+		self.recording = channel
+		PEER.send(to_core.Recording(on=bool(channel)))
+
+	def apply(self, *, on: bool, transcription: bool) -> None:
+		if (on, transcription) == (self.on, self.transcription):
+			return
+		turned = on != self.on
+		self.on, self.transcription = on, transcription
+		if turned:
 			self.sign_in()
-			self.switched.emit()
+		elif self.loop and not transcription:
+			asyncio.run_coroutine_threadsafe(self.stop_recording(), self.loop)
+		self.switched.emit()
+
+	def offers(self, action: str) -> bool:
+		""" Whether the config has the tool `action` of the bot on. """
+		return self.on and (self.transcription or not action.startswith(TRANSCRIPTION))
+
+	async def stop_recording(self) -> None:
+		if self.bot and self.bot.transcriptions.current:
+			await self.bot.transcriptions.stop(tr("turned off in the settings", "désactivée dans les réglages"))
+
+	def to_stop(self, arguments: Mapping[str, str | None]) -> str:
+		""" The voice channel whose transcription a call stops.
+
+		Raises:
+			RefusedError: None is recorded, or the user may mean the transcription of the PC.
+		"""
+		if not self.recording:
+			raise RefusedError(tr(
+				"No Discord transcription is running. meeting_stop stops the PC's.",
+				"Aucune transcription Discord ne tourne. meeting_stop arrête celle du PC.",
+			))
+		if MEETING_STATE.exists() and arguments.get("discord_only") != "true":
+			raise RefusedError(tr(
+				f"Two transcriptions are running: the Discord one of {self.recording}, and the PC's. Unless the user said which, ask "
+				"them. Then call again with `discord_only`, or call meeting_stop for the PC's.",
+				f"Deux transcriptions tournent : celle de {self.recording} sur Discord, et celle du PC. Si l'utilisateur n'a pas dit "
+				"laquelle, demande-lui. Ensuite, rappelle avec `discord_only`, ou appelle meeting_stop pour celle du PC.",
+			))
+		return self.recording
 
 	def sign_in(self) -> None:
 		""" Starts the bot again with the token as it is now, or stops it when it is off. """

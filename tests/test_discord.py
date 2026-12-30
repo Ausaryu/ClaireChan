@@ -77,13 +77,13 @@ async def ended() -> None:
 		await asyncio.wait(tasks)
 
 
-def turn_on(state: State = State.CONNECTED) -> None:
-	SERVICE.apply(on=True)
+def turn_on(state: State = State.CONNECTED, *, transcription: bool = False) -> None:
+	SERVICE.apply(on=True, transcription=transcription)
 	eventually(lambda: SERVICE.state is state, f"the bot to be {state}")
 
 
 def turn_off() -> None:
-	SERVICE.apply(on=False)
+	SERVICE.apply(on=False, transcription=False)
 	eventually(lambda: not SERVICE.serving, "the bot to stop")
 	eventually(lambda: SERVICE.state is State.OFF, "the bot to be off")
 
@@ -489,7 +489,7 @@ def test_the_tools_are_only_offered_to_the_users_own_sessions_and_while_the_bot_
 	assert offered(tools.listed(child=False)) == set()
 	changes: list[bool] = []
 	SERVICE.switched.connect(lambda: changes.append(SERVICE.on))
-	turn_on()
+	turn_on(transcription=True)
 	assert offered(tools.listed(child=False)) == names
 	assert offered(tools.listed(child=True)) == set() == offered(tools.remote())
 	turn_off()

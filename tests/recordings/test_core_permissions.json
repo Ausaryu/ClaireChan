@@ -1,4 +1,7 @@
 {
+	"test_a_change_of_code_waits_for_the_end_of_the_recording_of_a_voice_channel": [
+		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}"
+	],
 	"test_a_change_of_code_waits_for_the_stop_hooks_of_a_turn_that_ended": [
 		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}"
 	],

@@ -1,4 +1,4 @@
-""" What the bot sends, and whom it may write to, once the user agreed to the very call that asks for it. """
+""" What the bot sends, and what it may do, once the user agreed to the very call that asks for it. """
 # Imports
 import functools
 import json
@@ -99,6 +99,20 @@ def asked(tool: str, arguments: Arguments, name: str) -> tuple[str, int]:
 				"whenever you ask for it",
 				f"{name} veut pouvoir écrire à {recipient.name} sur Discord et lui envoyer des fichiers sans autre question, "
 				"quand tu le demandes",
+			), 0
+		case "transcription_start":
+			channel = voice_channel(arguments)
+			return tr(
+				f"{name} wants to have your Discord bot join #{channel.name} of {channel.guild}, record all who speak "
+				"and post the text there",
+				f"{name} veut faire venir ton bot Discord dans #{channel.name} de {channel.guild}, enregistrer tous ceux "
+				"qui y parlent et y publier le texte",
+			), 0
+		case "transcription_stop":
+			where = SERVICE.to_stop(arguments)
+			return tr(
+				f"{name} wants to stop the Discord transcription of {where}",
+				f"{name} veut arrêter la transcription Discord de {where}",
 			), 0
 		case _:
 			user, username = number(arguments, "user"), arguments.get("username") or ""
@@ -250,6 +264,13 @@ def named(arguments: Arguments, name: str) -> int:
 	value = arguments.get(name) or ""
 	after = re.fullmatch(r".+ \((?:[0-9]+/)?([0-9]+)\)", value)
 	return number({name: after[1] if after else value}, name)
+
+
+def voice_channel(arguments: Arguments) -> Channel:
+	channel = of_server(arguments)
+	if channel.kind != "voice":
+		raise RefusedError(tr(f"#{channel.name} is not a voice channel.", f"#{channel.name} n'est pas un salon vocal."))
+	return channel
 
 
 def number(arguments: Arguments, name: str) -> int:

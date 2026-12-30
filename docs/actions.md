@@ -75,6 +75,7 @@ The conversations that run on another machine than the PC have the tools of `scr
 | `discord_send_dm` | (tool only) | Writes to an allowed recipient in private, or replies, with files or not. You are asked once per turn and recipient, and each time there is a file, unless you asked for it and trust this recipient |
 | `discord_send_channel` | (tool only) | Writes or replies in a channel, a thread or a post, with files or not. You are asked each time, with its name, its server and their ids |
 | `discord_create_post` | (tool only) | Creates a post in a forum, with a title, a text, files or not and one of the forum's tags. You are asked each time, with the title, the forum and its server |
+| `discord_transcription_start`, `discord_transcription_stop` | (tool only) | Have the bot join a voice channel and write down who says what, or leave it. The text is posted in the chat of the channel. You are asked each time, and "transcription" alone stays that of the PC |
 | `discord_recipients`, `discord_allow_recipient`, `discord_remove_recipient` | (tool only) | List the allowed recipients, add one by their exact id and username once you agreed, or take one off with the messages kept |
 | `discord_trust_recipient`, `discord_distrust_recipient` | (tool only) | Let what you ask to send to an allowed recipient go without another question once you agreed, or have you asked again |
 
@@ -83,7 +84,7 @@ The conversations that run on another machine than the PC have the tools of `scr
 The *Tools* submenu of her tray menu switches the groups above on and off: a switch per themed group, then per group of actions in it, then a list of its tools.
 A group switched off leaves her tools and her phrases at once, the session being told its tools changed; the switches below it are kept and apply again once it is back on.
 *Her session* and *Conversations* never go off.
-The *Discord* tools are offered only while the bot is on, and only to the conversations of this PC: never to sister sessions nor to the other machines.
+The *Discord* tools are offered only while the bot is on, those of the voice channels only with *Voice transcription* too, and only to the conversations of this PC: never to sister sessions nor to the other machines.
 
 The MCP servers you added to Claude Code (a browser, the claude.ai connectors...) are in the matrix too, each with the tools a session of hers showed, in *Other* unless a themed group names them.
 A server or a tool switched off is denied to her sessions, her sister sessions and the Remote Control mode by a rule of `permissions.deny` (`--disallowedTools` for a sister), never to your other Claude Code sessions.

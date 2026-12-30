@@ -20,6 +20,7 @@ from clairechan.face.actions.discord.catching_up import Reader
 from clairechan.face.actions.discord.forum import on_discord, settings
 from clairechan.face.actions.discord.forum.agent import Agent
 from clairechan.face.actions.discord.history import Channel, History, Message, Recipient
+from clairechan.face.actions.discord.recording import Transcriptions
 from clairechan.face.actions.discord.service import RefusedError, State, unanswered
 from clairechan.i18n import tr
 
@@ -70,6 +71,7 @@ class Bot(discord.Client):
 		""" The readings of the private conversations opened since, which asyncio drops unless something holds them. """
 		self.reader = Reader(self, history, lambda room: self.agent.heard(room, live=False))
 		self.agent = Agent(self.reader, history)
+		self.transcriptions = Transcriptions(self)
 
 	@override
 	async def close(self) -> None:
@@ -77,6 +79,7 @@ class Bot(discord.Client):
 		for task in [self.reading, *self.tasks]:
 			if task:
 				task.cancel()
+		await self.transcriptions.close()
 		await super().close()
 
 	async def run_until_refused(self, token: str) -> State:
@@ -114,6 +117,7 @@ class Bot(discord.Client):
 	async def on_ready(self) -> None:
 		self.online = True
 		self.read_again()
+		self.transcriptions.resume()
 
 	async def on_resumed(self) -> None:
 		self.online = True
