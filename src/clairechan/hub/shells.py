@@ -111,13 +111,17 @@ async def pair(hub: Hub, machine: str, command: str, *, called: str = "", conver
 
 
 async def printed(hub: Hub, message: to_hub.Shell) -> None:
-	""" Tells the clients that show the terminal, and only those, what it printed, and the session how its command ended. """
+	""" Tells the clients that show the terminal, and only those, what it printed, all of them that it ended,
+	and the session how its command did. """
 	if ran := message.ran:
 		if conversation := hub.store.conversation(message.conversation):
 			await deliveries.keep(hub, conversation, ended(ran), origin=ORIGIN)
 			await deliveries.advance(hub, conversation.id)
 		return
 
+	if message.ended:
+		await hub.broadcast(message)
+		return
 	text = to_client.encode(message)
 	for socket, conversation in list(hub.shells.items()):
 		if conversation == message.conversation:
