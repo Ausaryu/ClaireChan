@@ -363,7 +363,8 @@ def test_a_child_session_is_reported_finished_once_idle_after_working_and_its_us
 	monkeypatch.setattr(transcripts, "PROJECTS", tmp_path)
 	monkeypatch.setattr(agents, "USAGE_LOG", tmp_path / "usage.jsonl")
 	usage = {"input_tokens": 10, "cache_read_input_tokens": 1_000_000, "cache_creation_input_tokens": 0, "output_tokens": 3000}
-	brief = {"type": "user", "cwd": "D:/dev/site", "message": {"content": "Range la mémoire."}}
+	stamp = "2026-10-18T21:00:00+00:00"
+	brief = {"type": "user", "timestamp": stamp, "cwd": "D:/dev/site", "message": {"content": "Range la mémoire."}}
 	content = [{"type": "text", "text": "Trois notes fusionnées."}]
 	reply = {"type": "assistant", "message": {"id": "m1", "model": "claude-fable-5-2", "usage": usage, "content": content}}
 	(tmp_path / "project").mkdir()
@@ -389,7 +390,8 @@ def test_a_child_session_tells_only_the_steps_its_transcript_gained_since_the_la
 	tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
 	transcript = tmp_path / "project" / "ab12-cd34.jsonl"
-	brief = {"type": "user", "cwd": "D:/dev/site", "message": {"content": "Lance les tests."}}
+	stamp = "2026-10-18T21:00:00+00:00"
+	brief = {"type": "user", "timestamp": stamp, "cwd": "D:/dev/site", "message": {"content": "Lance les tests."}}
 	said = {"type": "assistant", "message": {"content": [{"type": "text", "text": "Je lance."}]}}
 	command = {"command": "pytest " + "x" * 400}
 	tool = {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Bash", "input": command}]}}
@@ -553,7 +555,8 @@ def test_a_quiet_child_that_ended_while_the_app_was_closed_is_marked_done_with_i
 ) -> None:
 	waiting = tmp_path / "children.json"
 	waiting.write_text(json.dumps({"915e": {"name": "ComfyUI", "quiet": True}, "ab12": "Reticle"}), encoding="utf-8")
-	brief = {"type": "user", "cwd": "D:/ComfyUI", "message": {"content": "Fais le point."}}
+	stamp = "2026-10-18T21:00:00+00:00"
+	brief = {"type": "user", "timestamp": stamp, "cwd": "D:/ComfyUI", "message": {"content": "Fais le point."}}
 	reply = {"type": "assistant", "message": {"content": [{"type": "text", "text": "Rapport écrit."}]}}
 	(tmp_path / "project").mkdir()
 	(tmp_path / "project" / "915e-0000.jsonl").write_text(f"{json.dumps(brief)}\n{json.dumps(reply)}\n", encoding="utf-8")

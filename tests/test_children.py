@@ -12,6 +12,7 @@ import psutil
 import pytest
 from fake_terminal import FakeTerminal
 from pc_app import sent_by
+from stouputils.typing import JsonDict
 
 from clairechan.claude_code import attached, background, terminal, transcripts
 from clairechan.conversations.accounts import Pool
@@ -20,6 +21,7 @@ from clairechan.face.actions.agents import asked, children, ending, service as a
 from clairechan.face.assistant import Assistant
 from clairechan.hub_protocol import sister_asks, sister_jobs
 from clairechan.hub_protocol.events import asked_of
+from clairechan.hub_protocol.session_messages import session_prompt
 from clairechan.link import to_core, to_face
 
 
@@ -316,7 +318,7 @@ def test_a_sister_that_ends_is_read_from_its_report_and_what_was_last_asked_of_i
 	rows = [
 		{"type": "user", "timestamp": "2026-01-01T00:00:00Z", "message": {"content": f"Fais le lot. Le rapport est dans {report}."}},
 		{"type": "assistant", "message": {"content": [{"type": "text", "text": "Fini."}]}},
-		{"type": "user", "message": {"content": "Et les pages ?"}},
+		{"type": "user", "timestamp": "2026-01-01T00:01:00Z", "message": {"content": "Et les pages ?"}},
 		{"type": "assistant", "message": {"content": [{"type": "text", "text": "Voilà."}]}},
 	]
 	(tmp_path / "project").mkdir()
@@ -335,7 +337,7 @@ def test_a_sister_that_ends_is_read_from_its_report_and_what_was_last_asked_of_i
 
 def test_a_sister_that_wrote_no_report_is_summed_up_by_its_last_reply(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 	rows = [
-		{"type": "user", "message": {"content": "Range."}},
+		{"type": "user", "timestamp": "2026-01-01T00:00:00Z", "message": {"content": "Range."}},
 		{"type": "assistant", "message": {"content": [{"type": "text", "text": "Rangé.\nTrois fichiers."}]}},
 	]
 	(tmp_path / "project").mkdir()
@@ -362,6 +364,34 @@ def test_a_report_an_earlier_session_left_is_not_told_as_this_one_s(tmp_path: Pa
 	told = ending.read("Rêve", "ab12", "ab12-0000", failed=False, quiet=False, wake=False)
 
 	assert told.status == "Le digest échoue."
+
+
+@pytest.mark.parametrize(("prompt", "asked"), [
+	({"message": {"content": "commit push"}}, "commit push"),
+	({"message": {"content": session_prompt("Tests", "Fini.")}}, ""),
+	({"origin": {"kind": "peer"}, "message": {"content": "<cross-session-message>Fini.</cross-session-message>"}}, ""),
+])
+def test_a_sister_that_goes_on_after_its_report_is_told_by_its_last_reply_and_only_the_user_is_said_to_have_asked(
+	tmp_path: Path, monkeypatch: pytest.MonkeyPatch, prompt: JsonDict, asked: str,
+) -> None:
+	report = tmp_path / "rapport.md"
+	report.write_text("# Lot\n\n🟢 Rien n'est commité.\n\n## Décisions\n\n1. **Commiter ?**\n", encoding="utf-8")
+	written = datetime.fromtimestamp(report.stat().st_mtime, UTC)
+	started, went_on = (written - timedelta(hours=1)).isoformat(), (written + timedelta(hours=1)).isoformat()
+	rows = [
+		{"type": "user", "timestamp": started, "message": {"content": f"Fais le lot. Le rapport est dans {report}."}},
+		{"type": "assistant", "message": {"content": [{"type": "text", "text": "Fini."}]}},
+		{"type": "user", "timestamp": went_on, **prompt},
+		{"type": "assistant", "message": {"content": [{"type": "text", "text": "Commité."}]}},
+	]
+	(tmp_path / "project").mkdir()
+	(tmp_path / "project" / "ab12-0000.jsonl").write_text("\n".join(json.dumps(row) for row in rows), encoding="utf-8")
+	monkeypatch.setattr(transcripts, "PROJECTS", tmp_path)
+
+	told = ending.read("Lot", "ab12", "ab12-0000", failed=False, quiet=True, wake=False)
+
+	assert (told.status, told.decisions, told.asked) == ("Commité.", (), asked)
+	assert ("utilisateur" in told.note or "user" in told.note) == bool(asked)
 
 
 def test_a_sister_that_ends_is_told_to_the_user_without_a_turn_of_hers_and_learned_with_her_next_one(assistant: Assistant) -> None:

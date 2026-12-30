@@ -100,6 +100,7 @@ class Stub(QObject):
 		self.corrector = Corrector()
 		self.applied = 0
 		self.compactions: set[str] = set()
+		self.running: list[str] = []
 
 	def apply_changes(self) -> None:
 		self.applied += 1

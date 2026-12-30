@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 
 # Constants
 STOP_HOOKS_POLL_MS: int = 500
-""" How often a change that waits for the Stop hooks of a turn checks them again. """
+""" How often a change that waits for the Stop hooks of a turn, or for a tool of a sister session, checks them again. """
 
 
 # Classes
@@ -48,8 +48,8 @@ class Reload(QObject):
 		if self.waiting:
 			return
 
-		# A restart would cut the Stop hooks of a turn that just ended, and a git commit cut midway leaves its lock behind
-		if any(session.stop_hooks_running() for session in self.core.sessions.values()):
+		# A restart would cut the tool of a sister session, or the Stop hooks of a turn that ended: a git commit cut leaves its lock
+		if self.core.tools.running or any(session.stop_hooks_running() for session in self.core.sessions.values()):
 			self.recheck.start()
 		else:
 			self.core.face.apply_changes()

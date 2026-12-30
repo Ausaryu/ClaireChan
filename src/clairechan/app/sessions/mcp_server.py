@@ -50,6 +50,8 @@ class ActionServer(QObject):
 		""" The tools of each role: "main" for the hidden session, "child" for the sessions it starts. """
 		self.streams: list[tuple[str, queue.Queue[JsonDict]]] = []
 		""" The streams the sessions keep open to be told their tools changed. """
+		self.running: list[str] = []
+		""" The tools her face runs now, which starting it again would cut. """
 		self.offered = threading.Event()
 		# Her sister sessions outlive the app, which serves them again at the address of its last start
 		child = loopback.kept("tools")
@@ -198,10 +200,13 @@ class ActionServer(QObject):
 
 	def call(self, name: str, args: dict[str, object]) -> dict[str, object]:
 		""" What the action answers, as the process that holds it writes it: its `content`, and `isError`. """
+		self.running.append(name)
 		try:
 			reply = self.link.ask(to_face.Tool(name=name, arguments=args)).result(CALL_TIMEOUT_S)
 		except (TimeoutError, ConnectionError):
 			return {"content": [{"type": "text", "text": f"{name} did not answer"}], "isError": True}
+		finally:
+			self.running.remove(name)
 		return {"content": reply.content, "isError": reply.is_error}
 
 
