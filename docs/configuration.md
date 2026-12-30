@@ -23,7 +23,7 @@ Then it prepares what she needs:
 2. It downloads the wake phrase spotter (18 MB).
 3. It downloads [AivisSpeech](https://aivis-project.com/), her voice (0.5 GB), unless `voice = false` in her config.
 4. When Claude Code is not signed in, it opens its sign-in page.
-5. When Claude Code does not trust her folder yet, it opens Claude Code in `%APPDATA%\ClaireChan\home`, or `~/.local/share/ClaireChan/home` on Linux: pick *Yes, I trust this folder*, then type `/exit`. This dialog is Claude Code's own safety check, so the app never answers it for you.
+5. When Claude Code does not trust her folder yet, it opens Claude Code in `%APPDATA%\ClaireChan\home`, or `~/.local/share/ClaireChan/home` on Linux: pick *Yes, I trust this folder*, then type `/exit`. This dialog is Claude Code's own safety check, so the app never answers it for you. To skip it for your own projects, list the folder that holds them in `trusted_folders` in her config.
 
 Then start her with `uv run clairechan`. Optionally, drag her tray icon next to the clock, as Windows hides new ones behind the `^` arrow, and turn on *Start with Windows* in her tray menu, *Start with the session* on Linux.
 

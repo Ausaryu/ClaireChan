@@ -99,9 +99,7 @@ class Children(QObject):
 			(entry for entry in accounts.Pool.held(accounts.FILE).accounts if entry.name == account and entry.engine == "claude"),
 			accounts.Account(accounts.DEFAULT),
 		)
-		path = Path(folder).resolve()
-		trusted = any(path.is_relative_to(root) for root in Config.load().trusted_folders)
-		trust.prepare(login.config, *([path] if trusted else []))
+		trust.prepare(login.config, *trust.allowed(Path(folder), Config.load().trusted_folders))
 		choice = [*(["--model", model] if model else []), *(["--effort", effort] if effort else [])]
 		variables = environment(login.config, login.token, folder)
 		result = run("--bg", "-n", name, *choice, *self.options(context, folder), "--", brief, cwd=folder, env=variables)

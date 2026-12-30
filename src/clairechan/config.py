@@ -141,7 +141,7 @@ class Config:
 	fps: str
 	""" Frame rate of her windows, one of `FPS_CHOICES`. """
 	trusted_folders: tuple[Path, ...]
-	""" Folders where she has Claude Code trust a project before starting a child session in it. """
+	""" Folders where she has Claude Code trust a project before starting a session in it. """
 	push_to_talk: tuple[int, ...]
 	""" Virtual keys held together to speak to her without the wake phrase, empty for none. """
 	wake_phrase: bool

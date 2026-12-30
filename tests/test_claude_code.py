@@ -393,6 +393,17 @@ def test_an_account_of_its_own_folder_skips_the_first_launch_and_trusts_what_the
 	assert set(own["projects"]) == {"d:/repo", (tmp_path / "work").as_posix()}
 
 
+def test_only_a_folder_below_one_the_user_listed_is_trusted_without_asking(tmp_path: Path) -> None:
+	projects = tmp_path / "projects"
+	(projects / "site").mkdir(parents=True)
+	(tmp_path / "link").symlink_to(projects / "site", target_is_directory=True)
+
+	assert trust.allowed(projects / "site", [projects]) == trust.allowed(tmp_path / "link", [projects]) == [projects / "site"]
+	assert trust.allowed(projects, [projects]) == [projects]
+	assert not trust.allowed(projects / ".." / "projects-of-others", [projects])
+	assert not trust.allowed(projects, [])
+
+
 def test_a_folder_vs_code_trusted_under_a_lowercase_drive_is_trusted_under_the_name_claude_bg_looks_up() -> None:
 	trust.FILE.write_text(json.dumps({"projects": {"d:/repo": {trust.KEY: True}}}), encoding="utf-8")
 	assert not trust.is_trusted(Path("D:/repo"))

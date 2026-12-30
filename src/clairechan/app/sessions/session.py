@@ -165,7 +165,8 @@ class Session(QObject):
 
 		self.write_settings(config)
 		# Claude Code asks before working in an --add-dir folder it does not trust, in a dialog nobody sees here
-		trust.prepare(self.account.config, ROOT, CAPTURES, SCREENSHOTS)
+		folder = folder_of(self.conversation.cwd)
+		trust.prepare(self.account.config, ROOT, CAPTURES, SCREENSHOTS, *trust.allowed(folder, config.trusted_folders))
 		# Deferred behind tool search, her tools would show the session their names only, so it would pick the ones it already loaded
 		servers = {"clairechan": {"type": "http", "url": self.tools_url, "alwaysLoad": True}, **self.hub_servers}
 		chosen = replace(self.choice, effort=self.choice.effort or Choice.offered("", config.effort).effort)
@@ -181,7 +182,6 @@ class Session(QObject):
 		]
 		""" The options Claude Code runs with, but the conversation it resumes. """
 		self.started_at = time.monotonic()
-		folder = folder_of(self.conversation.cwd)
 		variables = environment(self.account.config, self.account.token, folder) | RTK_QUIET
 		self.launch([*self.options, *self.resume()], folder, variables)
 

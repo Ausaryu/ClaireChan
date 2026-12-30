@@ -1,11 +1,12 @@
 """ The folders Claude Code trusts, recorded as `hasTrustDialogAccepted` per project in `~/.claude.json`.
 
-Claude Code's trust dialog defaults to "No, exit", so the app never answers it: the user runs `claude` once in the folder.
+Claude Code's trust dialog defaults to "No, exit", so the app never answers it: the user runs `claude` once in the folder,
+or lists a folder above it in `trusted_folders`.
 VS Code opens a project under a lowercase drive, `d:/repo`, which `claude --bg` started in `D:/repo` does not look up.
 """
 # Imports
 import json
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 
 import stouputils as stp
@@ -38,6 +39,12 @@ def prepare(config: Path | None, *folders: Path) -> None:
 			after.setdefault("projects", {}).setdefault(folder, {})[KEY] = True
 	if after != before:
 		write(file, after)
+
+
+def allowed(folder: Path, roots: Iterable[Path]) -> list[Path]:
+	""" The folder, under the name Claude Code looks up, when the user listed it or one above it in `trusted_folders`. """
+	real = folder.resolve()
+	return [real] if any(real.is_relative_to(root.resolve()) for root in roots) else []
 
 
 def trust(folder: Path) -> None:

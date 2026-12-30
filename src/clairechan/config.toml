@@ -193,7 +193,8 @@ minecraft_install = ""
 # resourcepacks folder of minecraft_install, such as { "Switch" = "Switch_resource_pack_with_libs.zip" }.
 minecraft_packs = {}
 
-# Folders where she may start child sessions: a project below them that Claude Code does not trust yet gets trusted for her, instead of waiting for you to accept the prompt.
+# Folders whose projects you trust: Claude Code no longer asks before a conversation or a child session starts in one of them, or below.
+# A trusted project may run what its own settings hold, such as hooks, so list no folder where you unpack what others wrote.
 trusted_folders = []
 
 # Applications whose windows she may use, by the file name of their program: "read" to read them, "act" to also press buttons and fill fields.
