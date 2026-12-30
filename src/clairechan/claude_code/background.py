@@ -14,7 +14,7 @@ import psutil
 import stouputils as stp
 from stouputils.typing import JsonDict
 
-from clairechan.claude_code import MODELS, NO_WINDOW, Choice, environment, run
+from clairechan.claude_code import MODELS, NO_WINDOW, Choice, catalog, environment, run
 
 # Constants
 STARTED: re.Pattern[str] = re.compile(r"backgrounded\W+(?P<id>[0-9a-f]+)")
@@ -197,6 +197,20 @@ def choice_of(flags: list[str]) -> Choice:
 	return Choice.offered(model, given.get("--effort", ""))
 
 
+def whole_choice(flags: list[str]) -> Choice:
+	""" What a conversation made of the child goes on with: its effort, the window it compacts at, and its exact model,
+	by its alias when that runs the same version.
+
+	>>> choice = whole_choice(["--model", "claude-opus-4-1", "--effort", "max", "--settings", '{"autoCompactWindow": 400000}'])
+	>>> choice.model, choice.effort, choice.autocompact
+	('claude-opus-4-1', 'max', 400000)
+	"""
+	choice, model = choice_of(flags), dict(pairwise(flags)).get("--model", "")
+	version = catalog.versions().get(choice.model, "").replace(".", "-")
+	named = choice.model if model == f"claude-{choice.model}-{version}" else model
+	return Choice.offered(named, choice.effort, autocompact=json.loads(own_settings(flags)).get("autoCompactWindow", 0))
+
+
 def change_flags(child_id: str, env: Mapping[str, str], choice: Choice, settings: Mapping[str, object]) -> None:
 	""" Writes what a child runs with next into the options `claude respawn` gives it, as a running one reads none again.
 	What the choice leaves empty stays, and so does the exact model of a family the child already runs. """
@@ -220,13 +234,18 @@ def with_settings(flags: list[str], settings: Mapping[str, object]) -> list[str]
 	>>> flags[1]
 	'{"hooks": {"Stop": [], "PreToolUse": []}, "model": "opus"}'
 	"""
-	given = flags[flags.index("--settings") + 1] if "--settings" in flags else "{}"
-	# The user may have named a file in place of the settings
-	own = json.loads(given if given.lstrip().startswith("{") else Path(given).read_text(encoding="utf-8"))
+	own = json.loads(own_settings(flags))
 	merged = {**own, **settings}
 	if "hooks" in own and "hooks" in settings:
 		merged["hooks"] = own["hooks"] | settings["hooks"]
 	return with_option(flags, "--settings", json.dumps(merged))
+
+
+def own_settings(flags: list[str]) -> str:
+	""" The JSON of the `--settings` they hold. """
+	given = flags[flags.index("--settings") + 1] if "--settings" in flags else "{}"
+	# The user may have named a file in place of the settings
+	return given if given.lstrip().startswith("{") else Path(given).read_text(encoding="utf-8")
 
 
 def with_option(flags: list[str], option: str, value: str) -> list[str]:

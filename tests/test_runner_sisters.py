@@ -300,7 +300,8 @@ def test_a_runner_does_what_the_hub_asks_of_a_sister_session_and_makes_one_of_it
 		await here.handle(decoded({"kind": "promote", "conversation": "c1"}))
 		on_max = {"conversation": "c1", "kind": "session", "session": "session-cd34", "account": "max"}
 		await eventually_async(lambda: on_max in hub.events(), "the conversation given back")
-		assert {"kind": "adopt", "conversation": "c1", "title": "Tests"} in hub.sent
+		[adopted] = [each for each in hub.sent if each["kind"] == "adopt"]
+		assert (adopted["conversation"], adopted["title"], adopted["runs"]["effort"]) == ("c1", "Tests", "max")
 		assert "cd34" not in made()
 
 		# A sister session whose job is gone, as a restart of the machine may leave it, starts again on its session for a message

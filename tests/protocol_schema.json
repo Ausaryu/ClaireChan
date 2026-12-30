@@ -2618,7 +2618,7 @@
 				"type": "object"
 			},
 			"Adopt": {
-				"description": "The runner holds a conversation it started by itself, such as one the PC app's voice talks to. ",
+				"description": "The runner holds a conversation it started by itself, such as one the PC app's voice talks to, or made of a sister session. ",
 				"properties": {
 					"conversation": {
 						"type": "string"
@@ -2627,6 +2627,9 @@
 						"enum": [
 							"adopt"
 						]
+					},
+					"runs": {
+						"$ref": "#/$defs/Choice"
 					},
 					"title": {
 						"default": "",
@@ -2946,6 +2949,30 @@
 				"title": "Child",
 				"type": "object"
 			},
+			"Choice": {
+				"description": "The model and effort picked on the hub for a conversation, each empty for the default of the machine that runs it. ",
+				"properties": {
+					"autocompact": {
+						"default": 0,
+						"type": "integer"
+					},
+					"effort": {
+						"default": "",
+						"type": "string"
+					},
+					"model": {
+						"default": "",
+						"type": "string"
+					},
+					"reviewer": {
+						"default": "",
+						"type": "string"
+					}
+				},
+				"required": [],
+				"title": "Choice",
+				"type": "object"
+			},
 			"Context": {
 				"description": "What fills the conversation's context, in the shape `claude_code.usage.breakdown` gives. ",
 				"properties": {
@@ -3245,6 +3272,10 @@
 					},
 					"text": {
 						"type": "string"
+					},
+					"works": {
+						"default": false,
+						"type": "boolean"
 					}
 				},
 				"required": [

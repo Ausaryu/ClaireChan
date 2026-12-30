@@ -7,8 +7,8 @@ from typing import TYPE_CHECKING, assert_never
 
 from clairechan.app.sessions.remote.measure import measure_copy
 from clairechan.claude_code import background, terminal
-from clairechan.conversations.registry import folder_of
-from clairechan.hub_protocol import sisters, to_hub, to_runner
+from clairechan.conversations.registry import Conversation, folder_of
+from clairechan.hub_protocol import sister_jobs, sisters, to_hub, to_runner
 from clairechan.hub_protocol.connection import images_of
 from clairechan.hub_protocol.events import with_pictures
 from clairechan.hub_protocol.receipts import Taken, Untaken
@@ -68,7 +68,10 @@ def on_message(bridge: HubBridge, message: Asked) -> None:
 	typed into it, `/model` and `/effort` would change the defaults of its account too. """
 	conversation_id, entry = message.conversation, bridge.known.get(message.conversation)
 	# The same message makes one of her conversations a sister session, and a sister session a conversation
-	if isinstance(message, to_runner.Promote) and entry and not entry.child and bridge.core.registry.get(conversation_id):
+	if isinstance(message, to_runner.Promote) and entry and not entry.child and (held := bridge.core.registry.get(conversation_id)):
+		if bridge.core.pool.find(held.account).engine == "codex":
+			free(bridge, held)
+			return
 		bridge.told.discard(conversation_id)
 		bridge.core.forget(conversation_id)
 		PEER.send(to_face.MakeChild(conversation=entry))
@@ -100,6 +103,23 @@ def on_message(bridge: HubBridge, message: Asked) -> None:
 			assert_never(message)
 
 
+def free(bridge: HubBridge, conversation: Conversation) -> None:
+	""" Makes a Codex sister session a conversation like the others, which has all of her tools and reports to nobody:
+	its session starts again, unless it runs a turn. """
+	live = bridge.core.sessions.get(conversation.id)
+	if conversation.parent and live and live.occupied:
+		bridge.link.tell(conversation.id, to_hub.Failed(text=str(sister_jobs.StillWorksError()), works=True))
+		return
+
+	if conversation.parent:
+		conversation.parent = ""
+		bridge.core.registry.save()
+		if live:
+			bridge.core.drop(live)
+		bridge.core.session_of(conversation)
+	bridge.adopt(conversation)
+
+
 def type_into(bridge: HubBridge, child_id: str, message: to_runner.ChildPrompt) -> None:
 	entry, typed = bridge.known.get(message.conversation), with_pictures(message.text, images_of(message.images))
 	if entry and not sisters.account_of(message.conversation, bridge.core.pool):
@@ -114,8 +134,8 @@ def on_face(bridge: HubBridge, message: Told) -> None:
 	match message:
 		case to_core.Child():
 			bridge.on_child(message)
-		case to_core.ChildRefused(conversation=conversation_id, text=text):
-			bridge.link.tell(conversation_id, to_hub.Failed(text=text))
+		case to_core.ChildRefused(conversation=conversation_id, text=text, works=works):
+			bridge.link.tell(conversation_id, to_hub.Failed(text=text, works=works))
 		case Taken() | Untaken():
 			bridge.link.send(message)
 		case to_core.AgentsLogged():
@@ -124,15 +144,19 @@ def on_face(bridge: HubBridge, message: Told) -> None:
 			assert_never(message)
 
 
-def promote(bridge: HubBridge, conversation_id: str) -> None:
+def promote(bridge: HubBridge, child: to_core.Child) -> None:
 	""" Makes a sister session whose process ended one of the PC's conversations, resumed on the account that holds it,
 	at once: the sessions that write to it go on doing so under the name its transcript keeps. """
-	bridge.child_sessions.pop(conversation_id, None)
-	if conversation := bridge.taken(conversation_id):
-		conversation.account = bridge.teller.accounts.get(conversation_id) or bridge.core.pool.holder_of(conversation.session).name
+	bridge.child_sessions.pop(child.conversation, None)
+	if conversation := bridge.taken(child.conversation):
+		pool = bridge.core.pool
+		conversation.account = bridge.teller.accounts.get(conversation.id) or pool.holder_of(conversation.session).name
 		conversation.peers = True
+		# What the hub is told too: with another choice, its next prompt would start the session again
+		if flags := sisters.flags_of(child.id, pool):
+			conversation.choice = background.whole_choice(flags)
 		bridge.core.registry.save()
-		bridge.adopt(conversation)
+		bridge.link.send(to_hub.Adopt(conversation=conversation.id, title=conversation.title, runs=conversation.choice))
 		bridge.on_session(conversation)
 		bridge.core.session_of(conversation)
 

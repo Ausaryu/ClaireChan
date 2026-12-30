@@ -93,7 +93,6 @@ def run(core: str) -> None:
 	CHILDREN.dreaming.connect(windows.dreams.on_started)
 	CHILDREN.changed.connect(PEER.send)
 	CHILDREN.asks.connect(partial(notices.tell_sister_asks, assistant))
-	CHILDREN.refused.connect(tell_refused)
 	CHILDREN.resume()
 	CHILDREN.keep_rescanning()
 	load.keep_journal()
@@ -154,10 +153,6 @@ def reload_matrix(watcher: QFileSystemWatcher, assistant: Assistant) -> None:
 
 def type_prompt(text: str, origin: str) -> None:
 	PEER.send(to_core.Type(text=text, origin=origin))
-
-
-def tell_refused(conversation: str, why: str) -> None:
-	PEER.send(to_core.ChildRefused(conversation=conversation, text=why))
 
 
 def say(text: str, style: int) -> None:

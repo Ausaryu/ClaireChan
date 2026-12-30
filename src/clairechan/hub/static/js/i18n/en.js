@@ -408,6 +408,7 @@ export const en = {
 	fromTask: "Background task",
 	fromChild: "Sister session",
 	toldAgain: "Cut turn taken up again",
+	madeConversation: "Now a conversation, it goes on",
 	childSessions: "Sister sessions",
 	childSession: "Sister session",
 	childSessionTitle: "A sister session started in the background for a task: it is read and answered here, on any machine",

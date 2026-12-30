@@ -311,7 +311,8 @@ function heardMark(node, event) {
 function written(event) {
 	const node = element("div", "msg written");
 	const label = element("div", "from");
-	label.append(faceImage(), element("span", "", t({ app: "toldAgain", table: "table" }[event.origin] || "fromChild")));
+	const from = { app: "toldAgain", table: "table", made: "madeConversation" }[event.origin] || "fromChild";
+	label.append(faceImage(), element("span", "", t(from)));
 	node.append(label);
 	return rich(node, event.text || "");
 }

@@ -256,6 +256,19 @@
 		"hub runner>hub event/session: {conversation: str, event: {account: str, kind: str, session: str}, kind: str}",
 		"hub runner>hub focus: {conversation: str, kind: str}"
 	],
+	"test_each_answer_of_a_codex_turn_another_prompt_joined_is_shown": [
+		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}",
+		"hub runner>hub accounts: {kind: str, models: {plus: []}, names: [str]}",
+		"hub runner>hub adopt: {conversation: str, kind: str, title: str}",
+		"hub runner>hub event/context: {conversation: str, event: {agents: [], categories: [{id: str, kind: str, name: str, tokens: number}], kind: str, mcp_deferred: [], mcp_tools: [], model: str, used: number, window: number}, kind: str}",
+		"hub runner>hub event/limits: {conversation: str, event: {account: str, allowed: bool, kind: str, used: {five_hour: number, seven_day: number}}, kind: str}",
+		"hub runner>hub event/place: {conversation: str, event: {branch: str, cwd: str, effort: str, kind: str, model: str}, kind: str}",
+		"hub runner>hub event/prompt: {conversation: str, event: {kind: str, text: str}, kind: str}",
+		"hub runner>hub event/reply: {conversation: str, event: {kind: str, text: str}, kind: str}",
+		"hub runner>hub event/said: {conversation: str, event: {kind: str, text: str}, kind: str}",
+		"hub runner>hub event/session: {conversation: str, event: {account: str, kind: str, session: str}, kind: str}",
+		"hub runner>hub focus: {conversation: str, kind: str}"
+	],
 	"test_her_face_follows_each_hook_of_the_turn_her_voice_started": [
 		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}",
 		"file hook_payloads: {*: [str]}",

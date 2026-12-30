@@ -421,6 +421,13 @@ def test_her_face_shows_what_codex_says_during_a_turn(codex: Headless) -> None:
 	assert codex.told().count("said Je regarde.") == 1
 
 
+def test_each_answer_of_a_codex_turn_another_prompt_joined_is_shown(codex: Headless) -> None:
+	codex.core.type("first")
+	codex.core.type("second")
+	eventually(lambda: "reply Codex: second" in codex.told(), "the reply")
+	assert "said Codex: first" in codex.told()
+
+
 def test_a_background_model_change_and_stop_only_affect_the_caller(codex: Headless) -> None:
 	codex.core.type("work")
 	session = codex.session

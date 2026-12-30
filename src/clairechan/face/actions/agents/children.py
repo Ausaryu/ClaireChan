@@ -52,11 +52,9 @@ class Children(QObject):
 	""" A child's turn ended: its `Ending`. """
 	changed = Signal(object)
 	""" What a child did since it was last told, as a `to_core.Child`: the hub shows it among the conversations.
-	Or the `Taken` or `Untaken` of a message the hub had for one. """
+	Or the `Taken` or `Untaken` of a message the hub had for one, or the `to_core.ChildRefused` of something else it asked. """
 	asks = Signal(str, object)
 	""" A child, by its name, waits on a new request: its `to_hub.Asked`. """
-	refused = Signal(str, str)
-	""" A child did not take what the hub asked of it, with its conversation on the hub and why. """
 	dreaming = Signal()
 	""" The dream of the shared memory is now watched: it runs. """
 

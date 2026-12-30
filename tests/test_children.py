@@ -275,7 +275,7 @@ def test_a_message_reaches_a_sister_that_first_asks_how_to_resume_and_misses_ent
 
 
 @pytest.mark.parametrize(("status", "returncode", "stopped", "told"), [
-	("idle", 0, True, "released"), ("idle", 1, True, "refused"), ("shell", 0, False, "refused"), ("busy", 0, False, "refused"),
+	("idle", 0, True, "released"), ("idle", 1, True, "refused"), ("shell", 0, False, "works"), ("busy", 0, False, "works"),
 	("", 0, False, "released"),
 ])
 def test_a_sister_made_a_conversation_is_stopped_first_unless_it_or_its_command_still_works(
@@ -291,16 +291,12 @@ def test_a_sister_made_a_conversation_is_stopped_first_unless_it_or_its_command_
 	def live(_config: Path | None) -> dict[str, background.Row]:
 		return {"ab12": background.Row("working" if status == "busy" else "done", "ab12-0", "Tests", status)} if status else {}
 
-	def note_refused(_child_id: str, _why: str) -> None:
-		heard.append("refused")
-
-	def note_changed(child: to_core.Child) -> None:
-		heard.append(child.state)
+	def note_changed(child: to_core.Child | to_core.ChildRefused) -> None:
+		heard.append(child.state if isinstance(child, to_core.Child) else "works" if child.works else "refused")
 
 	monkeypatch.setattr(sister_jobs, "run", run)
 	monkeypatch.setattr(background, "live", live)
 	sisters = children.Children()
-	sisters.refused.connect(note_refused)
 	sisters.changed.connect(note_changed)
 	asked.do(sisters, to_face.ReleaseChild(id="ab12"))
 	assert (commands, heard) == ([("stop", "ab12")] if stopped else [], [told])

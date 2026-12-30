@@ -7,6 +7,7 @@ import msgspec
 
 from clairechan.conversations.permission import Detail
 from clairechan.conversations.usage_log import Agent
+from clairechan.hub_protocol.adopt import Adopt
 from clairechan.hub_protocol.branch import Branched
 from clairechan.hub_protocol.matrix_tree import Theme
 from clairechan.hub_protocol.receipts import Taken, Untaken
@@ -25,12 +26,6 @@ class ToHub(msgspec.Struct, frozen=True, tag_field="kind"):
 @dataclass_transform(frozen_default=True)
 class Happened(msgspec.Struct, frozen=True, tag_field="kind"):
 	""" What happened in a conversation the runner holds: one subclass for each `kind` of event. """
-
-
-class Adopt(ToHub, tag="adopt"):
-	""" The runner holds a conversation it started by itself, such as one the PC app's voice talks to. """
-	conversation: str
-	title: str = ""
 
 
 class Transcribed(ToHub, tag="transcribed"):
@@ -278,6 +273,8 @@ class Failed(Happened, tag="failed", omit_defaults=True):
 	text: str
 	retry_at: int = 0
 	""" Unix seconds when the plan's limit that ended it resets, 0 when it failed for another reason. """
+	works: bool = False
+	""" Whether a sister session did not become a conversation only because it still works, or a command it left in the background. """
 
 
 class Died(Happened, tag="died"):

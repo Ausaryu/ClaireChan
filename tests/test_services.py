@@ -218,7 +218,6 @@ def test_a_message_is_typed_into_a_sister_session_s_prompt_box_and_never_into_a_
 ) -> None:
 	opened: list[FakeTerminal] = []
 	followed: list[str] = []
-	refused: list[str] = []
 	lowered: list[str] = []
 
 	class Process:
@@ -249,28 +248,28 @@ def test_a_message_is_typed_into_a_sister_session_s_prompt_box_and_never_into_a_
 		return claude
 	def follow(_self: object, _child_id: str, name: str, **_options: object) -> None:
 		followed.append(name)
-	def note(child_id: str, _why: str) -> None:
-		refused.append(child_id)
+	def note(told: object) -> None:
+		answers.append(told)
 
 	monkeypatch.setattr(background, "run", claude_agents(active, [{"id": "ef56", "name": "MGS", "state": "failed"}]))
 	monkeypatch.setattr(asked.psutil, "process_iter", process_iter)
 	monkeypatch.setattr(attached, "spawn", spawn)
 	watched = children.Children()
 	monkeypatch.setattr(children.Children, "follow", follow)
-	watched.refused.connect(note)
+	answers: list[object] = []
+	watched.changed.connect(note)
 
 	asked.do(watched, to_face.TellChild(id="ab12", text="Continue.\nMerci"))
 	asked.do(watched, to_face.TellChild(id="cd34", text="Oui"))
 	assert [claude.sent for claude in opened] == [["Continue.\nMerci"]]
-	assert (followed, refused) == (["Rêve"], ["child-cd34"])
+	[refused] = answers
+	assert isinstance(refused, to_core.ChildRefused) and (followed, refused.conversation) == (["Rêve"], "child-cd34")
 
 	# One that names the message on the hub is answered for it
-	answers: list[object] = []
-	watched.changed.connect(answers.append)
 	asked.do(watched, to_face.TellChild(id="ef56", text="Continue.", prompt="p1"))
 	asked.do(watched, to_face.TellChild(id="cd34", text="Oui", prompt="p2"))
 	assert (followed, lowered) == (["Rêve", "MGS"], ["D:/projects/x/ef56-0000.jsonl"])
-	assert [type(answer) for answer in answers] == [Taken, Untaken] and refused == ["child-cd34"]
+	assert [type(answer) for answer in answers[1:]] == [Taken, Untaken]
 
 
 def test_the_agent_progress_tells_what_a_running_agent_and_a_finished_one_did(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

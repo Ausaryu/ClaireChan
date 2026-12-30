@@ -3,6 +3,11 @@
 # Constants
 CONTINUE: str = 'Continue. Answer my last message if it has no answer: "No response requested." is written by Claude Code.'
 """ What a conversation is told to take up a turn its account's limits ended. """
+MADE_CONVERSATION: str = (
+	"You are now one of the user's conversations, started again on the same history. The tools of your MCP servers may differ. "
+	"Go on now with the work you had left, unless it is done or a message said otherwise since."
+)
+""" What a sister session that became a conversation is told, when it had work left. """
 
 
 # Functions

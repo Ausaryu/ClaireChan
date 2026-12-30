@@ -143,6 +143,8 @@ class ChildRefused(ToCore, tag="child_refused"):
 	""" A sister session did not take what the hub asked of it, for the reason in `text`. """
 	conversation: str
 	text: str
+	works: bool = False
+	""" Whether it only has to end what it does first. """
 
 
 class AgentsLogged(ToCore, tag="agents_logged"):

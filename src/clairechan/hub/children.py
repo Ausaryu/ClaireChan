@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 import msgspec
 from stouputils.typing import JsonDict
 
-from clairechan.hub import accounts, deliveries, from_client, live_view, placement, runners, to_client
+from clairechan.hub import accounts, becoming, deliveries, from_client, live_view, placement, runners, to_client
 from clairechan.hub.store import CHILD_STATES, UNTOLD, Conversation, Store
 from clairechan.hub.store.prompts import DONE, SENT, TAKEN, Prompt
 from clairechan.hub_protocol import steps, to_hub, to_runner
@@ -48,15 +48,19 @@ async def promote(hub: Hub, conversation: Conversation) -> None:
 		problem = "It runs a turn: move it once done."
 	elif not conversation.child and (not conversation.session or accounts.is_codex(hub, conversation)):
 		problem = "Only a conversation that ran a turn on a Claude account becomes a sister session."
-	else:
-		# Before it leaves: a prompt that comes during the change would start the session a second time
-		hub.changing[conversation.id] = time.time()
-		if not await hub.send_runner(conversation.runner, to_runner.Promote(conversation=conversation.id)):
-			problem = "No runner is connected."
+	elif not await change(hub, conversation):
+		problem = "No runner is connected."
 	if problem:
 		hub.once_released.pop(conversation.id, None)
 		await hub.broadcast(to_client.Error(conversation=conversation.id, text=problem))
 		await changed(hub, conversation.id)
+
+
+async def change(hub: Hub, conversation: Conversation) -> bool:
+	""" Asks its machine for the change, its prompts waiting until `changed`, and says whether the request left. """
+	# Before it leaves: a prompt that comes during the change would start the session a second time
+	hub.changing[conversation.id] = time.time()
+	return await hub.send_runner(conversation.runner, to_runner.Promote(conversation=conversation.id))
 
 
 async def changed(hub: Hub, conversation_id: str) -> None:
@@ -80,8 +84,32 @@ async def leaves(hub: Hub, conversation: Conversation, message: from_client.Move
 	return True
 
 
+async def adopt(hub: Hub, runner: str, message: to_hub.Adopt) -> None:
+	""" A conversation a runner started by itself, such as one the PC app's voice talks to: the hub lists it as held there.
+	A sister session it made one of its conversations is one from then on, and `runs` with what it had. """
+	existing = hub.store.conversation(message.conversation)
+	title, sister = message.title.strip(), existing and (existing.child or existing.id in hub.changing)
+	if existing and not sister and (not title or existing.title == title):
+		return
+
+	conversation = existing or Conversation(message.conversation, runner=runner, updated=time.time())
+	conversation.title = title or conversation.title
+	if conversation.child:
+		known = hub.contexts.get(conversation.id)
+		conversation.child, conversation.updated, conversation.autocompact = "", time.time(), known.window if known else 0
+	if message.runs:
+		conversation.model, conversation.effort = message.runs.model, message.runs.effort
+		conversation.autocompact = message.runs.autocompact or conversation.autocompact
+
+	hub.store.save(conversation)
+	await hub.broadcast(to_client.changed(conversation))
+	await once_released(hub, conversation)
+	await changed(hub, conversation.id)
+
+
 async def once_released(hub: Hub, conversation: Conversation) -> None:
-	""" Does what `leaves` kept of a sister session, now a conversation. """
+	""" Does what `leaves` kept of a sister session, now a conversation, and has it go on with what it had left. """
+	becoming.made(hub, conversation)
 	match hub.once_released.pop(conversation.id, None):
 		case from_client.Move(runner=runner):
 			await placement.move(hub, conversation, runner)
@@ -127,6 +155,8 @@ async def on_child(hub: Hub, runner: str, message: to_hub.Child) -> None:
 	if rewritten or message.state != "running":
 		hub.writing.texts.pop(conversation_id, None)
 	await hub.writing.tell(conversation)
+	# Before what waits, whose turn would put the change off
+	await becoming.retry(hub, conversation_id if before[0] == "running" else "")
 	if any(prompt.state == DONE for prompt in typed):
 		await deliveries.advance(hub, conversation_id)
 

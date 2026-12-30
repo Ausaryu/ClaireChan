@@ -51,6 +51,8 @@ class CodexProcess(Engine[protocol.Message]):
 		self.offset: int | None = None
 		self.turn = ""
 		""" The id of the running turn, which a stop interrupts, empty between turns. """
+		self.replied = ""
+		""" The final answer of the running turn, until its end or another prompt. """
 		self.asking: set[str] = set()
 		""" The names of the prompts sent whose turn Codex did not tell yet. """
 		self.giving: asyncio.Task[None] | None = None
@@ -232,8 +234,10 @@ class CodexProcess(Engine[protocol.Message]):
 				self.full_until = resets.get(max(used, key=used.__getitem__, default=""), self.full_until)
 				if used or not allowed:
 					await self.report(to_hub.Limits(used=used, allowed=allowed, account=self.account.name, resets=resets))
+			case protocol.Replied(text):
+				self.replied = text
 			case queued.Read(name):
-				self.unread.read(name)
+				await self.on_read(name)
 			case partial.Piece(words):
 				self.on_piece(words)
 			case stream.Said(text):
@@ -250,8 +254,15 @@ class CodexProcess(Engine[protocol.Message]):
 			case _:
 				pass
 
+	async def on_read(self, name: str) -> None:
+		""" Tells the answer a turn already gave when a prompt joins it, as its end tells only the last one. """
+		self.unread.read(name)
+		if self.replied:
+			await self.report(to_hub.Said(text=self.replied))
+			self.replied = ""
+
 	async def finish_turn(self, *, failed: bool, text: str) -> None:
-		text, self.stopping, self.turn = (STOPPED if self.stopping else text), False, ""
+		text, self.stopping, self.turn, self.replied = (STOPPED if self.stopping else text), False, "", ""
 		steps = self.responses.values() or self.estimates
 		if steps:
 			await self.report(to_hub.Usage(

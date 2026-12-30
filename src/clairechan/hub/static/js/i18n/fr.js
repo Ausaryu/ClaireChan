@@ -408,6 +408,7 @@ export const fr = {
 	fromTask: "Tâche de fond",
 	fromChild: "Session sœur",
 	toldAgain: "Tour coupé, repris",
+	madeConversation: "Devenue une conversation, elle continue",
 	childSessions: "Sessions sœurs",
 	childSession: "Session sœur",
 	childSessionTitle: "Une session sœur lancée en arrière-plan pour une tâche : on la lit et on lui répond ici, sur n'importe quelle machine",

@@ -4,9 +4,9 @@ import asyncio
 import uuid
 from typing import TYPE_CHECKING
 
-from clairechan.hub import deliveries, placement, to_client
+from clairechan.hub import becoming, deliveries, placement, to_client
 from clairechan.hub.store import Conversation
-from clairechan.hub.store.prompts import DONE, HELD, PAUSED, SENT, TAKEN, WAITING, Prompt
+from clairechan.hub.store.prompts import DONE, HELD, ONCE_MADE, PAUSED, SENT, TAKEN, WAITING, Prompt
 from clairechan.hub_protocol import to_runner
 from clairechan.hub_protocol.events import echoes
 
@@ -123,9 +123,10 @@ async def follow_turn(hub: Hub, conversation_id: str, kind: str, runner: str, te
 			hub.ended.add(conversation_id)
 		else:
 			hub.busy.pop(conversation_id, None)
+			await becoming.retry(hub, conversation_id)
 	await took(hub, conversation_id, kind, text)
-	if kind == "failed":
-		hub.changing.pop(conversation_id, None)
+	if kind == "failed" and hub.changing.pop(conversation_id, None):
+		hub.store.end_prompts(conversation_id, ONCE_MADE)
 	if kind in ("said", "tool", "reply", "failed", "died") and conversation_id not in hub.after_turn:
 		await deliveries.release(hub, conversation_id)
 

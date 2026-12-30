@@ -63,7 +63,13 @@ class Tokens:
 	response: str = ""
 
 
-type Message = Tokens | Answered | Refused | Begun | Event | Tool | Live
+@dataclass(frozen=True)
+class Replied:
+	""" A final answer. The turn goes on after it when it takes another prompt, and ends on the answer to that one. """
+	text: str
+
+
+type Message = Tokens | Replied | Answered | Refused | Begun | Event | Tool | Live
 
 
 # Functions
@@ -218,8 +224,8 @@ def item(entry: JsonDict) -> list[Message]:
 	[Tool(tool='maps.map_work', input={'map': 'm1', 'idea': 'i1'}, use=UNSET, added=0, removed=0)]
 	"""
 	match entry.get("type"):
-		case "agentMessage" if entry.get("phase") != "final_answer" and entry.get("text"):
-			return [Said(entry["text"])]
+		case "agentMessage" if text := entry.get("text"):
+			return [Replied(text) if entry.get("phase") == "final_answer" else Said(text)]
 		case "commandExecution":
 			command = mask_text(unwrapped(entry["command"]))
 			match entry.get("commandActions"):

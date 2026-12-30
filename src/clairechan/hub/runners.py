@@ -11,7 +11,20 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from starlette.requests import HTTPConnection
 
 from clairechan.conversations.registry import title_of
-from clairechan.hub import accounts, appearance, children, deliveries, live_view, mcp, queues, security, sign_in, to_client, voice
+from clairechan.hub import (
+	accounts,
+	appearance,
+	becoming,
+	children,
+	deliveries,
+	live_view,
+	mcp,
+	queues,
+	security,
+	sign_in,
+	to_client,
+	voice,
+)
 from clairechan.hub.round_table import binned, course
 from clairechan.hub.store import Conversation, Device, Store
 from clairechan.hub.waking import wake_late
@@ -73,6 +86,8 @@ async def serve(hub: Hub, socket: WebSocket, name: str) -> None:
 
 async def on_message(hub: Hub, name: str, message: to_hub.Frame) -> None:
 	match message:
+		case to_hub.Event(conversation=conversation, event=to_hub.Failed(works=True)) if await becoming.still_works(hub, conversation):
+			pass
 		case to_hub.Event(conversation=conversation, event=event):
 			await on_event(hub, name, conversation, event)
 		case receipts.Taken():
@@ -81,7 +96,7 @@ async def on_message(hub: Hub, name: str, message: to_hub.Frame) -> None:
 		case receipts.Untaken():
 			await deliveries.on_untaken(hub, message)
 		case to_hub.Adopt():
-			await adopt(hub, name, message)
+			await children.adopt(hub, name, message)
 		case to_runner.Copy():
 			await hub.copying.on_copy(name, message)
 		case to_hub.Uncopy():
@@ -227,24 +242,6 @@ async def on_prompt(hub: Hub, runner: str, conversation: Conversation, event: to
 		conversation.title = conversation.title or title_of(event.text)
 	hub.store.save(conversation)
 	await hub.broadcast(to_client.changed(conversation))
-
-
-async def adopt(hub: Hub, runner: str, message: to_hub.Adopt) -> None:
-	""" A conversation a runner started by itself, such as one the PC app's voice talks to: the hub lists it as held there.
-	A sister session it made one of its conversations is one from then on, and compacts at the window it had. """
-	existing = hub.store.conversation(message.conversation)
-	title = message.title.strip()
-	if existing and not existing.child and (not title or existing.title == title):
-		return
-	conversation = existing or Conversation(message.conversation, runner=runner, updated=time.time())
-	conversation.title = title or conversation.title
-	if conversation.child:
-		known = hub.contexts.get(conversation.id)
-		conversation.child, conversation.updated, conversation.autocompact = "", time.time(), known.window if known else 0
-	hub.store.save(conversation)
-	await hub.broadcast(to_client.changed(conversation))
-	await children.once_released(hub, conversation)
-	await children.changed(hub, conversation.id)
 
 
 async def on_pc_message(hub: Hub, message: to_hub.Located | to_hub.Matrix | to_hub.Appearance | to_hub.Agents) -> None:

@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 
 import msgspec
 
-from clairechan.hub import from_client, placement, queues, to_client
+from clairechan.hub import becoming, from_client, placement, queues, to_client
 from clairechan.hub.store import Conversation
 from clairechan.hub.store.prompts import DONE, PAUSED, SENT, TAKEN, WAITING, Prompt
 from clairechan.hub_protocol import to_runner
@@ -158,6 +158,8 @@ async def taken(hub: Hub, conversation: Conversation, prompt: Prompt, state: str
 		hub.ended.discard(conversation.id)
 		hub.busy.pop(conversation.id, None)
 	await queues.tell_queue(hub, conversation.id)
+	if over:
+		await becoming.retry(hub, conversation.id)
 	if over or conversation.child:
 		await release(hub, conversation.id)
 

@@ -25,6 +25,16 @@ class RefusedError(Exception):
 	""" A sister session did not take what was asked of it: what the user is told. """
 
 
+class StillWorksError(RefusedError):
+	""" It becomes a conversation once its turn and the commands it left in the background end. """
+
+	def __init__(self) -> None:
+		super().__init__(tr(
+			"The sister session did not become a conversation: it still works, or a command it left in the background runs.",
+			"La session sœur n'est pas devenue une conversation : elle travaille encore, ou une commande en arrière-plan tourne.",
+		))
+
+
 @dataclass(frozen=True)
 class Listed:
 	""" A background session as `claude agents` lists it, with the folder of the account that lists it. """
@@ -200,10 +210,7 @@ def release(child_id: str, pool: accounts.Pool) -> None:
 	with CHANGING:
 		child = listed(pool).get(child_id)
 		if child and (child.awake or child.shell):
-			raise RefusedError(tr(
-				"The sister session did not become a conversation: it still works, or a command it left in the background runs.",
-				"La session sœur n'est pas devenue une conversation : elle travaille encore, ou une commande en arrière-plan tourne.",
-			))
+			raise StillWorksError
 		if child and run("stop", child_id, env=environment(child.config)).returncode:
 			raise RefusedError(tr("The sister session did not stop.", "La session sœur ne s'est pas arrêtée."))
 		keep_made(child_id, None)

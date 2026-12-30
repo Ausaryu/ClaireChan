@@ -72,12 +72,13 @@ def test_a_pipe_escaped_in_a_table_is_text_of_its_cell(chrome: Devtools) -> None
 		assert cells == [["Type", "Meaning"], ["str | None", "text | nothing"], ["a", "b |"]]
 
 
-def test_a_cut_turn_the_app_takes_up_again_is_not_shown_as_a_sister_sessions_report(chrome: Devtools) -> None:
+def test_what_the_app_tells_a_session_is_not_shown_as_a_sister_sessions_report(chrome: Devtools) -> None:
 	report: JsonDict = {"id": 13, "kind": "prompt", "text": "The session is done.", "origin": "child", "at": 13}
 	again: JsonDict = {"id": 14, "kind": "prompt", "text": "Go on with that turn.", "origin": "app", "at": 14}
-	with driven(chrome, [report, again], ".written", touch=True) as phone:
+	made: JsonDict = {"id": 15, "kind": "prompt", "text": "Go on with your work.", "origin": "made", "at": 15}
+	with driven(chrome, [report, again, made], ".written", touch=True) as phone:
 		labels = phone.run("[...document.querySelectorAll('.written .from span')].map((node) => node.textContent)")
-		assert labels == ["Sister session", "Cut turn taken up again"]
+		assert labels == ["Sister session", "Cut turn taken up again", "Now a conversation, it goes on"]
 
 
 def test_a_message_of_another_session_looks_like_the_app_s_own_and_folds_and_a_background_task_does_not_stand_out(

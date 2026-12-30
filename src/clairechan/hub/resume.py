@@ -5,7 +5,7 @@ import logging
 import time
 from typing import TYPE_CHECKING
 
-from clairechan.hub import deliveries, to_client
+from clairechan.hub import becoming, deliveries, to_client
 from clairechan.hub.store import Conversation
 from clairechan.hub_protocol.handoff import CONTINUE
 
@@ -40,6 +40,7 @@ async def follow(hub: Hub) -> None:
 				LOG.exception("The conversation %s did not go on after its limits", conversation.id[:8])
 		try:
 			await deliveries.retry(hub)
+			await becoming.retry(hub)
 		except Exception:
 			LOG.exception("What waits was not sent again")
 		await asyncio.sleep(POLL_S)

@@ -3,6 +3,8 @@
 import uuid
 from typing import TYPE_CHECKING
 
+import msgspec
+
 from clairechan.app.sessions.stream import StreamSession
 from clairechan.claude_code import hooks
 from clairechan.engines.codex_process import CodexProcess, account_list
@@ -28,13 +30,13 @@ def on_told(core: Core, engine: CodexProcess, session: StreamSession, told: Told
 		if core.hub:
 			core.hub.link.send(account_list(core.pool))
 
+	if isinstance(told, to_hub.Said | to_hub.Writing):
+		told = msgspec.structs.replace(told, text=shown(told.text))
 	if event := hook_of(engine, told, compacting=session.compacting):
 		core.on_hook(engine.conversation, event)
 		if isinstance(event, hooks.Stop):
 			assert isinstance(told, to_hub.Reply)
 			told = to_hub.Reply(text=event.text, images=told.images)
-	if isinstance(told, to_hub.Writing):
-		told = to_hub.Writing(text=shown(told.text))
 	if not isinstance(told, to_hub.Prompt):
 		session.on_told(told, left)
 

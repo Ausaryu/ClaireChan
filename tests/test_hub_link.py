@@ -361,6 +361,10 @@ def test_a_sister_session_whose_process_ended_becomes_a_conversation_of_the_acco
 	transcript = tmp_path / "codex" / "pro" / "projects" / "p" / "s1.jsonl"
 	transcript.parent.mkdir(parents=True)
 	transcript.write_text("{}", encoding="utf-8")
+	job = background.job_file("ab12", {CONFIG_VAR: str(core.pool.find("pro").config)})
+	job.parent.mkdir(parents=True)
+	flags = ["--model", "claude-opus-4-1", "--effort", "max", "--settings", '{"autoCompactWindow": 400000}']
+	job.write_text(json.dumps({"respawnFlags": flags}), encoding="utf-8")
 	entry = {
 		"id": "child-ab12", "title": "Tests", "runner": "pc", "session": "s1", "cwd": "D:/dev", "child": "done", "model": "opus",
 		"effort": "max",
@@ -373,11 +377,12 @@ def test_a_sister_session_whose_process_ended_becomes_a_conversation_of_the_acco
 	hub.on_child(to_core.Child(id="ab12", name="", state="released", conversation="child-ab12"))
 	kept = Registry(tmp_path / "conversations.json", tmp_path / "session_id").get("child-ab12")
 	assert kept and (kept.title, kept.session, kept.account, kept.cwd) == ("Tests", "s1", "pro", "D:/dev")
-	assert (kept.model, kept.effort) == ("opus", "max")
+	assert (kept.model, kept.effort, kept.autocompact) == ("claude-opus-4-1", "max", 400_000)
 	# The sessions that write to it reach it with no prompt of the user first
 	assert kept.awaited and "child-ab12" in core.sessions
+	runs = {"model": "claude-opus-4-1", "effort": "max", "reviewer": "", "autocompact": 400_000}
 	assert sent[-2:] == [
-		{"kind": "adopt", "conversation": "child-ab12", "title": "Tests"},
+		{"kind": "adopt", "conversation": "child-ab12", "title": "Tests", "runs": runs},
 		{"kind": "event", "conversation": "child-ab12", "event": {"kind": "session", "session": "s1", "account": "pro"}},
 	]
 	assert not hub.child_sessions
@@ -459,7 +464,7 @@ def test_a_conversation_made_a_sister_session_then_given_back_is_the_same_conver
 	assert commands == ["rm", "--bg", "stop"]
 	back = core.registry.get("phone-1")
 	assert back and (back.title, back.session, back.account) == ("Tests", session, "pro")
-	assert sent[-2:] == [{"kind": "adopt", "conversation": "phone-1", "title": "Tests"}, on_pro]
+	assert [sent[-2][key] for key in ("kind", "conversation", "title")] == ["adopt", "phone-1", "Tests"] and sent[-1] == on_pro
 
 
 def test_a_phone_prompt_typed_with_the_paths_of_its_pictures_is_not_shown_twice(
