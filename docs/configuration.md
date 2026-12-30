@@ -152,21 +152,34 @@ What the other bot writes shows as written by yours, its private messages includ
 
 ### Forums she takes part in
 
-Claire can discuss in the posts of a forum with those who write there. She does so in no forum until you add it: copy its link in Discord (right-click, *Copy Link*), then *Discord integration* > *Add a forum* in the tray menu, which checks that the bot may answer there.
-Each server then has its menu, with its forums to remove and these settings:
+Claire can discuss in the posts of a forum with those who write there. She does so in no forum until you add it, once the bot above is on and in your server:
+
+1. In Discord, create the channel: **+** beside a category, then the type *Forum*. You need *Manage Channels* there, and if the type is missing, turn on *Server Settings* > *Enable Community* first.
+2. Give the bot its rights on the forum: *Edit Channel* > *Permissions*, add the role of the bot, then allow:
+   - *View Channel*, *Read Message History* and *Send Messages in Threads*, without which the forum is refused. The invite gave them already, unless the forum is private.
+   - *Pin Messages*, to pin the summary of a closed post, and *Manage Threads*, to tag the posts. Both are optional: without them she answers all the same, and the log tells what she could not do.
+   - Grant these two on the forum alone, which is why the invite leaves them out: on the whole server, the bot could pin anywhere, and close, delete and read the threads of every channel it sees, private ones included, which it would then keep on this PC.
+3. In the settings of the forum, create the tags *In progress*, *Decided* and *Abandoned*, or *En cours*, *Décidé* and *Abandonné*. She creates a missing one only with *Manage Channels*, which the bot is better without.
+4. Right-click the forum, then *Copy Link*. The link looks like `https://discord.com/channels/<server>/<forum>` and holds both ids, so there is nothing else to look up.
+5. In the tray menu, *Discord integration* > *Add a forum*, paste the link and confirm. The bot checks that it may answer there: a notification says it is done, or the window comes back with what is missing.
+6. Write a post that mentions the bot: she answers in it.
+
+The server then has its own menu under *Discord integration*, named after it, with *Remove <forum>* for each of its forums and these settings:
 
 - **Mode**: *Passive*, the default, answers a message that mentions the bot, one of its roles, `@here` or `@everyone`, or that replies to it. *Active* also reads each post after 30 s of calm and answers when it has something to add. *Off* answers nothing.
 - **Replies per hour**: 20 by default. A call over it waits for its turn. She also stops after three turns in a row with bots alone, until a human writes.
 - **Account**, **Model** and **Effort**: a Claude account, Sonnet and medium by default. ChatGPT accounts are not offered, as Codex always comes with a shell.
 
-A call made while the PC was off gets its answer within 24 hours, and the rest is read without one. *Edit the prompt* opens a text of yours, added to her instructions in every forum.
+A call made while the PC was off gets its answer if the PC is back within 24 hours, and the rest is read without one.
 
-A human who asks her to close a post gets a summary: the decisions the humans made, who does what and the open questions. She pins it, then starts from it rather than from the whole post. The post is tagged *In progress*, *Decided* or *Abandoned*.
-Pinning needs *Pin Messages*, tagging *Manage Threads*, and creating the tags *Manage Channels*, which you can spare by creating the three tags yourself. Without them she answers all the same.
+**Your prompt.** *Discord integration* > *Edit the prompt* opens `%APPDATA%\ClaireChan\discord\forum_prompt.txt`, empty at first. Write there what she should know or how she should speak, such as what your project is, then save: it follows her built-in instructions from her next answer on, in the forums of every server.
+Those who write in the forum may get her to repeat it, so put no secret in it.
+
+**Closing a post.** A human who asks her to close a post gets a summary: the decisions the humans made, who does what and the open questions. She pins it, then starts from it rather than from the whole post. The tag of the post goes from *In progress* to *Decided* or *Abandoned*.
 
 **What strangers can do.** Anyone who may write in the forum can call her and use up your account's limits: the replies per hour bound it, except for the readings of the active mode that end in silence.
 Each turn runs a `claude` without tools, MCP servers, files or memory, which gets nothing but the post and is stopped if it reports any tool. It cannot reach your PC, your conversations or the `discord_*` tools.
-Yet Claude Code always tells the model your account's e-mail address and your organization's instructions. She is told to keep them to herself, and an address the post does not hold is masked, but a clever message may still get them out in other words: prefer a personal account, outside any organization, and put no secret in your prompt.
+Yet Claude Code always tells the model your account's e-mail address and your organization's instructions. She is told to keep them to herself, and an address the post does not hold is masked, but a clever message may still get them out in other words: prefer a personal account, outside any organization.
 
 ## Characters, skins and chimes
 
