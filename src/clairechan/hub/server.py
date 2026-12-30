@@ -42,6 +42,7 @@ from clairechan.hub import (
 	runners,
 	security,
 	shell_tasks,
+	shells,
 	terminals,
 	to_client,
 	videos,
@@ -122,6 +123,7 @@ class Hub:
 		""" What the user asked of a sister session that only a conversation takes, done once its machine made it one. """
 		self.late: set[str] = set()
 		""" The conversations whose queue waited `grace` for their runner, which is still away. """
+		self.shells = shells.Terminals()
 		self.listening: dict[WebSocket, str] = {}
 		""" The conversation each client says the replies of aloud. """
 		self.voices: dict[int, asyncio.Task[bytes | None]] = {}

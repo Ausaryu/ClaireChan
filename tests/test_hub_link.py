@@ -38,7 +38,7 @@ from clairechan.conversations.accounts import Account, Pool
 from clairechan.conversations.registry import Conversation, Registry, full_listing, pick
 from clairechan.face.actions.agents import asked, children
 from clairechan.hub.clients import MESSAGE_BYTES
-from clairechan.hub_protocol import events as agent_events, shell_tasks, sister_jobs, sisters, to_hub, to_runner
+from clairechan.hub_protocol import events as agent_events, shell_asks, shell_tasks, sister_jobs, sisters, to_hub, to_runner
 from clairechan.hub_protocol.steps import digests
 from clairechan.link import PEER, to_core, to_face
 from clairechan.voice import audio
@@ -248,11 +248,13 @@ def test_what_ended_while_the_hub_was_out_of_reach_reaches_it_in_order_once_it_i
 	link.tell("c1", to_hub.Died())
 	link.tell("c2", to_hub.Expired(request="7"))
 	link.tell("c2", to_hub.Failed(text="Stopped."))
+	link.send(shell_asks.Printed("c2", "", ran=shell_asks.Ran("systemctl restart network", 0)))
 
 	async def reconnect() -> None:
 		link.socket = socket
 		await link.connected()
 		await eventually_async(lambda: len(events_of(socket.sent)) == 4, "what ended to reach the hub")
+		await eventually_async(lambda: any(each["kind"] == "shell" for each in socket.sent), "the end of the command to reach the hub")
 
 	asyncio.run(reconnect())
 	assert events_of(socket.sent) == [("c1", "reply"), ("c1", "died"), ("c2", "expired"), ("c2", "failed")]

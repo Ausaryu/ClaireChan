@@ -272,6 +272,15 @@ declare namespace Protocol {
 			status: string;
 			doing?: string;
 		}
+		/** What a terminal printed, `reset` when it is all of it, and whether it `ended`, told to the hub and on to the pages. */
+		interface Printed {
+			kind: "shell";
+			conversation: string;
+			text: string;
+			reset?: boolean;
+			ended?: boolean;
+			ran?: Ran | null;
+		}
 		/** The prompts waiting in a conversation, and whether the runner they wait for is late. */
 		interface Queue {
 			kind: "queue";
@@ -290,6 +299,13 @@ declare namespace Protocol {
 			at: number;
 			why: string;
 		}
+		/** What became of a command run as root: its exit code and the end of its output, or no code and `why`. */
+		interface Ran {
+			command: string;
+			code: number | null;
+			output?: string;
+			why?: string;
+		}
 		/** The hub has this prompt or verdict of the client, which stops sending it again. */
 		interface Received {
 			kind: "received";
@@ -305,6 +321,12 @@ declare namespace Protocol {
 		interface Runners {
 			kind: "runners";
 			runners: string[];
+		}
+		/** Tells the pages that the session opens the terminal of its conversation, or has a command wait there for the password. */
+		interface Shown {
+			kind: "shell_asked";
+			conversation: string;
+			new?: boolean;
 		}
 		/** Transient instructions returned to the device which requested sign-in. */
 		interface SignInStatus {
@@ -381,13 +403,17 @@ declare namespace Protocol {
 			text: string;
 			more: boolean;
 		}
-		type Message = Hello | Changed | Deleted | Usage | Context | Voice | Located | Queue | Received | Runners | SignInStatus | Accounts | Machines | Matrix | Appearance | Takeover | Event | Writing | Maps | MapChanged | TableList | Working | Dismissed | Error;
+		type Message = Hello | Changed | Deleted | Usage | Context | Voice | Located | Queue | Received | Runners | SignInStatus | Accounts | Machines | Matrix | Appearance | Takeover | Event | Writing | Maps | MapChanged | TableList | Working | Dismissed | Printed | Shown | Error;
 	}
 	namespace FromClient {
 		/** The user has the commands the running turn waits for go on in the background, and what waits for the turn go to it. */
 		interface Background {
 			kind: "background";
 			conversation: string;
+		}
+		/** Ends the terminal. */
+		interface Closed {
+			kind: "close";
 		}
 		/** The user opened what fills the conversation's context. */
 		interface Context {
@@ -404,7 +430,7 @@ declare namespace Protocol {
 			kind: "dismiss";
 			conversation: string;
 		}
-		/** An item dropped into the hub's page, as a browser describes it: never with its path. */
+		/** An item dropped into the hub's page, as a browser describes it: never with its path, `modified` in milliseconds since 1970. */
 		interface Dropped {
 			name: string;
 			size?: number;
@@ -455,6 +481,13 @@ declare namespace Protocol {
 			kind: "name_machine";
 			machine: string;
 			name: string;
+		}
+		/** The page shows the terminal at this size, and is told all it printed. */
+		interface Opened {
+			kind: "open";
+			lines: number;
+			columns: number;
+			new?: boolean;
 		}
 		/** A picture pasted into a prompt: its media type, and its bytes in base64. */
 		interface Picture {
@@ -512,6 +545,12 @@ declare namespace Protocol {
 			kind: "send_now";
 			conversation: string;
 		}
+		/** The client's terminal of a conversation, whose output it is told once it shows it. */
+		interface Shell {
+			kind: "shell";
+			conversation: string;
+			asked: Opened | Typed | Closed;
+		}
 		interface SignIn {
 			kind: "sign_in";
 			runner: string;
@@ -528,6 +567,10 @@ declare namespace Protocol {
 		interface Stop {
 			kind: "stop";
 			conversation: string;
+		}
+		interface Typed {
+			kind: "type";
+			text: string;
 		}
 		/** The user took back the last clear of the conversation's context. */
 		interface Unclear {
@@ -561,7 +604,7 @@ declare namespace Protocol {
 			map?: string;
 			idea?: string;
 		}
-		type Message = SignIn | Prompt | Speak | Follow | Unqueue | Verdict | Voice | Limits | Locate | Reveal | MatrixSet | Prefer | NameMachine | Stop | SendNow | Background | Delete | Rename | Pin | Move | Context | Unclear | Model | Resume | Promote | Work | Dismiss;
+		type Message = SignIn | Shell | Prompt | Speak | Follow | Unqueue | Verdict | Voice | Limits | Locate | Reveal | MatrixSet | Prefer | NameMachine | Stop | SendNow | Background | Delete | Rename | Pin | Move | Context | Unclear | Model | Resume | Promote | Work | Dismiss;
 	}
 	namespace RoundTables {
 		interface Act {

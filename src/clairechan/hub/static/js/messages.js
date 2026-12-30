@@ -3,6 +3,7 @@
 import { CONTEXT_KEY, CURRENT_KEY, PLACES_KEY, PROTOCOL, save, state } from "./state.js";
 import { applyAppearance, hubText, t } from "./i18n.js";
 import { reloadIfIdle, renew } from "./hub.js";
+import { onShell, onShellAsked, openShell } from "./shell.js";
 import { notice, renderThread } from "./thread.js";
 import { markWaiting } from "./waiting.js";
 import { onLocated } from "./attachments.js";
@@ -27,6 +28,7 @@ import { followTables, onTables } from "./tables/page.js";
 export function receive(message) {
 	switch (message.kind) {
 		case "hello":
+			openShell();
 			if (message.protocol !== PROTOCOL) {
 				state.outdated = true;
 				reloadIfIdle();
@@ -90,6 +92,12 @@ export function receive(message) {
 			break;
 		case "received":
 			onReceived(message);
+			break;
+		case "shell":
+			onShell(message);
+			break;
+		case "shell_asked":
+			onShellAsked(message);
 			break;
 		case "located":
 			onLocated(message);

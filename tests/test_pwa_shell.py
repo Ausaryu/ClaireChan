@@ -23,6 +23,7 @@ def test_the_service_worker_keeps_every_module_and_asset_static_holds() -> None:
 	loaded = {f"/static/{path.relative_to(appearance.STATIC).as_posix()}" for path in appearance.STATIC.rglob("*") if path.is_file()}
 	assert set(files) - {"/", "/manifest.webmanifest", "/face.png", "/favicon.ico"} == loaded - {
 		"/static/sw.js", "/static/bricolage-OFL.txt", "/static/index.html", "/static/manifest.webmanifest",
+		"/static/xterm/LICENSE.txt", "/static/xterm/xterm.d.mts", "/static/xterm/addon-fit.d.mts",
 	}
 	assert "/static/js/main.js" in files
 

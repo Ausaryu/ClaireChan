@@ -260,8 +260,8 @@ button:not(:disabled):active { transform: scale(0.97); }
 	display: grid; place-items: center; flex: none; height: 20px; margin: calc(-10px - var(--gap)) -4px -10px;
 	z-index: 1; cursor: ns-resize; touch-action: none; user-select: none;
 }
-#child-grip::before { content: ""; width: 32px; height: 3px; border-radius: 2px; background: var(--muted); }
-#child-grip:is(:hover, :active)::before { background: var(--accent); }
+:is(#child-grip, .printed-grip)::before { content: ""; width: 32px; height: 3px; border-radius: 2px; background: var(--muted); }
+:is(#child-grip, .printed-grip):is(:hover, :active)::before { background: var(--accent); }
 .children { display: flex; flex-direction: column; max-height: min(20%, 11rem); margin: 0 -4px; padding: 4px 4px 0; border-top: 1px solid var(--line); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 .children:has(.open) { height: var(--child-height); min-height: 3.75rem; max-height: var(--child-height, min(20%, 11rem)); }
 .children:empty { display: none; }
@@ -478,7 +478,7 @@ time.at {
 .views button[aria-current="page"], .icon.small[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-strong); }
 /* The context beside the conversation, which stays usable */
 .side {
-	width: 300px; flex: none; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden;
+	position: relative; width: 300px; flex: none; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden;
 	border-left: 1px solid var(--line); background: var(--panel);
 }
 .side[hidden] { display: none; }
@@ -486,6 +486,16 @@ time.at {
 @media (min-width: 761px) and (max-width: 1100px) and (min-height: 461px) {
 	.side { position: fixed; inset: 0 60px 0 auto; z-index: 3; box-shadow: var(--shadow); }
 }
+/* The terminal, as wide as its left edge was last dragged, giving way before the conversation is too narrow to read */
+@media (min-width: 1101px) { .app > .main { min-width: 500px; } }
+.shell-panel { flex: 0 1 auto; min-width: 280px; width: clamp(280px, var(--shell-width, 460px), 70vw); }
+.shell-panel h2 { margin-right: auto; }
+.shell-grip { position: absolute; inset: 0 auto 0 0; width: 6px; z-index: 1; cursor: col-resize; touch-action: none; }
+.shell-grip:hover, .shell-grip:active { background: var(--accent); }
+.shell-screen { flex: 1; min-height: 0; overflow: hidden; background: #000; padding-left: 6px; }
+.shell-keys { display: none; gap: 6px; padding: 8px; }
+.shell-keys button { flex: 1; min-height: 40px; border: 1px solid var(--line); border-radius: 10px; background: var(--raised); color: var(--text); font: inherit; font-size: 0.85rem; }
+@media (hover: none) { .shell-keys { display: flex; } }
 /* Laid out as Claude's own Context panel: a small title, then compact rows in a small font */
 .assistant-toggle {
 	flex: none;
@@ -654,10 +664,10 @@ time.at {
 .msg.hers, .msg.interim { align-self: stretch; padding: 2px 0; border-radius: 0; }
 .msg.hers img { display: block; max-height: 65vh; width: auto; height: auto; cursor: zoom-in; border-radius: 8px; }
 .msg.agent { align-self: center; width: min(100%, 560px); color: var(--muted); background: var(--panel); border: 1px solid var(--line); border-radius: 14px; font-size: 0.85rem; }
-.msg.agent summary { display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600; color: var(--text); list-style: none; }
-.msg.agent summary::-webkit-details-marker { display: none; }
-.msg.agent summary::before { content: ""; flex: none; width: 5px; height: 5px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); transition: transform 0.2s var(--ease); }
-.msg.agent[open] summary::before { transform: rotate(45deg); }
+:is(.msg.agent, .printed) summary { display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600; color: var(--text); list-style: none; }
+:is(.msg.agent, .printed) summary::-webkit-details-marker { display: none; }
+:is(.msg.agent, .printed) summary::before { content: ""; flex: none; width: 5px; height: 5px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); transition: transform 0.2s var(--ease); }
+:is(.msg.agent, .printed)[open] summary::before { transform: rotate(45deg); }
 .msg.agent[open] summary { margin-bottom: 6px; }
 .foreign { align-self: center; display: flex; flex-direction: column; align-items: center; gap: 6px; width: min(100%, 560px); }
 .foreign .msg.agent { width: 100%; }
@@ -667,6 +677,9 @@ time.at {
 .msg.written .from { margin-bottom: 4px; }
 .msg.written .from img { width: 16px; height: 16px; border-radius: 50%; }
 .msg pre { margin: 10px 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--code); overflow-x: auto; white-space: pre; font-family: var(--mono); font-size: 0.84rem; line-height: 1.5; tab-size: 4; }
+/* What a command printed scrolls in seven lines, from its end, which tells how it went, until its grip gives it more */
+.printed pre { display: flex; flex-direction: column-reverse; align-items: flex-start; height: var(--height, 12em); max-height: max-content; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.printed-grip:not([hidden]) { display: grid; place-items: center; height: 20px; cursor: ns-resize; touch-action: none; user-select: none; }
 .steps { align-self: flex-start; max-width: 100%; min-width: 0; font-size: 0.85rem; color: var(--muted); }
 .steps summary, .steps .step-line { display: flex; gap: 8px; align-items: center; min-width: 0; }
 .steps summary { cursor: pointer; list-style: none; padding: 4px 10px 4px 8px; margin-left: -8px; border-radius: 10px; }
@@ -1040,7 +1053,7 @@ dialog button { width: 100%; padding: 13px; border: 0; border-radius: 12px; back
 /* A tablet upright: the header's icons stand closer, which leaves the title and the pickers under it their width */
 @media (max-width: 1000px) {
 	.bar { gap: 2px; }
-	.bar .icon.small { width: 34px; height: 34px; }
+	.bar .icon.small { width: 30px; height: 34px; }
 }
 
 /* A phone, upright or on its side: narrow or short */
@@ -1050,6 +1063,8 @@ dialog button { width: 100%; padding: 13px; border: 0; border-radius: 12px; back
 	/* The context covers the right of the conversation, closed by its own button, the header's or a swipe */
 	.side { position: fixed; inset: 0 0 0 auto; z-index: 3; width: min(92vw, 380px); box-shadow: var(--shadow); transition: transform 0.3s var(--ease), display 0.3s allow-discrete; }
 	.side[hidden] { transform: translateX(100%); }
+	.shell-panel { width: 100vw; }
+	.shell-grip { display: none; }
 	@starting-style { .side { transform: translateX(100%); } }
 	.bar { gap: 2px; padding-left: 4px; padding-right: 6px; }
 	.bar .icon.small { width: 34px; height: 34px; }

@@ -20,6 +20,21 @@
 				"title": "Background",
 				"type": "object"
 			},
+			"Closed": {
+				"description": "Ends the terminal. ",
+				"properties": {
+					"kind": {
+						"enum": [
+							"close"
+						]
+					}
+				},
+				"required": [
+					"kind"
+				],
+				"title": "Closed",
+				"type": "object"
+			},
 			"Context": {
 				"description": "The user opened what fills the conversation's context. ",
 				"properties": {
@@ -78,7 +93,7 @@
 				"type": "object"
 			},
 			"Dropped": {
-				"description": "An item dropped into the hub's page, as a browser describes it: never with its path. ",
+				"description": "An item dropped into the hub's page, as a browser describes it: never with its path, `modified` in milliseconds since 1970. ",
 				"properties": {
 					"folder": {
 						"default": false,
@@ -276,6 +291,33 @@
 					"name"
 				],
 				"title": "NameMachine",
+				"type": "object"
+			},
+			"Opened": {
+				"description": "The page shows the terminal at this size, and is told all it printed. ",
+				"properties": {
+					"columns": {
+						"type": "integer"
+					},
+					"kind": {
+						"enum": [
+							"open"
+						]
+					},
+					"lines": {
+						"type": "integer"
+					},
+					"new": {
+						"default": false,
+						"type": "boolean"
+					}
+				},
+				"required": [
+					"kind",
+					"lines",
+					"columns"
+				],
+				"title": "Opened",
 				"type": "object"
 			},
 			"Picture": {
@@ -497,6 +539,47 @@
 				"title": "SendNow",
 				"type": "object"
 			},
+			"Shell": {
+				"description": "The client's terminal of a conversation, whose output it is told once it shows it. ",
+				"properties": {
+					"asked": {
+						"anyOf": [
+							{
+								"$ref": "#/$defs/Opened"
+							},
+							{
+								"$ref": "#/$defs/Typed"
+							},
+							{
+								"$ref": "#/$defs/Closed"
+							}
+						],
+						"discriminator": {
+							"mapping": {
+								"close": "#/$defs/Closed",
+								"open": "#/$defs/Opened",
+								"type": "#/$defs/Typed"
+							},
+							"propertyName": "kind"
+						}
+					},
+					"conversation": {
+						"type": "string"
+					},
+					"kind": {
+						"enum": [
+							"shell"
+						]
+					}
+				},
+				"required": [
+					"kind",
+					"conversation",
+					"asked"
+				],
+				"title": "Shell",
+				"type": "object"
+			},
 			"SignIn": {
 				"properties": {
 					"code": {
@@ -563,6 +646,24 @@
 					"conversation"
 				],
 				"title": "Stop",
+				"type": "object"
+			},
+			"Typed": {
+				"properties": {
+					"kind": {
+						"enum": [
+							"type"
+						]
+					},
+					"text": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"kind",
+					"text"
+				],
+				"title": "Typed",
 				"type": "object"
 			},
 			"Unclear": {
@@ -705,6 +806,9 @@
 					"$ref": "#/$defs/SignIn"
 				},
 				{
+					"$ref": "#/$defs/Shell"
+				},
+				{
 					"$ref": "#/$defs/Prompt"
 				},
 				{
@@ -804,6 +908,7 @@
 					"resume": "#/$defs/Resume",
 					"reveal": "#/$defs/Reveal",
 					"send_now": "#/$defs/SendNow",
+					"shell": "#/$defs/Shell",
 					"sign_in": "#/$defs/SignIn",
 					"speak": "#/$defs/Speak",
 					"stop": "#/$defs/Stop",
@@ -2013,6 +2118,48 @@
 				"title": "Planned",
 				"type": "object"
 			},
+			"Printed": {
+				"description": "What a terminal printed, `reset` when it is all of it, and whether it `ended`, told to the hub and on to the pages. ",
+				"properties": {
+					"conversation": {
+						"type": "string"
+					},
+					"ended": {
+						"default": false,
+						"type": "boolean"
+					},
+					"kind": {
+						"enum": [
+							"shell"
+						]
+					},
+					"ran": {
+						"anyOf": [
+							{
+								"$ref": "#/$defs/Ran"
+							},
+							{
+								"type": "null"
+							}
+						],
+						"default": null
+					},
+					"reset": {
+						"default": false,
+						"type": "boolean"
+					},
+					"text": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"kind",
+					"conversation",
+					"text"
+				],
+				"title": "Printed",
+				"type": "object"
+			},
 			"Queue": {
 				"description": "The prompts waiting in a conversation, and whether the runner they wait for is late. ",
 				"properties": {
@@ -2087,6 +2234,38 @@
 				"title": "Queued",
 				"type": "object"
 			},
+			"Ran": {
+				"description": "What became of a command run as root: its exit code and the end of its output, or no code and `why`. ",
+				"properties": {
+					"code": {
+						"anyOf": [
+							{
+								"type": "integer"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"command": {
+						"type": "string"
+					},
+					"output": {
+						"default": "",
+						"type": "string"
+					},
+					"why": {
+						"default": "",
+						"type": "string"
+					}
+				},
+				"required": [
+					"command",
+					"code"
+				],
+				"title": "Ran",
+				"type": "object"
+			},
 			"Received": {
 				"description": "The hub has this prompt or verdict of the client, which stops sending it again. ",
 				"properties": {
@@ -2149,6 +2328,29 @@
 					"runners"
 				],
 				"title": "Runners",
+				"type": "object"
+			},
+			"Shown": {
+				"description": "Tells the pages that the session opens the terminal of its conversation, or has a command wait there for the password. ",
+				"properties": {
+					"conversation": {
+						"type": "string"
+					},
+					"kind": {
+						"enum": [
+							"shell_asked"
+						]
+					},
+					"new": {
+						"default": false,
+						"type": "boolean"
+					}
+				},
+				"required": [
+					"kind",
+					"conversation"
+				],
+				"title": "Shown",
 				"type": "object"
 			},
 			"SignInStatus": {
@@ -2535,6 +2737,12 @@
 					"$ref": "#/$defs/Dismissed"
 				},
 				{
+					"$ref": "#/$defs/Printed"
+				},
+				{
+					"$ref": "#/$defs/Shown"
+				},
+				{
 					"$ref": "#/$defs/Error"
 				}
 			],
@@ -2557,6 +2765,8 @@
 					"queue": "#/$defs/Queue",
 					"received": "#/$defs/Received",
 					"runners": "#/$defs/Runners",
+					"shell": "#/$defs/Printed",
+					"shell_asked": "#/$defs/Shown",
 					"sign_in_status": "#/$defs/SignInStatus",
 					"tables": "#/$defs/TableList",
 					"takeover": "#/$defs/Takeover",
@@ -3720,6 +3930,48 @@
 				"title": "Planned",
 				"type": "object"
 			},
+			"Printed": {
+				"description": "What a terminal printed, `reset` when it is all of it, and whether it `ended`, told to the hub and on to the pages. ",
+				"properties": {
+					"conversation": {
+						"type": "string"
+					},
+					"ended": {
+						"default": false,
+						"type": "boolean"
+					},
+					"kind": {
+						"enum": [
+							"shell"
+						]
+					},
+					"ran": {
+						"anyOf": [
+							{
+								"$ref": "#/$defs/Ran"
+							},
+							{
+								"type": "null"
+							}
+						],
+						"default": null
+					},
+					"reset": {
+						"default": false,
+						"type": "boolean"
+					},
+					"text": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"kind",
+					"conversation",
+					"text"
+				],
+				"title": "Printed",
+				"type": "object"
+			},
 			"Prompt": {
 				"description": "A prompt the runner was given another way than by the hub, such as said to the PC's microphone. ",
 				"properties": {
@@ -3771,6 +4023,38 @@
 					"question"
 				],
 				"title": "Question",
+				"type": "object"
+			},
+			"Ran": {
+				"description": "What became of a command run as root: its exit code and the end of its output, or no code and `why`. ",
+				"properties": {
+					"code": {
+						"anyOf": [
+							{
+								"type": "integer"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"command": {
+						"type": "string"
+					},
+					"output": {
+						"default": "",
+						"type": "string"
+					},
+					"why": {
+						"default": "",
+						"type": "string"
+					}
+				},
+				"required": [
+					"command",
+					"code"
+				],
+				"title": "Ran",
 				"type": "object"
 			},
 			"Reply": {
@@ -4363,6 +4647,9 @@
 				},
 				{
 					"$ref": "#/$defs/Branched"
+				},
+				{
+					"$ref": "#/$defs/Printed"
 				}
 			],
 			"discriminator": {
@@ -4381,6 +4668,7 @@
 					"mcp": "#/$defs/Mcp",
 					"mcp_answer": "#/$defs/McpAnswer",
 					"mirror": "#/$defs/Mirror",
+					"shell": "#/$defs/Printed",
 					"sign_in_status": "#/$defs/SignInStatus",
 					"taken": "#/$defs/Taken",
 					"tasks": "#/$defs/Tasks",
@@ -4395,6 +4683,58 @@
 	},
 	"to_runner": {
 		"components": {
+			"Ask": {
+				"description": "What the hub hands on to the machine: what a page, or the session itself, asks of a terminal that starts in `cwd`. ",
+				"properties": {
+					"asked": {
+						"anyOf": [
+							{
+								"anyOf": [
+									{
+										"$ref": "#/$defs/Opened"
+									},
+									{
+										"$ref": "#/$defs/Typed"
+									},
+									{
+										"$ref": "#/$defs/Closed"
+									}
+								],
+								"discriminator": {
+									"mapping": {
+										"close": "#/$defs/Closed",
+										"open": "#/$defs/Opened",
+										"type": "#/$defs/Typed"
+									},
+									"propertyName": "kind"
+								}
+							},
+							{
+								"$ref": "#/$defs/Sudo"
+							}
+						]
+					},
+					"conversation": {
+						"type": "string"
+					},
+					"cwd": {
+						"default": "",
+						"type": "string"
+					},
+					"kind": {
+						"enum": [
+							"shell"
+						]
+					}
+				},
+				"required": [
+					"kind",
+					"conversation",
+					"asked"
+				],
+				"title": "Ask",
+				"type": "object"
+			},
 			"Background": {
 				"description": "The user has the commands the conversation's turn waits for go on in the background, which lets the turn go on. ",
 				"properties": {
@@ -4578,6 +4918,21 @@
 					"images"
 				],
 				"title": "ChildPrompt",
+				"type": "object"
+			},
+			"Closed": {
+				"description": "Ends the terminal. ",
+				"properties": {
+					"kind": {
+						"enum": [
+							"close"
+						]
+					}
+				},
+				"required": [
+					"kind"
+				],
+				"title": "Closed",
 				"type": "object"
 			},
 			"Concluded": {
@@ -4835,7 +5190,7 @@
 				"type": "object"
 			},
 			"Dropped": {
-				"description": "An item dropped into the hub's page, as a browser describes it: never with its path. ",
+				"description": "An item dropped into the hub's page, as a browser describes it: never with its path, `modified` in milliseconds since 1970. ",
 				"properties": {
 					"folder": {
 						"default": false,
@@ -5191,6 +5546,33 @@
 				"title": "Model",
 				"type": "object"
 			},
+			"Opened": {
+				"description": "The page shows the terminal at this size, and is told all it printed. ",
+				"properties": {
+					"columns": {
+						"type": "integer"
+					},
+					"kind": {
+						"enum": [
+							"open"
+						]
+					},
+					"lines": {
+						"type": "integer"
+					},
+					"new": {
+						"default": false,
+						"type": "boolean"
+					}
+				},
+				"required": [
+					"kind",
+					"lines",
+					"columns"
+				],
+				"title": "Opened",
+				"type": "object"
+			},
 			"Picture": {
 				"description": "A picture pasted into a prompt: its media type, and its bytes in base64. ",
 				"properties": {
@@ -5422,6 +5804,25 @@
 				"title": "Stop",
 				"type": "object"
 			},
+			"Sudo": {
+				"description": "The session has a command run as root, in a new terminal where the user types their password each time. ",
+				"properties": {
+					"command": {
+						"type": "string"
+					},
+					"kind": {
+						"enum": [
+							"sudo"
+						]
+					}
+				},
+				"required": [
+					"kind",
+					"command"
+				],
+				"title": "Sudo",
+				"type": "object"
+			},
 			"Tasks": {
 				"description": "A client asks for the background commands of the conversation, with the output of `task` when it names one. ",
 				"properties": {
@@ -5470,6 +5871,24 @@
 					"sound"
 				],
 				"title": "Transcribe",
+				"type": "object"
+			},
+			"Typed": {
+				"properties": {
+					"kind": {
+						"enum": [
+							"type"
+						]
+					},
+					"text": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"kind",
+					"text"
+				],
+				"title": "Typed",
 				"type": "object"
 			},
 			"Uncopy": {
@@ -5729,6 +6148,9 @@
 				},
 				{
 					"$ref": "#/$defs/Branch"
+				},
+				{
+					"$ref": "#/$defs/Ask"
 				}
 			],
 			"discriminator": {
@@ -5760,6 +6182,7 @@
 					"prompt": "#/$defs/Prompt",
 					"rename": "#/$defs/Rename",
 					"reveal": "#/$defs/Reveal",
+					"shell": "#/$defs/Ask",
 					"sign_in": "#/$defs/SignIn",
 					"stop": "#/$defs/Stop",
 					"table_concluded": "#/$defs/Concluded",

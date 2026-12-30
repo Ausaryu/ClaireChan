@@ -14,7 +14,7 @@ from clairechan.hub.store import Conversation
 from clairechan.hub.store.maps import AnyChange, MapEntry
 from clairechan.hub.store.round_tables import TableEntry, TableList
 from clairechan.hub.store.works import Work
-from clairechan.hub_protocol import to_hub, to_runner
+from clairechan.hub_protocol import shell_asks, to_hub, to_runner
 from clairechan.hub_protocol.matrix_tree import Theme
 
 
@@ -247,7 +247,7 @@ class Error(ToClient, tag="error"):
 Message = (
 	Hello | Changed | to_runner.Deleted | Usage | Context | Voice | to_hub.Located | Queue | Received | Runners | to_hub.SignInStatus
 	| Accounts | Machines | Matrix | Appearance | Takeover | Event | Writing | Maps | MapChanged | TableList | Working | Dismissed
-	| Error
+	| shell_asks.Printed | shell_asks.Shown | Error
 )
 """ Every message of the hub to a client. """
 type Fields = dict[str, object]

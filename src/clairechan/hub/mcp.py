@@ -1,5 +1,5 @@
-""" What the sessions of the runners call over MCP: the mind maps, the round tables and the change of a sister session
-into a conversation, which the hub answers itself, and the actions of the PC.
+""" What the sessions of the runners call over MCP: the mind maps, the round tables, the terminals and the change of a sister
+session into a conversation, which the hub answers itself, and the actions of the PC.
 
 A runner, or the PC's core, serves them to its sessions on its own loopback (`hub_protocol/mcp_relay.py`) and relays each
 request over its connection to the hub. The hub hands the calls of the PC's actions to the PC, whose answer it passes on.
@@ -16,7 +16,7 @@ import msgspec
 import stouputils as stp
 
 from clairechan.claude_code import hooks
-from clairechan.hub import becoming
+from clairechan.hub import becoming, shells
 from clairechan.hub.maps import tools
 from clairechan.hub.round_table import tools as table_tools
 from clairechan.hub_protocol import to_hub, to_runner
@@ -50,7 +50,8 @@ async def on_message(hub: Hub, machine: str, message: to_hub.Mcp | to_runner.Mcp
 				await hub.send_runner(runner, message)
 			return
 		case to_hub.Mcp(server="maps"):
-			listed = [each for offered in (tools.TOOLS, table_tools.TOOLS, becoming.TOOLS) for each in tools.described(offered)]
+			offered = (tools.TOOLS, table_tools.TOOLS, shells.TOOLS, becoming.TOOLS)
+			listed = [each for some in offered for each in tools.described(some)]
 			instructions = f"{becoming.INSTRUCTIONS} {table_tools.INSTRUCTIONS}"
 			own = Server("clairechan-maps", listed, partial(call, hub, machine), instructions)
 			answer = await answer_rpc(own, message.request)
@@ -68,7 +69,8 @@ async def call(hub: Hub, machine: str, name: str, arguments: dict[str, object]) 
 	""" What a tool of the hub itself answers. """
 	if name in becoming.TOOLS:
 		return await becoming.call(hub, name, arguments)
-	return await (table_tools.call if name in table_tools.TOOLS else tools.call)(hub, name, arguments, machine)
+	answer = shells.call if name in shells.TOOLS else table_tools.call if name in table_tools.TOOLS else tools.call
+	return await answer(hub, name, arguments, machine)
 
 
 async def hand_to_pc(hub: Hub, machine: str, message: to_hub.Mcp) -> bool:

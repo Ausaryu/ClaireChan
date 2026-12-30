@@ -311,10 +311,44 @@ function heardMark(node, event) {
 function written(event) {
 	const node = element("div", "msg written");
 	const label = element("div", "from");
-	const from = { app: "toldAgain", table: "table", made: "madeConversation" }[event.origin] || "fromChild";
+	const from = { app: "toldAgain", table: "table", made: "madeConversation", terminal: "shell" }[event.origin] || "fromChild";
 	label.append(faceImage(), element("span", "", t(from)));
 	node.append(label);
-	return rich(node, event.text || "");
+	rich(node, event.text || "");
+	if (event.origin === "terminal") foldPrinted(node, `${state.current}:printed:${event.at}`);
+	return node;
+}
+
+/** The height the user gave what a command printed, by the key of its message */
+const heights = new Map();
+const LEAST_HEIGHT = 60;
+
+// What a command run as root printed, folded until the user wants it: the text above it tells how the command ended
+function foldPrinted(node, key) {
+	const block = node.querySelector(".code");
+	if (!block) return;
+	const printed = element("details", "printed");
+	const pre = block.querySelector("pre");
+	const grip = element("div", "printed-grip");
+	const size = (height) => pre.style.setProperty("--height", height);
+	if (heights.has(key)) size(heights.get(key));
+	printed.open = unfolded.get(key) ?? false;
+	printed.ontoggle = () => {
+		unfolded.set(key, printed.open);
+		grip.hidden = !heights.has(key) && pre.scrollHeight <= pre.clientHeight;
+	};
+	grip.onpointerdown = (event) => {
+		if (event.button !== 0 || !event.isPrimary) return;
+		grip.setPointerCapture(event.pointerId);
+		grip.onpointermove = (move) => size(`${Math.max(LEAST_HEIGHT, move.clientY - pre.getBoundingClientRect().top)}px`);
+	};
+	grip.onlostpointercapture = () => {
+		grip.onpointermove = null;
+		heights.set(key, `${pre.offsetHeight}px`);
+	};
+	block.append(grip);
+	block.replaceWith(printed);
+	printed.append(element("summary", "", t("printed")), block);
 }
 
 // What Claire, or the user, told a child session: a card open until the user folds it

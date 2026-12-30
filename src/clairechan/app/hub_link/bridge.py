@@ -20,7 +20,7 @@ from clairechan.conversations.accounts import Account, Pool
 from clairechan.conversations.registry import Conversation, Registry, folder_of
 from clairechan.engines.codex_process import account_list
 from clairechan.engines.sign_in import SignIns
-from clairechan.hub_protocol import to_hub, to_runner
+from clairechan.hub_protocol import shell_asks, to_hub, to_runner
 from clairechan.hub_protocol.events import STOPPED, echoes
 from clairechan.hub_protocol.sisters import conversation_of
 from clairechan.i18n import tr
@@ -147,7 +147,7 @@ class HubBridge(QObject):
 				to_runner.Rename() | to_runner.Focus() | to_runner.Unqueue() | to_runner.Locate() | to_runner.Reveal()
 				| to_runner.Copied() | to_runner.Copy() | to_runner.Uncopy() | to_runner.Carry() | to_runner.McpAnswer()
 				| to_runner.McpCall() | to_runner.Video() | to_runner.Transcribe() | to_runner.Followed() | to_runner.Concluded()
-				| to_runner.Branch()
+				| to_runner.Branch() | shell_asks.Ask()
 			):
 				pass  # Of a conversation the PC does not hold, or kept and answered by the link before it reaches the Qt thread
 			case _:

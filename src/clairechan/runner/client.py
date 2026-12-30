@@ -18,12 +18,13 @@ from clairechan.engines.codex_process import CodexProcess, account_list
 from clairechan.engines.engine import PROMPT, Engine, Told
 from clairechan.engines.process import Process
 from clairechan.engines.sign_in import SignIns
-from clairechan.hub_protocol import receipts, to_hub, to_runner
+from clairechan.hub_protocol import receipts, shell_asks, to_hub, to_runner
 from clairechan.hub_protocol.connection import Socket
 from clairechan.hub_protocol.copier import Copier
 from clairechan.hub_protocol.handoff import CONTINUE
 from clairechan.hub_protocol.mcp_relay import Relay
 from clairechan.hub_protocol.shell_tasks import Pulse
+from clairechan.hub_protocol.shells import Shells
 from clairechan.paths import APP_DATA
 from clairechan.runner import carried, copying, prompts, shell_tasks, sisters, writing
 
@@ -62,6 +63,7 @@ class Runner:
 		""" The conversations whose copy is being brought up to date. """
 		self.loop: asyncio.AbstractEventLoop | None = None
 		self.relay = Relay(self, kept="runner")
+		self.shells = Shells(self.tell_shell)
 		self.pulse = Pulse()
 		self.telling: set[asyncio.Future[None]] = set()
 		""" What tells the hub how far the turns are and the sister sessions, kept until done. """
@@ -93,6 +95,12 @@ class Runner:
 				LOG.warning("Hub lost while telling it an event (%s)", error)
 		self.unsent = [*self.unsent, line][-UNSENT:]
 
+	def tell_shell(self, told: shell_asks.Printed) -> None:
+		""" Tells the hub of a terminal, from any thread: its end waits for the hub, as do those who wait for it. """
+		telling = self.deliver(to_hub.ENCODER.encode(told).decode()) if told.ran or told.ended else self.send(told)
+		if self.loop:
+			asyncio.run_coroutine_threadsafe(telling, self.loop)
+
 	async def handle(self, message: to_runner.Message) -> None:
 		""" Carries out what the hub asks. """
 		match message:
@@ -102,7 +110,10 @@ class Runner:
 				sisters.start(self, message.steps)
 			case to_runner.Copied():
 				self.copier.on_copied(message)
-			case to_runner.Prompt(conversation=conversation, text=to_runner.CLEAR) | to_runner.Forget(conversation=conversation):
+			case to_runner.Prompt(conversation=conversation, text=to_runner.CLEAR):
+				await self.forget(conversation)
+			case to_runner.Forget(conversation=conversation):
+				await asyncio.to_thread(self.shells.close, conversation)
 				await self.forget(conversation)
 			case to_runner.Prompt(id=""):
 				await prompts.give(self, message)
@@ -143,6 +154,8 @@ class Runner:
 				branching = asyncio.ensure_future(branch.tell(message, self.pool, self.machine, self.send))
 				self.telling.add(branching)
 				branching.add_done_callback(self.telling.discard)
+			case shell_asks.Ask():
+				await asyncio.to_thread(self.shells.on_message, message)
 			case to_runner.Model(conversation=conversation, account=account) if account and not sisters.held(self, conversation):
 				self.pool.pick(account, conversation)
 				self.picked[conversation] = account

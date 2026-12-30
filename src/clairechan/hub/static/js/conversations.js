@@ -336,7 +336,7 @@ export function renderBar() {
 	const conversation = state.conversations.get(state.current);
 	$("title").textContent = title(conversation);
 	nameTab();
-	for (const id of ["call", "tasks", "session-messages", "pin", "rename", "delete", "more", "toggle-context"]) $(id).hidden = !conversation;
+	for (const id of ["call", "tasks", "shell", "session-messages", "pin", "rename", "delete", "more", "toggle-context"]) $(id).hidden = !conversation;
 	$("pin").setAttribute("aria-pressed", String(Boolean(conversation?.top_at)));
 	$("pin").title = $("pin").ariaLabel = $("pin").querySelector("span").textContent = t(conversation?.top_at ? "unpin" : "pin");
 	renderCall();

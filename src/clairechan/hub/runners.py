@@ -21,6 +21,7 @@ from clairechan.hub import (
 	mcp,
 	queues,
 	security,
+	shells,
 	sign_in,
 	to_client,
 	voice,
@@ -28,7 +29,7 @@ from clairechan.hub import (
 from clairechan.hub.round_table import binned, course
 from clairechan.hub.store import Conversation, Device, Store
 from clairechan.hub.waking import wake_late
-from clairechan.hub_protocol import SUBPROTOCOL, receipts, sisters, to_hub, to_runner
+from clairechan.hub_protocol import SUBPROTOCOL, receipts, shell_asks, sisters, to_hub, to_runner
 from clairechan.hub_protocol.pictures import IMAGES, MARKDOWN
 
 if TYPE_CHECKING:
@@ -117,6 +118,8 @@ async def on_message(hub: Hub, name: str, message: to_hub.Frame) -> None:
 		case to_hub.Located() | to_hub.Matrix() | to_hub.Appearance() | to_hub.Agents():
 			if name == "pc":
 				await on_pc_message(hub, message)
+		case shell_asks.Printed():
+			await shells.printed(hub, name, message)
 		case to_hub.SignInStatus():
 			await sign_in.on_status(hub, name, message)
 		case to_hub.Accounts():
@@ -220,6 +223,7 @@ async def on_event(hub: Hub, runner: str, conversation_id: str, event: to_hub.Ev
 	await live_view.on_steps(hub, conversation.id, [{"kind": kind} | told])
 	await queues.follow_turn(hub, conversation.id, kind, runner, str(fields.get("text", "")))
 	await course.follow(hub, conversation.id, {"kind": kind} | told)
+	await shells.follow(hub, runner, conversation.id, event)
 
 
 async def on_context(hub: Hub, conversation_id: str, event: to_hub.Context) -> None:

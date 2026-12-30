@@ -7,6 +7,7 @@ import msgspec
 from clairechan.hub_protocol.branch import Branch
 from clairechan.hub_protocol.round_tables import Concluded
 from clairechan.hub_protocol.session_messages import Wake
+from clairechan.hub_protocol.shell_asks import Ask
 from clairechan.hub_protocol.writing import Followed
 
 # Constants
@@ -59,11 +60,10 @@ class Picture(msgspec.Struct, frozen=True, omit_defaults=True):
 
 
 class Dropped(msgspec.Struct, frozen=True):
-	""" An item dropped into the hub's page, as a browser describes it: never with its path. """
+	""" An item dropped into the hub's page, as a browser describes it: never with its path, `modified` in milliseconds since 1970. """
 	name: str
 	size: int = 0
 	modified: float = 0.0
-	""" When it was last modified, in milliseconds since 1970. """
 	folder: bool = False
 
 
@@ -293,7 +293,7 @@ class Carried(About, tag="carried"):
 Message = (
 	Prompt | ChildPrompt | Verdict | Stop | Context | Model | Rename | Focus | Forget | Unqueue | MatrixSet | Prefer | Locate | Reveal
 	| SignIn | Limits | McpAnswer | Conversations | Conversation | Deleted | Held | Copied | Copy | Uncopy | CopyWanted
-	| Carry | Carried | Tasks | McpCall | Video | Transcribe | Background | Promote | Followed | Wake | Concluded | Branch
+	| Carry | Carried | Tasks | McpCall | Video | Transcribe | Background | Promote | Followed | Wake | Concluded | Branch | Ask
 )
 DECODER: msgspec.json.Decoder[Message] = msgspec.json.Decoder(Message)
 ENCODER: msgspec.json.Encoder = msgspec.json.Encoder()
