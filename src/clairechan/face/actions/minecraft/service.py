@@ -10,6 +10,7 @@ import sys
 import threading
 import urllib.error
 import urllib.request
+from collections.abc import Mapping
 from pathlib import Path
 
 import stouputils as stp
@@ -40,14 +41,15 @@ MODS: tuple[str, ...] = (
 OVERRIDES: dict[str, str] = {
 	"overrideWidth": "1280",
 	"overrideHeight": "720",
-	"soundCategory_master": "0.0",
 	"chatLinksPrompt": "false",
 	"realmsNotifications": "false",
 	"maxFps": "30",
 	"enableVsync": "false",
 }
-""" What a test client changes in the user's options: a 1280x720 window, no sound, no prompt about links or Realms, and 30 frames
+""" What a test client changes in the user's options: a 1280x720 window, no prompt about links or Realms, and 30 frames
 a second, enough for a game nobody watches: a recording lifts that limit while it runs. """
+MUTED: dict[str, str] = {"soundCategory_master": "0.0"}
+""" The option no session may change: the user would hear a client they cannot see. """
 CHUNK_BUILDERS: int = 2
 """ How many threads of Sodium build the terrain of a test client: each reserves some 60 MB for itself. """
 WAIT: str = f'"{Path(sys.executable).with_name("python.exe")}" -m clairechan.minecraft_slots'
@@ -57,12 +59,13 @@ STARTING: threading.Lock = threading.Lock()
 
 
 # Functions
-def start(folder: str, pack: str, settings: Config, place: int = 0) -> str:
+def start(folder: str, pack: str, settings: Config, place: int = 0, options: Mapping[str, str] | None = None) -> str:
 	""" Starts the first free test client at idle priority on a hidden desktop, with the install's options, mods and packs,
 	or tells how to wait for one.
 
-	`pack` is the resource pack file to load, and the one `settings` gives the project folder `folder` when empty.
-	`place` is the caller's place in the queue, 0 for a session that has not waited.
+	`pack` is the resource pack to load, a name in the install or a full path, and the one `settings` gives the project folder
+	`folder` when empty. `place` is the caller's place in the queue, 0 for a session that has not waited.
+	`options` are the lines of options.txt this start changes.
 	"""
 	install = Path(settings.minecraft_install)
 	if not settings.minecraft_install or not install.is_dir():
@@ -97,7 +100,7 @@ def start(folder: str, pack: str, settings: Config, place: int = 0) -> str:
 
 		minecraft_slots.leave_queue(place)
 		game = CLIENT / ("run" if client == 1 else f"run{client}")
-		prepare(game, install, pack)
+		prepare(game, install, pack, options or {})
 		minecraft_slots.take(client, hidden_desktop.run(command("runClient" if client == 1 else f"runClient{client}"), str(game)))
 	return tr(
 		f"Test client {client} is starting: pass client {client} to the other minecraft tools. "
@@ -118,7 +121,7 @@ def command(task: str) -> str:
 	return f'"{CLIENT}\\gradlew.bat" -p "{CLIENT}" writeCommands {task} --no-daemon --console=plain'
 
 
-def prepare(game: Path, install: Path, pack: str) -> None:
+def prepare(game: Path, install: Path, pack: str, options: Mapping[str, str]) -> None:
 	""" Refreshes the game folder of a test client from the install, so its options, mods and packs match it at each start. """
 	shutil.rmtree(game / "mods", ignore_errors=True)
 	(game / "mods").mkdir(parents=True)
@@ -135,17 +138,25 @@ def prepare(game: Path, install: Path, pack: str) -> None:
 
 	shutil.copy2(install / "servers.dat", game / "servers.dat")
 	(game / "resourcepacks").mkdir(exist_ok=True)
-	if pack:
-		shutil.copy2(install / "resourcepacks" / pack, game / "resourcepacks" / pack)
-	write_options(install / "options.txt", game / "options.txt", pack)
+	# A full path takes the place of the install's folder
+	source = install / "resourcepacks" / pack
+	loaded = game / "resourcepacks" / source.name
+	already_there = loaded.exists() and source.samefile(loaded)
+	if pack and not already_there:
+		if source.is_dir():
+			shutil.rmtree(loaded, ignore_errors=True)
+			shutil.copytree(source, loaded)
+		else:
+			shutil.copy2(source, loaded)
+	write_options(install / "options.txt", game / "options.txt", source.name if pack else "", options)
 
 
-def write_options(source: Path, target: Path, pack: str) -> None:
-	""" Copies the install's options with the test overrides, and loads `pack` in place of any other file pack. """
+def write_options(source: Path, target: Path, pack: str, options: Mapping[str, str]) -> None:
+	""" Copies the install's options with the test overrides, then `options`, and loads `pack` in place of any other file pack. """
 	settings = dict(line.split(":", 1) for line in source.read_text(encoding="utf-8").splitlines() if ":" in line)
 	packs: list[str] = [name for name in json.loads(settings["resourcePacks"]) if not name.startswith("file/")]
 	file_packs = [f"file/{pack}"] if pack else []
-	settings |= OVERRIDES
+	settings |= {**OVERRIDES, **options, **MUTED}
 	settings["resourcePacks"] = json.dumps([*packs, *file_packs], separators=(",", ":"))
 	target.write_text("".join(f"{key}:{value}\n" for key, value in settings.items()), encoding="utf-8")
 

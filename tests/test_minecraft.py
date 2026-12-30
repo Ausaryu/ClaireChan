@@ -171,3 +171,25 @@ def test_a_minecraft_test_client_loads_the_resource_pack_of_its_project(
 	monkeypatch.setattr(Config, "load", lambda: settings)
 	assert str(find("minecraft_start").run({"folder": str(tmp_path / "Other")})).startswith("Test client 2 is starting")
 
+
+def test_a_session_picks_a_pack_of_its_own_and_options_for_one_start(
+	tmp_path: Path, minecraft_install: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+	settings = replace(Config.load(user=False), minecraft_install=str(minecraft_install))
+	monkeypatch.setattr(Config, "load", lambda: settings)
+	pack = tmp_path / "build" / "resource_pack"
+	pack.mkdir(parents=True)
+	(pack / "pack.mcmeta").touch()
+	options = {"key_key.attack": "key.keyboard.k", "maxFps": "60", "soundCategory_master": "1.0"}
+
+	started = find("minecraft_start").run({"folder": str(tmp_path), "pack": str(pack), "options": json.dumps(options)})
+	assert str(started).startswith("Test client 1 is starting")
+	run = tmp_path / "client" / "run"
+	assert (run / "resourcepacks" / "resource_pack" / "pack.mcmeta").exists()
+	assert (run / "options.txt").read_text(encoding="utf-8").splitlines() == [
+		"guiScale:2", "overrideWidth:1280", 'resourcePacks:["vanilla","file/resource_pack"]', "overrideHeight:720",
+		"chatLinksPrompt:false", "realmsNotifications:false", "maxFps:60", "enableVsync:false",
+		"key_key.attack:key.keyboard.k", "soundCategory_master:0.0",
+	]
+	assert "key.keyboard.k" not in (minecraft_install / "options.txt").read_text(encoding="utf-8")
+
