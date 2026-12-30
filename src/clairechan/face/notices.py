@@ -5,6 +5,7 @@ import logging
 from clairechan.conversations.permission import QUESTION_TOOL, questions_of
 from clairechan.face import avatar as avatar_module
 from clairechan.face.actions.agents.ending import Ending
+from clairechan.face.actions.discord.forum.orders import Request
 from clairechan.face.assistant import Assistant
 from clairechan.face.permission.view import bubble_markdown, escaped
 from clairechan.face.presence import HEARD_MS, reading_ms
@@ -69,6 +70,19 @@ def tell_sister_asks(assistant: Assistant, name: str, request: Asked) -> None:
 		said = tr(f"{name} needs your OK.", f"{name} a besoin de ton accord.")
 		asked = bubble_markdown(request.tool, tool_input)
 	shown = f"{said}\n\n{asked}\n\n{tr('Answer it on the hub.', 'Réponds-lui sur le hub.')}"
+	avatar_module.chime("done")
+	assistant.appear("present", bubble=shown)
+	assistant.presence.stay(reading_ms(shown))
+	assistant.say_aloud(said)
+
+
+def tell_forum_asks(assistant: Assistant, request: Request) -> None:
+	""" Someone on Discord wants something of this PC: she shows up beside the window that asks, which alone takes the answer. """
+	LOG.info("A Discord forum asks: %s", request.order.kind)
+	if assistant.asking:
+		return
+	said = tr("Someone on Discord asks something of this PC.", "Quelqu'un sur Discord demande quelque chose à ce PC.")
+	shown = f"{said}\n\n{tr('Answer in the window.', 'Réponds dans la fenêtre.')}"
 	avatar_module.chime("done")
 	assistant.appear("present", bubble=shown)
 	assistant.presence.stay(reading_ms(shown))

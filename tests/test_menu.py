@@ -6,7 +6,7 @@ import pytest
 from PySide6.QtCore import QEvent, QPoint, QRect, QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QCursor, QGuiApplication, QHelpEvent, QImage, QMouseEvent, QPainter
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QToolTip
+from PySide6.QtWidgets import QApplication, QSystemTrayIcon, QToolTip
 from waiting import eventually
 
 from clairechan import i18n
@@ -329,7 +329,7 @@ def test_the_recipients_of_the_bot_are_trusted_and_removed_from_the_menu(
 	history.allow(Recipient(3, "bob"))
 	monkeypatch.setattr(SERVICE, "kept", history)
 	monkeypatch.setattr(i18n, "heard", "en")
-	discord = DiscordRows(app, lambda _on: None)
+	discord = DiscordRows(QSystemTrayIcon(), lambda _on: None)
 
 	def people() -> dict[str, list[Row]]:
 		assert discord.recipients.opening

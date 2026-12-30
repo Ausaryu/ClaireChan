@@ -29,6 +29,9 @@
 	"test_a_claude_session_reaches_every_tool_that_acts[discord_allow_recipient]": [
 		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [str], updated: number}], focused: str}"
 	],
+	"test_a_claude_session_reaches_every_tool_that_acts[discord_create_post]": [
+		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [str], updated: number}], focused: str}"
+	],
 	"test_a_claude_session_reaches_every_tool_that_acts[discord_send_channel]": [
 		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [str], updated: number}], focused: str}"
 	],

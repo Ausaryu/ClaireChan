@@ -4,10 +4,12 @@ from collections.abc import Callable
 from functools import partial
 
 from PySide6.QtCore import QObject, Signal, Slot
+from PySide6.QtWidgets import QSystemTrayIcon
 
 from clairechan.face.actions.discord.history import History, Recipient
 from clairechan.face.actions.discord.service import SERVICE, described
 from clairechan.face.menu.rows import Entry, Row, Submenu, Switch
+from clairechan.face.tray.discord_forums import ForumRows
 from clairechan.face.tray.hints import HINTS
 from clairechan.i18n import tr
 
@@ -17,13 +19,14 @@ class DiscordRows(QObject):
 	shown = Signal()
 	""" The rows changed, for the menu to draw them again. """
 
-	def __init__(self, parent: QObject, switched: Callable[[bool], None]) -> None:
+	def __init__(self, parent: QSystemTrayIcon, switched: Callable[[bool], None]) -> None:
 		super().__init__(parent)
+		self.forums = ForumRows(parent)
 		self.switch = Switch("", "\ue7e8", on=False, toggled=switched)
 		self.state = Entry("", "\ue946", SERVICE.sign_in)
 		self.settings = Submenu("", "\ue713", [[self.switch, self.state]])
 		self.recipients = Submenu("", "\ue716", [], self.show_recipients)
-		self.menu = Submenu("", "discord.svg", [[self.settings, self.recipients]])
+		self.menu = Submenu("", "discord.svg", [[self.settings, self.recipients]], self.show)
 		self.hints: dict[str, str] = dict(HINTS)
 		""" Those of the whole menu, as a hint is found by the label of its row. """
 		self.show()
@@ -37,7 +40,8 @@ class DiscordRows(QObject):
 		self.recipients.label = tr("Recipients", "Destinataires")
 		self.switch.label, self.switch.on = tr("Turn on", "Activer"), SERVICE.on
 		self.state.label = described(SERVICE.state)
-		self.hints |= {
+		self.menu.sections[1:] = self.forums.sections() if SERVICE.on else []
+		self.hints |= self.forums.hints() | {
 			self.menu.label: tr(
 				"Your own Discord bot, which your sessions read and write through.",
 				"Ton propre bot Discord, par lequel tes sessions lisent et écrivent.",

@@ -106,6 +106,7 @@ def run(core: str) -> None:
 	matrix_watcher = watch_matrix(assistant)
 	DISCORD.apply(on=config.discord)
 	DISCORD.switched.connect(lambda: PEER.send(offered(to_core.Tools)))
+	DISCORD.asked.connect(partial(notices.tell_forum_asks, assistant))
 	PEER.send(offered(to_core.Hello))
 	code = app.exec()
 	del matrix_watcher

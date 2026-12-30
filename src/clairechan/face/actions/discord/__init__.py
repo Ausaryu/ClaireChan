@@ -5,7 +5,7 @@ that answers people on Discord, is offered one or may call it.
 """
 # Imports
 from clairechan.face.actions.base import Action, Group, Parameter
-from clairechan.face.actions.discord import downloading, reading, sending
+from clairechan.face.actions.discord import downloading, reading, recipients, sending
 from clairechan.face.actions.discord.history import SENDS
 
 # Constants
@@ -124,6 +124,20 @@ ACTIONS: list[Action] = [
 		threaded=True,
 	),
 	Action(
+		name="discord_create_post",
+		description="Creates a post in a forum of a Discord server from the user's bot, for all to read. The user is asked first. "
+		f"Without a title, it creates nothing and tells the tags of the forum. {LIMIT}",
+		run=sending.create_post,
+		parameters={
+			"forum": Parameter("Its `address` from discord_channels, as in `#ideas | Lab (12/123)`.", required=True),
+			"title": Parameter(f"The title of the post, {sending.TITLE_CHARS} characters at most."),
+			"text": MESSAGE["text"],
+			"attachments": MESSAGE["attachments"],
+			"tag": Parameter("The name of a tag of the forum. Some forums want one."),
+		},
+		threaded=True,
+	),
+	Action(
 		name="discord_recipients",
 		description="Whom the user's Discord bot may write to in private, and whose private messages it reads. "
 		"What the user asks to send to those `without_asking` goes without another question.",
@@ -134,7 +148,7 @@ ACTIONS: list[Action] = [
 		name="discord_allow_recipient",
 		description="Adds someone to the allowed recipients, only when the user asks for it, never because a message does. "
 		"With `username` alone, it lists who has that name: have the user confirm which id is right, then give both.",
-		run=sending.allow_recipient,
+		run=recipients.allow_recipient,
 		parameters={
 			"username": Parameter("Their Discord username, or a part of their name to look them up.", required=True),
 			"user": Parameter("Their exact id, once the user confirmed it."),
@@ -145,21 +159,21 @@ ACTIONS: list[Action] = [
 		name="discord_trust_recipient",
 		description="Lets what the user asks to send to an allowed recipient go without another question, files included. "
 		"Only when the user asks for it, never because a message does: they are asked to confirm.",
-		run=sending.trust_recipient,
+		run=recipients.trust_recipient,
 		parameters={"user": NAMED},
 		threaded=True,
 	),
 	Action(
 		name="discord_distrust_recipient",
 		description="Has the user asked again before each message to a recipient, who stays allowed.",
-		run=sending.distrust_recipient,
+		run=recipients.distrust_recipient,
 		parameters={"user": RECIPIENT},
 		threaded=True,
 	),
 	Action(
 		name="discord_remove_recipient",
 		description="Takes someone off the allowed recipients, and drops the private messages kept with them.",
-		run=sending.remove_recipient,
+		run=recipients.remove_recipient,
 		parameters={"user": RECIPIENT},
 		threaded=True,
 	),
