@@ -115,6 +115,8 @@ def test_a_conversation_a_plugin_starts_is_marked_as_its_own_and_does_not_wait_f
 	made = asyncio.run(plugin.host.converse("Review", "Read it"))
 	assert (held := store.conversation(made)) and held.plugin == "example"
 	assert hub.glance.why(made, to_hub.Reply(text="Done."), alone=not held.plugin) is None
+	listed = asyncio.run(plugin.host.converse("Discord", "Read it", listed=True))
+	assert (held := store.conversation(listed)) and not held.plugin
 
 
 def test_a_plugin_learns_which_conversation_called_its_tool_and_stands_beside_it(client: TestClient, store: Store) -> None:

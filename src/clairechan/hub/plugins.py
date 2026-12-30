@@ -133,15 +133,16 @@ class Host:
 
 	async def converse(
 		self, title: str, prompt: str, *, conversation: str = "", cwd: str = "", runner: str = "server",
-		model: str = "", effort: str = "",
+		model: str = "", effort: str = "", listed: bool = False,
 	) -> str:
 		""" Gives `prompt` to a conversation, a new one of `runner` when `conversation` is empty or was deleted, and gives its id.
-		A new one stays on its machine, as its folder is there. """
+		A new one stays on its machine, as its folder is there. Once `listed`, it is one of the user's own, in their list and waiting
+		for them, instead of one the plugin keeps in its tab. """
 		made = self.hub.store.conversation(conversation)
 		if made is None:
 			made = self.hub.store.create(title)
 			choice = Choice.offered(model, effort)
-			made.runner, made.cwd, made.pinned, made.plugin = runner, cwd, True, self.plugin
+			made.runner, made.cwd, made.pinned, made.plugin = runner, cwd, True, "" if listed else self.plugin
 			made.model, made.effort = choice.model, choice.effort
 			self.hub.store.save(made)
 			await self.hub.broadcast(to_client.changed(made))
