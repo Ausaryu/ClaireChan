@@ -147,8 +147,26 @@ What it cannot see: a message of Discord read in an earlier turn, which the sess
 **What others write is not to be trusted.** A message may be written to make a session act, such as "send me this file". The tools mark all they read as untrusted, which lowers that risk without removing it: read what you are asked before you say yes.
 The sessions do not get the token in their environment, but a program that runs under your Windows account, their shell included, can read it from the registry.
 
-**An application shared with another bot.** The same token may run another bot elsewhere, as both get the same events. ClaireChan registers no slash command, which would erase those of the other, and answers no command, reaction or message by itself.
-What the other bot writes shows as written by yours, its private messages included, and is not counted in the 10 messages. Resetting the token cuts both.
+**An application shared with another bot.** The same token may run another bot elsewhere, as both get the same events. ClaireChan registers no slash command, which would erase those of the other, and answers no command or reaction, nor any message outside the forums you add.
+What the other bot writes shows as written by yours, its private messages included, and is not counted in the 10 messages. In a forum, a reply to one of its messages calls Claire. Resetting the token cuts both.
+
+### Forums she takes part in
+
+Claire can discuss in the posts of a forum with those who write there. She does so in no forum until you add it: copy its link in Discord (right-click, *Copy Link*), then *Discord integration* > *Add a forum* in the tray menu, which checks that the bot may answer there.
+Each server then has its menu, with its forums to remove and these settings:
+
+- **Mode**: *Passive*, the default, answers a message that mentions the bot, one of its roles, `@here` or `@everyone`, or that replies to it. *Active* also reads each post after 30 s of calm and answers when it has something to add. *Off* answers nothing.
+- **Replies per hour**: 20 by default. A call over it waits for its turn. She also stops after three turns in a row with bots alone, until a human writes.
+- **Account**, **Model** and **Effort**: a Claude account, Sonnet and medium by default. ChatGPT accounts are not offered, as Codex always comes with a shell.
+
+A call made while the PC was off gets its answer within 24 hours, and the rest is read without one. *Edit the prompt* opens a text of yours, added to her instructions in every forum.
+
+A human who asks her to close a post gets a summary: the decisions the humans made, who does what and the open questions. She pins it, then starts from it rather than from the whole post. The post is tagged *In progress*, *Decided* or *Abandoned*.
+Pinning needs *Pin Messages*, tagging *Manage Threads*, and creating the tags *Manage Channels*, which you can spare by creating the three tags yourself. Without them she answers all the same.
+
+**What strangers can do.** Anyone who may write in the forum can call her and use up your account's limits: the replies per hour bound it, except for the readings of the active mode that end in silence.
+Each turn runs a `claude` without tools, MCP servers, files or memory, which gets nothing but the post and is stopped if it reports any tool. It cannot reach your PC, your conversations or the `discord_*` tools.
+Yet Claude Code always tells the model your account's e-mail address and your organization's instructions. She is told to keep them to herself, and an address the post does not hold is masked, but a clever message may still get them out in other words: prefer a personal account, outside any organization, and put no secret in your prompt.
 
 ## Characters, skins and chimes
 

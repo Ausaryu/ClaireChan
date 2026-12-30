@@ -16,10 +16,11 @@ from waiting import WAIT_S
 
 # Constants
 TOKEN: str = "a-token"
-BOT, ADA, BOB, GUILD, GENERAL, STAFF, FORUM = range(1, 8)
+BOT, ADA, BOB, GUILD, GENERAL, STAFF, FORUM, ROLE = range(1, 9)
+""" The bot alone has the role. """
 TEXT, DIRECT, THREAD, FORUM_KIND = 0, 1, 11, 15
-READ_AND_WRITE: str = str(1 << 10 | 1 << 11 | 1 << 16)
-""" The permissions to view a channel, to write in it and to read its history. """
+READ_AND_WRITE: str = str(1 << 10 | 1 << 11 | 1 << 16 | 1 << 38)
+""" The permissions to view a channel, to write in it and in its threads, and to read its history. """
 NAMES: dict[int, str] = {BOT: "claire", ADA: "ada", BOB: "bob"}
 
 
@@ -51,6 +52,8 @@ class FakeDiscord:
 		self.archived: set[int] = set()
 		self.files: dict[int, bytes] = {}
 		self.sent: list[Sent] = []
+		self.pinned: list[int] = []
+		self.bots = {BOT}
 		self.sockets: list[web.WebSocketResponse] = []
 		self.intents = 0
 		self.close_code = 0
@@ -73,6 +76,8 @@ class FakeDiscord:
 		app.router.add_get("/users/{user}", self.user)
 		app.router.add_post("/users/@me/channels", self.open_dm)
 		app.router.add_get("/channels/{channel}", self.channel)
+		app.router.add_patch("/channels/{channel}", self.change)
+		app.router.add_put("/channels/{channel}/messages/pins/{message}", self.pin)
 		app.router.add_get("/channels/{channel}/messages", self.messages)
 		app.router.add_post("/channels/{channel}/messages", self.receive)
 		app.router.add_get("/channels/{channel}/messages/{message}", self.message)
@@ -166,7 +171,7 @@ class FakeDiscord:
 	def person(self, user: int) -> JsonDict:
 		return {
 			"id": str(user), "username": NAMES[user], "global_name": NAMES[user].title(), "discriminator": "0", "avatar": None,
-			"bot": user == BOT,
+			"bot": user in self.bots,
 		}
 
 	def written(self, channel: int, author: int, text: str, **more: object) -> JsonDict:
@@ -191,14 +196,14 @@ class FakeDiscord:
 		return {
 			"id": str(GUILD), "name": "Lab", "owner_id": str(ADA), "member_count": 3, "large": False, "unavailable": False,
 			"roles": [{
-				"id": str(GUILD), "name": "@everyone", "permissions": READ_AND_WRITE, "position": 0, "color": 0,
+				"id": str(role), "name": name, "permissions": READ_AND_WRITE, "position": 0, "color": 0,
 				"colors": {"primary_color": 0}, "hoist": False, "managed": False, "mentionable": False,
-			}],
+			} for role, name in ((GUILD, "@everyone"), (ROLE, "Claire"))],
 			"channels": rooms, "threads": threads, "emojis": [], "stickers": [], "features": [], "stage_instances": [],
 			"members": [
 				{
-					"user": self.person(user), "roles": [], "joined_at": "2026-01-01T00:00:00+00:00", "deaf": False, "mute": False,
-					"flags": 0,
+					"user": self.person(user), "roles": [str(ROLE)] if user == BOT else [],
+					"joined_at": "2026-01-01T00:00:00+00:00", "deaf": False, "mute": False, "flags": 0,
 				} for user in NAMES
 			],
 			"presences": [{"user": {"id": str(ADA)}, "status": "idle", "client_status": {"desktop": "idle"}, "activities": [
@@ -246,6 +251,23 @@ class FakeDiscord:
 		if room := self.rooms.get(int(request.match_info["channel"])):
 			return reply(room)
 		return reply({"message": "Unknown Channel", "code": 10003}, status=404)
+
+	async def change(self, request: web.Request) -> web.Response:
+		room, changed = self.rooms[int(request.match_info["channel"])], await request.json()
+		for tag in changed.get("available_tags", []):
+			tag["id"] = tag.get("id") or str(next(self.numbers))
+		room |= changed
+		await self.tell("THREAD_UPDATE" if room["type"] == THREAD else "CHANNEL_UPDATE", room)
+		return reply(room)
+
+	async def pin(self, request: web.Request) -> web.Response:
+		self.pinned.append(int(request.match_info["message"]))
+		return web.Response(status=204)
+
+	def tags(self, post: int) -> list[str]:
+		""" The names of the tags a post of the forum has. """
+		names = {tag["id"]: tag["name"] for tag in self.rooms[FORUM]["available_tags"]}
+		return [names[tag] for tag in self.rooms[post].get("applied_tags", [])]
 
 	async def messages(self, request: web.Request) -> web.Response:
 		""" A page of a channel, newest first, as Discord gives it for `before` and `after` alike. """

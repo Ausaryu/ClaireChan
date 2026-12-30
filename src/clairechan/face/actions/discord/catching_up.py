@@ -2,7 +2,7 @@
 # Imports
 import contextlib
 import logging
-from collections.abc import AsyncGenerator, AsyncIterator, Sequence
+from collections.abc import AsyncGenerator, AsyncIterator, Callable, Sequence
 
 import aiohttp
 import discord
@@ -20,9 +20,15 @@ type Named = discord.abc.GuildChannel | discord.Thread
 
 # Classes
 class Reader:
-	def __init__(self, client: discord.Client, history: History) -> None:
+	def __init__(self, client: discord.Client, history: History, caught_up: Callable[[Room], None]) -> None:
+		""" Reads nothing yet.
+
+		Args:
+			caught_up: What takes each channel once what was said there during an absence is read.
+		"""
 		self.client = client
 		self.history = history
+		self.caught_up = caught_up
 		self.live: set[int] = set()
 		""" The channels read up to now, whose next message follows the last one kept. """
 		self.gone: set[int] = set()
@@ -48,6 +54,7 @@ class Reader:
 		for room in rooms:
 			async with skipping(f"The news of the Discord channel {room.id}"):
 				await self.read_news(room)
+				self.caught_up(room)
 		for room in rooms:
 			async with skipping(f"The past of the Discord channel {room.id}"):
 				await self.read_past(room)

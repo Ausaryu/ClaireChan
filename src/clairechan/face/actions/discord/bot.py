@@ -1,8 +1,8 @@
 """ Her bot on Discord, which keeps the history up to date and does what the tools ask, all on the loop of `service.py`.
 
-It never answers anyone by itself, registers no command and takes no interaction nor reaction,
+It answers by itself only in the forums the user added (`forum/`), registers no command and takes no interaction nor reaction,
 as the application may be shared with another bot of the user, whose events it gets too.
-Only this module and `catching_up.py` load `discord.py`, which an install may lack.
+Only this module and those it loads load `discord.py`, which an install may lack.
 """
 # Imports
 import asyncio
@@ -16,6 +16,8 @@ import aiohttp
 import discord
 
 from clairechan.face.actions.discord.catching_up import Reader
+from clairechan.face.actions.discord.forum import on_discord, settings
+from clairechan.face.actions.discord.forum.agent import Agent
 from clairechan.face.actions.discord.history import Channel, History, Message, Recipient
 from clairechan.face.actions.discord.service import RefusedError, State, unanswered
 from clairechan.i18n import tr
@@ -65,10 +67,12 @@ class Bot(discord.Client):
 		""" The catching up, None before the first one. """
 		self.tasks: set[asyncio.Task[None]] = set()
 		""" The readings of the private conversations opened since, which asyncio drops unless something holds them. """
-		self.reader = Reader(self, history)
+		self.reader = Reader(self, history, lambda room: self.agent.heard(room, live=False))
+		self.agent = Agent(self.reader, history)
 
 	@override
 	async def close(self) -> None:
+		self.agent.close()
 		for task in [self.reading, *self.tasks]:
 			if task:
 				task.cancel()
@@ -133,6 +137,7 @@ class Bot(discord.Client):
 		self.reader.keep([message])
 		if message.channel.id in self.reader.live:
 			self.history.read_to(message.channel.id, newest=message.id)
+		self.agent.heard(message.channel, live=True)
 
 	async def on_raw_message_edit(self, payload: discord.RawMessageUpdateEvent) -> None:
 		self.reader.keep([payload.message])
@@ -208,6 +213,9 @@ class Bot(discord.Client):
 				voice=member.voice.channel.name if member.voice and member.voice.channel else "",
 			) for guild in self.guilds for member in guild.members if member.status is not discord.Status.offline
 		]
+
+	async def forum(self, link: str) -> tuple[settings.Guild, settings.Forum]:
+		return await on_discord.forum_at(self, link)
 
 	async def write(self, channel: Channel, text: str, reply_to: int, files: Sequence[tuple[str, bytes]]) -> int:
 		""" Sends a message that notifies nobody but by being there, and returns its id. """
