@@ -25,6 +25,8 @@ from clairechan.face import actions, notices, reconfigure
 from clairechan.face.actions.agents import asked
 from clairechan.face.actions.agents.children import CHILDREN
 from clairechan.face.actions.desktop import service as desktop
+from clairechan.face.actions.discord import sending as discord
+from clairechan.face.actions.discord.service import SERVICE as DISCORD
 from clairechan.face.actions.dream import load
 from clairechan.face.actions.everyday.alarms import ALARMS
 from clairechan.face.actions.report import Answer
@@ -102,6 +104,8 @@ def run(core: str) -> None:
 	saved.timeout.connect(partial(reconfigure.reload, watcher, assistant))
 	watcher.fileChanged.connect(saved.start)
 	matrix_watcher = watch_matrix(assistant)
+	DISCORD.apply(on=config.discord)
+	DISCORD.switched.connect(lambda: PEER.send(offered(to_core.Tools)))
 	PEER.send(offered(to_core.Hello))
 	code = app.exec()
 	del matrix_watcher
@@ -221,7 +225,8 @@ def on_message(assistant: Assistant, windows: Windows, message: to_face.Message)
 		case to_face.Tool():
 			call_tool(assistant, message)
 		case to_face.Reason(ask=ask, tool=tool, input=tool_input, task=task):
-			PEER.send(Reply(to=ask, reason=desktop.permission(tool, tool_input, task, assistant.config.name)))
+			call = tool, tool_input, task, assistant.config.name
+			PEER.send(Reply(to=ask, reason=desktop.permission(*call) or discord.permission(*call)))
 		case to_face.SetAside(reason=reason):
 			notices.tell_set_aside(assistant, reason)
 		case to_face.Stopped():

@@ -20,12 +20,14 @@ from stouputils.typing import is_generic_instance
 
 from clairechan import matrix, modules
 from clairechan.face.actions.base import Action, Group, Parameter
+from clairechan.face.actions.discord.service import SERVICE as DISCORD
 from clairechan.phrases import match_phrase
 
 # Constants
 ENTRY_GROUP: str = "clairechan.actions"
 BUILT_IN: tuple[str, ...] = (
 	"screen", "meeting", "conversations", "session", "agents", "dream", "keys", "everyday", "desktop", "minecraft", "hidden",
+	"discord",
 )
 """ The modules of the built-in groups, in the order their phrases are tried. They are not entry points, so that an install
 whose metadata predates a new group still has it. """
@@ -71,9 +73,12 @@ def layout() -> matrix.Layout:
 
 
 def enabled() -> list[Action]:
-	""" The actions the matrix leaves on, in order. """
+	""" The actions the matrix leaves on, in order, those of Discord only while its bot is on. """
 	where = layout()
-	return [action for action in ACTIONS if CURRENT[0].action_on(where, action.group, action.name)]
+	return [
+		action for action in ACTIONS
+		if CURRENT[0].action_on(where, action.group, action.name) and (action.group != "discord" or DISCORD.on)
+	]
 
 
 def phrases() -> dict[str, re.Pattern[str]]:
