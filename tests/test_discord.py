@@ -518,6 +518,19 @@ def test_only_the_whole_path_of_a_file_of_a_drive_is_sent(text: str) -> None:
 		sent_files.sendable(text)
 
 
+def test_of_her_folder_only_a_picture_the_user_pasted_is_sent(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+	captures = tmp_path / "captures"
+	captures.mkdir()
+	pasted, shot = captures / "pasted-0123.png", captures / "screen.png"
+	pasted.touch()
+	shot.touch()
+	monkeypatch.setattr(sent_files, "APP_DATA", tmp_path)
+	monkeypatch.setattr(sent_files, "CAPTURES", captures)
+	assert sent_files.sendable(str(pasted)) == pasted
+	with pytest.raises(service.RefusedError, match="never sent"):
+		sent_files.sendable(str(shot))
+
+
 def test_a_path_that_climbs_or_a_file_too_large_is_refused(tmp_path: Path) -> None:
 	(tmp_path / "in").mkdir()
 	secret, large = tmp_path / ".env", tmp_path / "large.bin"

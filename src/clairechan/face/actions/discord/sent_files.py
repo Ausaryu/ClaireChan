@@ -8,7 +8,7 @@ import msgspec
 
 from clairechan.face.actions.discord.service import RefusedError
 from clairechan.i18n import tr
-from clairechan.paths import APP_DATA
+from clairechan.paths import APP_DATA, CAPTURES
 
 # Constants
 FILES: int = 10
@@ -74,7 +74,9 @@ def sendable(text: str) -> Path:
 
 	programs = Path.home() / "AppData"
 	hidden = path.is_relative_to(programs) and not path.is_relative_to(programs / "Local" / "Temp")
-	if hidden or path.is_relative_to(APP_DATA) or any(PRIVATE_NAME.fullmatch(part) for part in path.parts):
+	# A picture the user pasted to her is theirs to send, though it lies in her folder
+	pasted = path.parent == CAPTURES.resolve() and path.name.startswith("pasted-")
+	if not pasted and (hidden or path.is_relative_to(APP_DATA) or any(PRIVATE_NAME.fullmatch(part) for part in path.parts)):
 		raise RefusedError(tr(
 			f"{path} may hold passwords or keys, so it is never sent.",
 			f"{path} peut contenir des mots de passe ou des clés, il n'est jamais envoyé.",

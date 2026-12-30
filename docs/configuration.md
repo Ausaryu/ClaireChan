@@ -133,7 +133,7 @@ You need a Discord account, a server where you hold *Manage Server*, and about t
 As it starts it reads what was said while the PC was off, and follows the edits and deletions. Of those made while it was off, it sees the ones among the last 100 messages it knew in each channel.
 Delete that folder while the bot is off to forget everything. To leave a channel out, deny the bot *View Channel* there. The members of a server should know that a bot keeps what they write.
 
-**What it may send.** You agree to each message in a channel, and once per turn to the private messages to a recipient, then again for each file. At most 10 messages leave in 10 minutes, none mentions anyone, and a file whose name tells of keys or passwords is never sent.
+**What it may send.** You agree to each message in a channel, and once per turn to the private messages to a recipient, then again for each file. At most 10 messages leave in 10 minutes, none mentions anyone, and a file whose name tells of keys or passwords is never sent. Of her own folder, only the pictures you pasted to her can be sent.
 Private messages are read and kept only with the allowed recipients, whom you add one by one.
 
 **Files you download.** Ask Claire for a file joined to a message she can read: it is saved in a new `discord-<date>-<random>` folder of your downloads, under a cleaned name, marked as coming from the Internet as a browser does. Nothing opens, runs, extracts or checks it, and the mark only stops the programs that heed it: treat it as a file from a stranger.
