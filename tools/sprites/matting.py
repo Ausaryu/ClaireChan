@@ -18,6 +18,8 @@ INPUT_SIZE: int = 1024
 MEAN: MatLike = np.array([0.485, 0.456, 0.406], np.float32)
 STD: MatLike = np.array([0.229, 0.224, 0.225], np.float32)
 """ ImageNet normalization, which BiRefNet was trained with. """
+BIREFNET_REVISION: str = "ee8863f3d5a45cee9a24359528309b5b8b8ced06"
+""" The commit of the model's repository whose code runs here: raise it only after reading what changed. """
 
 
 # Functions
@@ -61,8 +63,9 @@ def model() -> torch.nn.Module:
 	if not weights.exists():
 		WORK.mkdir(exist_ok=True)
 		urllib.request.urlretrieve(TOONOUT_URL, weights)
-	config = AutoConfig.from_pretrained("ZhengPeng7/BiRefNet", trust_remote_code=True)
-	net = AutoModelForImageSegmentation.from_config(config, trust_remote_code=True)
+	pinned = {"revision": BIREFNET_REVISION, "code_revision": BIREFNET_REVISION, "trust_remote_code": True}
+	config = AutoConfig.from_pretrained("ZhengPeng7/BiRefNet", **pinned)
+	net = AutoModelForImageSegmentation.from_config(config, code_revision=BIREFNET_REVISION, trust_remote_code=True)
 	state: dict[str, torch.Tensor] = torch.load(weights, map_location="cpu", weights_only=True)
 	net.load_state_dict({key.removeprefix("module._orig_mod.").removeprefix("module."): value for key, value in state.items()})
 	return net.to("cuda").eval().half()
