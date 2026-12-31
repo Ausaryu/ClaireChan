@@ -112,7 +112,7 @@ async def adopt(hub: Hub, runner: str, message: to_hub.Adopt) -> None:
 
 def take_runs(hub: Hub, conversation: Conversation, message: to_hub.Adopt) -> None:
 	if conversation.child:
-		known = hub.contexts.get(conversation.id)
+		known = hub.store.context(conversation.id)
 		conversation.child, conversation.updated, conversation.autocompact = "", time.time(), known.window if known else 0
 	if message.runs:
 		conversation.model, conversation.effort = message.runs.model, message.runs.effort

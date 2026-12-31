@@ -11,6 +11,7 @@ from typing import dataclass_transform
 import msgspec
 
 from clairechan.hub.store import Conversation
+from clairechan.hub.store.contexts import Context
 from clairechan.hub.store.maps import AnyChange, MapEntry
 from clairechan.hub.store.meetings import MeetingChanged
 from clairechan.hub.store.round_tables import TableEntry, TableList
@@ -114,31 +115,6 @@ class Usage(ToClient, tag="usage"):
 	conversation: str
 	context: int
 	heavy: bool
-
-
-class Context(ToClient, tag="context"):
-	""" What fills the conversation's context, with the tokens it gained since the measure before. """
-	conversation: str
-	model: str
-	used: int
-	window: int
-	categories: list[to_hub.Category]
-	mcp_tools: list[str]
-	mcp_deferred: list[str]
-	agents: list[str]
-	added: int
-	estimated: bool | msgspec.UnsetType = msgspec.UNSET
-
-	def grown(self, used: int) -> Context:
-		""" The same context once it holds `used` tokens. The same size keeps the gain that led to it.
-
-		>>> first = Context(
-		... 	conversation="c1", model="m", used=900, window=1000, categories=[], mcp_tools=[], mcp_deferred=[], agents=[], added=0,
-		... )
-		>>> first.grown(1500).added, first.grown(1500).grown(1500).added
-		(600, 600)
-		"""
-		return msgspec.structs.replace(self, used=used, added=used - self.used if used != self.used else self.added)
 
 
 class Voice(ToClient, tag="voice"):

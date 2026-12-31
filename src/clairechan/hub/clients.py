@@ -168,7 +168,7 @@ async def on_conversation(hub: Hub, conversation: Conversation, message: from_cl
 		case from_client.Move(runner=runner):
 			await placement.move(hub, conversation, runner)
 		case from_client.Context():
-			if known := hub.contexts.get(conversation.id):
+			if known := hub.store.context(conversation.id):
 				await hub.broadcast(known)
 			await hub.tell_runner(conversation, to_runner.Context(conversation=conversation.id))
 		case from_client.Unclear():
@@ -197,7 +197,6 @@ def drop(hub: Hub, conversation_id: str) -> None:
 	hub.after_turn.discard(conversation_id)
 	hub.store.end_prompts(conversation_id)
 	hub.stopping.pop(conversation_id, None)
-	hub.contexts.pop(conversation_id, None)
 	hub.live.pop(conversation_id, None)
 	hub.late.discard(conversation_id)
 	hub.writing.forget(conversation_id)

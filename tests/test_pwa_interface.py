@@ -236,6 +236,8 @@ def test_the_context_icon_fills_as_the_context_does_with_the_panel_closed(chrome
 		assert phone.run("document.getElementById('context').hidden")
 		tell(phone, {"kind": "usage", "conversation": "c1", "context": 900_000, "heavy": False})
 		assert phone.run(filled) == "90 100"
+		tell(phone, {"kind": "usage", "conversation": "c1", "context": 0, "heavy": False})
+		assert phone.run(filled) == "90 100", "a compaction ends without a size"
 		event(phone, id=9, kind="cleared", at=9)
 		assert phone.run(filled) == "0 100"
 

@@ -130,8 +130,6 @@ class Hub:
 		""" The conversation each client says the replies of aloud. """
 		self.voices: dict[int, asyncio.Task[bytes | None]] = {}
 		""" The sounds of the last replies, by event, ready or being made. """
-		self.contexts: dict[str, to_client.Context] = {}
-		""" What last filled each conversation's context, as its runner told it. """
 		self.live: dict[str, to_hub.Live] = {}
 		""" How far each conversation's turn is, as its runner last told it. """
 		self.writing, self.titles, self.meetings = Writing(self), Titles(self), meetings.Meetings(self)

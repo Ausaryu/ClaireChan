@@ -192,6 +192,38 @@ def test_what_fills_a_conversations_context_is_passed_on_and_asked_again_of_its_
 	assert store.events(conversation.id) == []
 
 
+def test_what_fills_a_context_is_shown_after_a_restart_of_the_hub_with_its_machine_off_and_its_rows_add_up(
+	store: Store, client: TestClient,
+) -> None:
+	phone, pc = store.pair("phone", "client"), store.pair("pc", "runner")
+	conversation = store.create("Le site")
+	conversation.runner = "pc"
+	store.save(conversation)
+	rows = [("fixed", 200, "used"), ("messages", 1000, "used"), ("free_space", 8800, "free")]
+	measured: JsonDict = {
+		"kind": "context", "model": "opus", "used": 1200, "window": 10_000, "mcp_tools": [], "mcp_deferred": [], "agents": [],
+		"categories": [{"id": name, "name": name, "tokens": tokens, "kind": kind} for name, tokens, kind in rows],
+	}
+	with client.websocket_connect(f"/ws/client?token={phone}") as user, runner(client, pc) as on_pc:
+		# The turn of a compaction tells a size of 0
+		for event in (measured, {"kind": "usage", "context": 1900}, {"kind": "usage", "context": 0}):
+			on_pc.send_json({"kind": "event", "conversation": conversation.id, "event": event})
+		receive_until(user, "usage")
+		receive_until(user, "usage")
+
+	with (
+		TestClient(create_app(store, ["127.0.0.0/8"], ears), client=("127.0.0.1", 50000)) as restarted,
+		restarted.websocket_connect(f"/ws/client?token={phone}") as user,
+	):
+		user.send_json({"kind": "context", "conversation": conversation.id})
+		told = receive_until(user, "context")
+		assert (told["used"], told["window"]) == (1900, 10_000)
+		assert [row["tokens"] for row in told["categories"]] == [200, 1700, 8100]
+		user.send_json({"kind": "delete", "conversation": conversation.id})
+		receive_until(user, "deleted")
+	assert store.context(conversation.id) is None
+
+
 def test_a_conversation_moved_to_another_machine_is_forgotten_where_it_was_and_resumes_there_from_its_history(
 	store: Store, client: TestClient, monkeypatch: pytest.MonkeyPatch,
 ) -> None:

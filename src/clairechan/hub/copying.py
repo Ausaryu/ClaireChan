@@ -183,9 +183,7 @@ class Copying:
 		""" What fills a terminal session's context, as `usage.breakdown` shapes it: the total its last step read,
 		what its first one read as the part it always reads, its system prompt, tools and memory, and the rest as messages.
 		The window is the one measured for a conversation on the same model, `WINDOW` until one was. """
-		measured = [known.window for known in self.hub.contexts.values() if known.model == model and known.window]
-		window = measured[-1] if measured else WINDOW
-		window = max(window, used)
+		window = max(self.hub.store.window_of(model) or WINDOW, used)
 		fixed = min(fixed, used)
 		categories = [
 			to_hub.Category(id="fixed", name="System, tools and memory", tokens=fixed, kind="used"),
