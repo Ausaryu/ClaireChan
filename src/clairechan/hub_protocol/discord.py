@@ -107,7 +107,7 @@ class Member(msgspec.Struct, frozen=True):
 
 class Group(msgspec.Struct, frozen=True):
 	kind: Literal["role", "online", "offline", "members"]
-	""" `members` are the two of a private conversation. """
+	""" `members` are the two of a private conversation, or those without a role for a bot that is not told who is connected. """
 	name: str
 	""" The name of the role, empty for the other kinds. """
 	count: int

@@ -789,7 +789,7 @@ export const fr = {
 	discordIsOnline: "Le bot est en ligne.",
 	discordConnects: "Le bot se connecte.",
 	discordNoToken: "Le serveur n'a pas de jeton pour le bot : donne-lui CLAIRECHAN_DISCORD_TOKEN, puis choisis de nouveau le serveur.",
-	discordNoIntents: "Discord refuse : active les trois intents privilégiés du bot sur le portail développeur.",
+	discordNoIntents: "Discord refuse : active les intents « Server Members » et « Message Content » du bot sur le portail développeur.",
 	discordRefused: "Discord refuse le jeton du bot.",
 	discordAllowlist: "Liste blanche",
 	discordAllowlistOn: "Seules les personnes que j'autorise parlent à Claire",

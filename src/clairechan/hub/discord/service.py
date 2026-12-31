@@ -59,6 +59,8 @@ class DiscordService:
 		self.serving: asyncio.Task[None] | None = None
 		self.trouble = ""
 		""" Why the bot cannot connect: `token`, `intents` or `refused`, empty while nothing is wrong. """
+		self.presences = True
+		""" Whether the bot asks who is connected, which it goes without once Discord refused. """
 		self.looking: dict[int, asyncio.Lock] = {}
 		self.tasks: set[asyncio.Task[None]] = set()
 		self.telling = False
@@ -88,6 +90,7 @@ class DiscordService:
 			settings.since = id_now()
 		self.kept.save()
 		await self.stop()
+		self.presences = True
 		self.start()
 		await self.changed()
 
@@ -101,9 +104,12 @@ class DiscordService:
 				self.trouble = "token"
 				return
 			self.trouble = ""
-			async with ServerBot(self.history, self.kept, self.heard, self.tell) as self.bot:
+			async with ServerBot(self.history, self.kept, self.heard, self.tell, presences=self.presences) as self.bot:
 				self.trouble = await refusal_of(self.bot, key)
 			self.bot = None
+			if self.trouble == "intents" and self.presences:
+				self.presences = False
+				continue
 			await self.changed()
 			if self.trouble:
 				return
