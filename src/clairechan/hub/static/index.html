@@ -76,7 +76,12 @@
 					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
 				</button>
 				<div class="title">
-					<div id="title">New conversation</div>
+					<div class="named">
+						<span id="title">New conversation</span>
+						<button class="icon small" id="rename" type="button" aria-label="Rename the conversation" title="Rename the conversation" data-i18n-aria-label="rename" data-i18n-title="rename" hidden>
+							<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4"/></svg>
+						</button>
+					</div>
 					<div class="where" id="where"></div>
 					<div class="place" id="place" hidden></div>
 				</div>
@@ -114,10 +119,6 @@
 					<button class="icon small" id="pin" type="button" aria-pressed="false" hidden>
 						<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6v6l3 4v2H6v-2l3-4zM12 15v6"/></svg>
 						<span></span>
-					</button>
-					<button class="icon small" id="rename" type="button" aria-label="Rename the conversation" data-i18n-aria-label="rename" hidden>
-						<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4"/></svg>
-						<span data-i18n="rename">Rename the conversation</span>
 					</button>
 					<button class="icon small" id="delete" type="button" aria-label="Delete the conversation" data-i18n-aria-label="delete" hidden>
 						<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>

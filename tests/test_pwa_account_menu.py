@@ -1,4 +1,4 @@
-""" The account button of a conversation, at the left of its model, in a headless Chrome: a phone's sheet and a PC's menu. """
+""" The header of a conversation in a headless Chrome: its name, and its account button, a phone's sheet and a PC's menu. """
 # Imports
 import json
 
@@ -135,6 +135,27 @@ def test_a_tap_on_the_account_ticked_holds_it_with_a_pin_and_another_lets_go_of_
 		tell(page, CONVERSATION | {"account_picked": False})
 		assert page.run(f"{pin} === null")
 		assert page.run("window.__errors") == []
+
+
+@pytest.mark.parametrize(("width", "height"), [(390, 844), (820, 1180), (1600, 900)])
+def test_the_rename_button_sits_right_after_the_name_however_long(chrome: Devtools, width: int, height: int) -> None:
+	with hub_page(chrome, {}, touch=width < 1200) as page:
+		screen = {"width": width, "height": height, "deviceScaleFactor": 2, "mobile": width < 1200}
+		page.call("Emulation.setDeviceMetricsOverride", screen)
+		for title, cut in (("Site", False), ("A very long name " * 20, True)):
+			tell(page, CONVERSATION | {"title": title})
+			assert page.run("""(() => {
+				const [name, pencil, call] = ["title", "rename", "call"].map((id) => document.getElementById(id));
+				const [text, button, next] = [name, pencil, call].map((each) => each.getBoundingClientRect());
+				return {
+					beside: button.left >= text.right && button.left - text.right <= 8 && button.right <= next.left,
+					level: Math.abs(button.top + button.height / 2 - text.top - text.height / 2) <= 2,
+					smaller: button.width > 0 && button.width < next.width && button.height < next.height,
+					cut: name.scrollWidth > name.clientWidth,
+				};
+			})()""") == {"beside": True, "level": True, "smaller": True, "cut": cut}
+		page.press("document.querySelector('#rename')")
+		assert page.run("!!document.querySelector('dialog[open] input')")
 
 
 @pytest.mark.parametrize(("width", "height"), [(390, 844), (820, 1180), (1600, 900)])

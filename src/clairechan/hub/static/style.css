@@ -574,6 +574,10 @@ time.at {
 }
 .title { flex: 1; min-width: 0; }
 .title > div:first-child { font-family: var(--display); font-size: 1.1rem; font-weight: 650; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.title > .named { display: flex; align-items: center; gap: 4px; overflow: visible; }
+#title { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.bar .named .icon.small { width: 26px; height: 26px; border-radius: 8px; }
+.named .icon.small svg { width: 15px; height: 15px; }
 .page .bar { padding-left: 8px; }
 .where { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 3px; font-size: 0.75rem; color: var(--muted); }
 .where > * { flex: none; }
@@ -1077,7 +1081,7 @@ under it their width */
 	@starting-style { .side { transform: translateX(100%); } }
 	.bar { gap: 2px; padding-left: 4px; padding-right: 6px; }
 	.bar .icon.small { width: 34px; height: 34px; }
-	/* Rename and delete wait under "...", leaving their width to the title */
+	/* The icons of .more wait under "...", leaving their width to the title */
 	.bar { position: relative; }
 	#more:not([hidden]) { display: grid; }
 	.more { display: none; position: absolute; top: calc(100% - 4px); right: 6px; z-index: 4; flex-direction: column; padding: 6px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); box-shadow: var(--shadow); }
