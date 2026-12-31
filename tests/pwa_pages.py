@@ -146,10 +146,10 @@ Object.defineProperty(navigator, "mediaDevices", { value: { getUserMedia: async 
 CHROME: tuple[str, ...] = (
 	"--headless=new", "--disable-gpu", "--no-sandbox", "--no-first-run", "--disable-background-networking", "--lang=en-US",
 	"--disable-component-update", "--disable-extensions", "--disable-default-apps", "--disable-sync", "--disable-breakpad",
-	"--disable-features=SpareRendererForSitePerProcess,Translate,MediaRouter,OptimizationHints",
+	"--disable-features=SpareRendererForSitePerProcess,Translate,MediaRouter,OptimizationHints", "--window-size=1000,800",
 )
-""" How the tests start Chrome: headless, in English, without the services of its own, which slow every start and wake its updater,
-nor the processes it keeps ready for pages to come, half of those the tests started. """
+""" How the tests start Chrome: headless, in English, wider than a phone whatever the screen, without the services of its own,
+which slow every start and wake its updater, nor the processes it keeps ready for pages to come, half of those the tests started. """
 COLOR: JsonDict = {
 	"header": "Color", "question": "Which color?", "multiSelect": False,
 	"options": [{"label": "Red", "description": "Warm"}, {"label": "Blue", "description": ""}],
