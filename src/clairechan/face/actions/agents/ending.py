@@ -1,4 +1,4 @@
-""" What the end of a sister session tells: its report read for the user, and the line she keeps for her next turn. """
+""" What the end of a sister session tells: its report read for the user, and what the conversation that started it learns. """
 # Imports
 import re
 from dataclasses import dataclass
@@ -37,6 +37,10 @@ class Ending:
 	""" Whether she asked to be woken for its end. """
 	dream: bool = False
 	""" Whether it is the dream of the shared memory. """
+	parent: str = ""
+	""" The id of the conversation that started it, the only one told its end, empty when none did. """
+	report: str = ""
+	""" The path of its report, empty when it wrote none since it was last asked something. """
 
 	@property
 	def shown(self) -> str:
@@ -51,25 +55,33 @@ class Ending:
 		return STATUS_MARK.sub("", self.status)
 
 	@property
+	def source(self) -> str:
+		""" Where the whole report is, for the conversation told the end to choose what it passes on. """
+		return self.report and tr(
+			f" (full report, from which you choose what to pass on: {self.report})",
+			f" (rapport complet, d'où tu choisis ce que tu transmets : {self.report})",
+		)
+
+	@property
 	def note(self) -> str:
-		""" What she is told at her next turn, a line. """
+		""" What the conversation that started it is told at its next turn, a line. """
 		if self.quiet and self.asked:
 			return tr(
 				f'The user asked sister session {self.name} ({self.id}): "{self.asked}". It ended: {self.status}',
 				f"L'utilisateur a demandé à la session sœur {self.name} ({self.id}) : « {self.asked} ». Elle a fini : {self.status}",
-			)
+			) + self.source
 		return tr(
 			f"Sister session {self.name} ({self.id}) ended: {self.status}",
 			f"La session sœur {self.name} ({self.id}) a fini : {self.status}",
-		)
+		) + self.source
 
 	@property
 	def wake_prompt(self) -> str:
-		""" What wakes her: the report is already read, and the user already told. """
+		""" What wakes the conversation that started it: the report is already read, and the user already told. """
 		return tr(
 			f"The sister session {self.name} ({self.id}) has finished and the user was told: {self.shown}",
 			f"La session sœur {self.name} ({self.id}) a fini et l'utilisateur est prévenu : {self.shown}",
-		)
+		) + self.source
 
 
 # Functions
@@ -92,6 +104,7 @@ def read(name: str, child_id: str, session: str, *, failed: bool, quiet: bool, w
 		name=name, id=child_id, asked="" if asked == brief or session_messages.received(asked) else asked[:ASKED_CHARS],
 		status=status or tr("Ended.", "Terminé."), to_do=to_do, decisions=decisions,
 		failed=failed, quiet=quiet, wake=wake, dream=dream,
+		parent=session_messages.starter_of(brief), report=str(report or ""),
 	)
 
 
