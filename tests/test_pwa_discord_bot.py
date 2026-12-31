@@ -1,0 +1,97 @@
+""" The Discord page in a headless Chrome while the bot runs beside the hub, on a fake Discord: its gear, and what the user writes. """
+# Imports
+from collections.abc import Iterator
+from pathlib import Path
+
+import pytest
+from fake_discord import ADA, BOT, GENERAL, FakeDiscord
+from pwa_pages import Devtools
+from test_hub_discord_bot import LETTERS, server
+from test_pwa_dictation import on_hub
+from test_pwa_discord import click, shown
+from test_pwa_gestures import Gestures
+from waiting import eventually
+
+from clairechan.hub.discord.service import DiscordService
+from clairechan.hub.server import create_app
+from clairechan.hub.store import Store
+
+# Constants
+pytestmark: pytest.MarkDecorator = pytest.mark.browser
+__all__: list[str] = ["server"]
+CHOICES: str = "document.getElementById('discord-choices')"
+
+
+# Functions
+@pytest.fixture(params=["phone", "pc"])
+def bot(
+	request: pytest.FixtureRequest, chrome: Devtools, server: FakeDiscord, store: Store, tmp_path: Path,
+) -> Iterator[tuple[Gestures, DiscordService]]:
+	""" The page of a hub whose bot is connected. """
+	app = create_app(store, ["127.0.0.0/8"], machines=tmp_path / "machines.toml")
+	service: DiscordService = app.state.hub.discord
+	service.kept.now.server, service.kept.now.since = True, 1
+	assert server.url
+	with on_hub(chrome, app, store, touch=request.param == "phone", path="discord") as page:
+		eventually(lambda: service.bot and service.bot.online and GENERAL in service.bot.reader.live, "the bot")
+		yield page, service
+
+
+def in_gear(page: Gestures, words: str) -> None:
+	eventually(lambda: words in str(page.run(f"{CHOICES}.innerText")), words)
+
+
+def press(page: Gestures, words: str) -> None:
+	""" Presses a button of the settings or of the bar over a conversation, by its words. """
+	buttons = "[...document.querySelectorAll('#discord-choices button, #discord-plug button')]"
+	button = f"{buttons}.find((each) => each.textContent === '{words}')"
+	eventually(lambda: page.run(f"Boolean({button})"), words)
+	page.run(f"{button}.click()")
+
+
+def test_the_user_writes_as_the_bot_and_plugs_a_channel(server: FakeDiscord, bot: tuple[Gestures, DiscordService]) -> None:
+	page, service = bot
+	click(page, "#general")
+	eventually(lambda: page.run("document.getElementById('discord-write').checkVisibility()"), "where to write")
+	page.press("document.getElementById('discord-text')")
+	page.type("Hello from the page")
+	page.run("document.getElementById('discord-write').requestSubmit()")
+	eventually(lambda: "Hello from the page" in str(shown(page)["texts"]), "the message")
+	assert [(sent.channel, sent.body["content"]) for sent in server.sent] == [(GENERAL, "Hello from the page")]
+	assert page.run("document.getElementById('discord-text').value") == ""
+
+	# What someone writes shows by itself
+	server.say(ADA, f"<@{BOT}> me too")
+	eventually(lambda: "me too" in str(shown(page)["texts"]), "the answer")
+	press(page, "Plug Claire in")
+	eventually(lambda: str(GENERAL) in service.kept.now.plugs, "the plugged channel")
+	press(page, "Unplug")
+	eventually(lambda: not service.kept.now.plugs, "the channel to be unplugged")
+	assert (shown(page)["wide"], shown(page)["errors"]) == ([], [])
+
+
+def test_the_gear_turns_the_allowlist_on_and_answers_a_request(server: FakeDiscord, bot: tuple[Gestures, DiscordService]) -> None:
+	page, service = bot
+	page.press("document.getElementById('discord-gear')")
+	in_gear(page, "The bot is online.")
+	assert not service.kept.now.allowlist
+	page.run("document.getElementById('discord-allowlist').click()")
+	eventually(lambda: service.kept.now.allowlist, "the allowlist")
+
+	server.do(server.open_both)
+	server.say(ADA, "Let me in", LETTERS)
+	in_gear(page, "Let me in")
+	assert page.run(f"[...{CHOICES}.querySelectorAll('*')].every((each) => each.getBoundingClientRect().right <= innerWidth)")
+	press(page, "Allow")
+	eventually(lambda: service.kept.now.may_talk(ADA), "Ada on the allowlist")
+	press(page, "Remove from the list")
+	eventually(lambda: not service.kept.now.may_talk(ADA), "Ada off the allowlist")
+
+	press(page, "Block")
+	eventually(lambda: page.run("Boolean(document.querySelector('dialog.question-dialog[open]'))"), "the question")
+	page.run("document.querySelector('dialog.question-dialog[open] [value=accept]').click()")
+	eventually(lambda: service.kept.now.blocks(ADA), "Ada on the blocklist")
+	in_gear(page, "Blocklist (1)")
+	press(page, "Unblock")
+	eventually(lambda: not service.kept.now.blocks(ADA), "Ada off the blocklist")
+

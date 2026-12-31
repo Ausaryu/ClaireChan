@@ -9,6 +9,9 @@ import stouputils as stp
 # Constants
 NICKNAME_CHARS: int = 32
 NOTE_CHARS: int = 1000
+KEPT_OUT: str = (
+	"The user does not let you talk to this person, by their allowlist or their blocklist: only they change it, on the Discord page."
+)
 
 
 # Classes
@@ -23,7 +26,7 @@ class Person(msgspec.Struct):
 	allowed: bool = False
 	""" Whether they are on the allowlist, which counts only while it is on. """
 	blocked: bool = False
-	""" Whether nothing they write is kept nor told. """
+	""" Whether they are on the blocklist: nothing they write reaches Claire, nor is kept when it is private. """
 	answered: int = 0
 	""" The last message of theirs the user ignored, as a request of someone who is not on the allowlist. """
 
@@ -59,9 +62,11 @@ class Settings(msgspec.Struct):
 	def may_talk(self, user: int) -> bool:
 		""" Whether Claire hears someone, and may write to them in private. """
 		person = self.people.get(str(user))
-		if person and person.blocked:
-			return False
-		return not self.allowlist or bool(person and person.allowed)
+		return not self.blocks(user) and (not self.allowlist or bool(person and person.allowed))
+
+	def blocks(self, user: int) -> bool:
+		""" Whether someone is on the blocklist, which holds with the allowlist on or off, and where everyone may talk to her. """
+		return bool((person := self.people.get(str(user))) and person.blocked)
 
 	def shown(self, user: int, name: str) -> str:
 		person = self.people.get(str(user))
@@ -92,3 +97,4 @@ def cleaned(text: str, most: int) -> str:
 	if len(text) > most:
 		raise ValueError(f"At most {most} characters.")
 	return text
+

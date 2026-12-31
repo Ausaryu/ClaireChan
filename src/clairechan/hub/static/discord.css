@@ -147,7 +147,8 @@ dialog.discord-settings { width: min(640px, calc(100vw - 24px)); max-height: min
 .discord-who-line small { color: var(--muted); }
 .discord-settings .discord-note { margin: 6px 0 0 46px; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
 .discord-buttons { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0 46px; }
-.discord-buttons .live-action { min-height: 34px; }
-.discord-asked { max-height: 220px; margin: 6px 0; overflow: hidden auto; }
-@media (max-width: 480px) { .discord-buttons, .discord-settings .discord-note { margin-left: 0; } }
+.discord-buttons .live-action { width: auto; min-height: 34px; }
+.discord-asked { max-height: 220px; margin: 6px 0 6px 46px; overflow: hidden auto; }
+.discord-asked .discord-message, .discord-asked .discord-message > div:first-child { padding: 2px 0; }
+@media (max-width: 480px) { .discord-buttons, .discord-asked, .discord-settings .discord-note { margin-left: 0; } }
 @media (pointer: coarse) { .discord-buttons .live-action, .discord-plug .live-action { min-height: 44px; } }

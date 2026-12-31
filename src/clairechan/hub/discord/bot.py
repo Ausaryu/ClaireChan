@@ -125,6 +125,7 @@ class ServerBot(discord.Client):
 		people, key = self.kept.now.people, str(author.id)
 		if author.bot or (key in people and people[key].blocked):
 			return False
+
 		if key not in people:
 			people[key] = Person(author.display_name, author.name)
 			self.kept.save()
@@ -150,6 +151,12 @@ class ServerBot(discord.Client):
 		people[str(user)] = Person(found.display_name, found.name)
 		self.kept.save()
 		return people[str(user)]
+
+	async def anyone(self, user: int) -> Person:
+		""" Anyone of Discord, bots too, whom the user blocks before they share a server with the bot. """
+		found = audience.shared(self, user) or await self.fetch_user(user)
+		self.kept.now.people[str(user)] = person = Person(found.display_name, found.name)
+		return person
 
 	def find(self, words: str) -> list[tuple[int, str, str]]:
 		""" The id, the name and the username of the people of the servers whose name holds `words`, or whose id it is. """
@@ -254,3 +261,4 @@ async def refusal_of(bot: ServerBot, token: str) -> str:
 
 ERRORS: tuple[type[Exception], ...] = (discord.HTTPException, aiohttp.ClientError, OSError)
 """ What a call to Discord may raise. """
+

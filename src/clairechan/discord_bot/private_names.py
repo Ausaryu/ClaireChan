@@ -9,3 +9,4 @@ PRIVATE_NAME: re.Pattern[str] = re.compile(
 	re.IGNORECASE,
 )
 """ The names of the files and folders that hold keys and passwords, never sent whatever the user is asked. """
+

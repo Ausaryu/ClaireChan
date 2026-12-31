@@ -72,7 +72,7 @@ function draw() {
 	if (failed) nodes.unshift(note(failed, "alert"));
 	if (server) {
 		if (bot.requests.length) nodes.push(drawRequests());
-		nodes.push(drawAllowlist(), drawPeople());
+		nodes.push(drawAllowlist(), drawBlocklist(), drawPeople());
 	}
 	const place = $("discord-settings").scrollTop;
 	root.replaceChildren(...nodes);
@@ -101,7 +101,7 @@ function drawWhere(server) {
 		label.append(radio, " ", element("span", "", t(word)));
 		choice.append(label);
 	}
-	const trouble = { library: "discordNoLibrary", token: "discordNoToken", intents: "discordNoIntents", refused: "discordRefused" }[bot.trouble];
+	const trouble = { token: "discordNoToken", intents: "discordNoIntents", refused: "discordRefused" }[bot.trouble];
 	const told = server ? trouble || (bot.online ? "discordIsOnline" : "discordConnects") : "discordPcHint";
 	box.append(choice, note(t(told)));
 	return box;
@@ -117,6 +117,20 @@ function drawAllowlist() {
 	check.onchange = () => attempt(() => choose("allowlist", { on: check.checked }));
 	label.append(check);
 	box.append(label, note(t(bot.allowlist ? "discordAllowlistHint" : "discordAllowlistOff")));
+	return box;
+}
+
+function drawBlocklist() {
+	const blocked = bot.people.filter((each) => each.blocked);
+	const box = section("discordBlocklist", blocked.length);
+	box.append(note(t("discordBlocklistHint")), ...blocked.map((person) => {
+		const row = element("article", "discord-person");
+		row.append(drawPerson(person), buttons(["discordUnblock", () => choose("block", { user: person.id, on: false })]));
+		return row;
+	}), buttons(["discordBlockId", async () => {
+		const id = (await ask(t("discordBlockIdAsk"), ""))?.trim();
+		if (id) await choose("block", { user: id });
+	}]));
 	return box;
 }
 
@@ -160,26 +174,17 @@ function drawPeople() {
 	const known = new Set(bot.people.map(({ id }) => id));
 	const wanted = words.trim().toLowerCase();
 	const shown = bot.people.filter((each) => !each.blocked && `${each.nickname}\n${each.name}\n${each.username}\n${each.id}`.toLowerCase().includes(wanted));
-	const blocked = bot.people.filter((each) => each.blocked);
 	box.append(note(t("discordPeopleHint")), field, ...shown.map(drawKnown));
 	box.append(...found.filter(({ id }) => !known.has(id)).map((each) => {
 		const row = element("article", "discord-person");
 		row.append(drawPerson({ ...each, nickname: "" }), buttons(
 			...(bot.allowlist ? [/** @type {Button} */ (["discordAllow", () => choose("allow", { user: each.id })])] : []),
 			["discordWriteTo", () => write(each.id)], ["discordNote", () => describe({ ...each, nickname: "", note: "" }, "note")],
+			["discordBlock", () => block({ ...each, nickname: "" })],
 		));
 		return row;
 	}));
 	if (!shown.length && !found.length) box.append(note(t(wanted ? "discordNobody" : "discordNoPeople")));
-	if (blocked.length) {
-		const fold = element("details");
-		fold.append(element("summary", "", t("discordBlocked", blocked.length)), ...blocked.map((person) => {
-			const row = element("article", "discord-person");
-			row.append(drawPerson(person), buttons(["discordUnblock", () => choose("block", { user: person.id, on: false })]));
-			return row;
-		}));
-		box.append(fold);
-	}
 	return box;
 }
 

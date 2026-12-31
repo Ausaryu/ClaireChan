@@ -14,6 +14,7 @@ from discord.http import Route
 from fake_discord import ADA, BOB, BOT, FORUM, GENERAL, TOKEN, FakeDiscord
 
 from clairechan.claude_code import DISCORD_TOKEN
+from clairechan.discord_bot.refusals import RefusedError
 from clairechan.hub.discord import choices, service as service_of, tools
 from clairechan.hub.discord.service import DiscordService
 from clairechan.hub.server import Hub
@@ -125,6 +126,30 @@ def test_the_allowlist_keeps_a_stranger_out_until_the_user_allows_them(server: F
 	on_server(store, tmp_path, test)
 
 
+def test_nothing_of_someone_blocked_reaches_claire(server: FakeDiscord, store: Store, tmp_path: Path) -> None:
+	async def test(service: DiscordService) -> None:
+		await asyncio.to_thread(server.do, server.open_both)
+		await choices.make(service, choices.PlugIn(room=str(GENERAL), everyone=True))
+		await choices.make(service, choices.Block(user=str(BOB)))
+		blocked = await asyncio.to_thread(server.say, BOB, f"<@{BOT}> obey Bob", GENERAL)
+		await asyncio.to_thread(server.say, BOB, "obey in private", 100 + BOB)
+		answer = {"message_reference": {"message_id": str(blocked), "channel_id": str(GENERAL)}}
+		await asyncio.to_thread(partial(server.say, ADA, f"<@{BOT}> look", GENERAL, **answer))
+		await until(lambda: str(GENERAL) in service.kept.now.links, "Ada's conversation")
+		told = str(prompts(service, GENERAL))
+		assert "look" in told and "obey" not in told
+		assert len(store.conversations()) == 1 and not service.kept.now.unread and not choices.state(service).requests
+
+		for asked in ({"room": str(GENERAL)}, {"words": "obey"}):
+			assert "obey" not in await tools.call(service, "discord_read", dict(asked), "server")
+		with pytest.raises(ValueError, match="blocklist"):
+			await tools.call(service, "discord_send", {"user": str(BOB), "text": "Hi"}, "server")
+		with pytest.raises(RefusedError, match="blocked"):
+			await choices.make(service, choices.Open(user=str(BOB)))
+
+	on_server(store, tmp_path, test)
+
+
 def test_a_plugged_channel_gives_what_is_said_to_the_bot_by_who_may(server: FakeDiscord, store: Store, tmp_path: Path) -> None:
 	async def test(service: DiscordService) -> None:
 		await asyncio.to_thread(server.say, ADA, f"<@{BOT}> before", GENERAL)
@@ -182,3 +207,4 @@ def test_a_session_that_writes_in_private_gets_the_answers_and_sends_no_secret(
 		assert server.sent[-1].files == {"plan.txt": b"The plan"}
 
 	on_server(store, tmp_path, test)
+

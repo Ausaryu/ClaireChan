@@ -196,7 +196,8 @@ async def make(service: DiscordService, choice: Choice) -> Done:  # one case per
 		case Allow(user=user):
 			settings.people[user].allowed = False
 		case Block(user=user, on=on):
-			await service.ask(lambda bot: bot.person(int(user)))
+			if user not in settings.people:
+				await service.ask(lambda bot: bot.anyone(int(user)))
 			service.block(int(user), blocked=on)
 		case Ignore(user=user):
 			ignore(service, int(user))
@@ -204,6 +205,8 @@ async def make(service: DiscordService, choice: Choice) -> Done:  # one case per
 			await describe(service, choice)
 		case Send():
 			await service.send(service.room(int(choice.room)), choice.text, attached(choice.files), int(choice.reply_to))
+		case Open(user=user) if settings.blocks(int(user)):
+			raise RefusedError("This person is blocked.")
 		case Open(user=user):
 			done = Done(room=str((await service.ask(lambda bot: bot.private(int(user)))).id))
 		case Entrust(room=room):
@@ -241,3 +244,4 @@ def attached(files: list[Attachment]) -> list[tuple[str, bytes]]:
 	if len(read) > FILES or sum(len(data) for _, data in read) > FILES_BYTES:
 		raise RefusedError(f"A message has at most {FILES} files, of 8 MB in all.")
 	return read
+

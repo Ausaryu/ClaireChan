@@ -1,8 +1,8 @@
 """ Runs the Discord bot of the hub while the user has it there, and decides what becomes of each message it hears.
 
-A private message goes to the conversation it is given to, or waits for the user. In a channel plugged to Claire, what is said
-to the bot goes to the conversation of the channel, of its forum, or a new one. Someone the allowlist keeps out is a request,
-which the user alone sees. All of it runs on the loop of the hub.
+A private message goes to the conversation it is given to, or waits for the user.
+In a channel plugged to Claire, what is said to the bot goes to the conversation of the channel, of its forum, or a new one.
+Someone the allowlist keeps out is a request, which the user alone sees. All of it runs on the loop of the hub.
 """
 # Imports
 import asyncio
@@ -20,7 +20,7 @@ from clairechan.discord_bot.history import DM, Channel, History, Message, Recipi
 from clairechan.discord_bot.pages import EPOCH_MS
 from clairechan.discord_bot.refusals import RefusedError
 from clairechan.hub import deliveries, to_client
-from clairechan.hub.discord.settings import Kept, Plug
+from clairechan.hub.discord.settings import KEPT_OUT, Kept, Plug
 from clairechan.hub.push import notification
 
 if TYPE_CHECKING:
@@ -32,6 +32,8 @@ LOG: logging.Logger = logging.getLogger("clairechan.hub")
 ORIGIN: str = "discord"
 """ Who writes the prompts that give a message, which the page then draws as one of Discord. """
 RETRY_S: float = 30.0
+TOLD_S: float = 0.5
+""" How long the pages wait to be told, so that the messages of a busy server reach them together. """
 READ: int = 200
 """ The most messages of a channel looked at at once. """
 HOURLY: int = 30
@@ -56,9 +58,10 @@ class DiscordService:
 		self.bot: ServerBot | None = None
 		self.serving: asyncio.Task[None] | None = None
 		self.trouble = ""
-		""" Why the bot cannot connect: `library`, `token`, `intents` or `refused`, empty while nothing is wrong. """
+		""" Why the bot cannot connect: `token`, `intents` or `refused`, empty while nothing is wrong. """
 		self.looking: dict[int, asyncio.Lock] = {}
 		self.tasks: set[asyncio.Task[None]] = set()
+		self.telling = False
 		self.told_at: dict[int, list[float]] = {}
 		""" When each channel last had messages given to Claire. """
 
@@ -72,6 +75,7 @@ class DiscordService:
 			task.cancel()
 			await asyncio.wait([task])
 		self.serving = self.bot = None
+		self.telling = False
 		if self.history:
 			self.history.close()
 			self.history = None
@@ -88,11 +92,7 @@ class DiscordService:
 		await self.changed()
 
 	async def serve(self) -> None:
-		try:
-			from clairechan.hub.discord.bot import ServerBot, refusal_of
-		except ImportError:
-			self.trouble = "library"
-			return
+		from clairechan.hub.discord.bot import ServerBot, refusal_of
 		if not self.history:
 			self.kept.folder.mkdir(parents=True, exist_ok=True)
 			self.history = History(self.kept.folder / "history.db")
@@ -110,7 +110,17 @@ class DiscordService:
 			await asyncio.sleep(RETRY_S)
 
 	def tell(self) -> None:
-		self.soon(self.changed())
+		""" Has the pages told soon, once for all that changes until then. """
+		async def told() -> None:
+			try:
+				await asyncio.sleep(TOLD_S)
+			finally:
+				self.telling = False
+			await self.changed()
+
+		if not self.telling:
+			self.telling = True
+			self.soon(told())
 
 	async def changed(self) -> None:
 		""" Has the pages ask again what they show of Discord. """
@@ -168,7 +178,7 @@ class DiscordService:
 	def allowed(self, room: Channel) -> Channel:
 		""" A channel Claire may read and write in: a private conversation only with whom the user lets her talk to. """
 		if not room.guild_id and not self.kept.now.may_talk(room.parent):
-			raise RefusedError("The user's allowlist does not have this person: only the user adds someone, on the Discord page.")
+			raise RefusedError(KEPT_OUT)
 		return room
 
 	def link(self, room: int, conversation: str) -> None:
@@ -234,11 +244,14 @@ class DiscordService:
 			if not (known := self.seen().channel(room)):
 				await self.forget(room)
 				return
+
 			settings, key = self.kept.now, str(room)
 			plug = settings.plugs.get(key) or settings.plugs.get(str(known.parent)) if known.guild_id else None
 			since = plug.since if plug else settings.since
 			if known.guild_id and not plug:
+				self.tell()
 				return
+
 			after = max(settings.given.get(key, 0), since)
 			for message in self.seen().latest(room, READ):
 				if message.id > after:
@@ -246,7 +259,7 @@ class DiscordService:
 					settings.given[key] = message.id
 					self.kept.save()
 					await (self.in_channel(known, plug, message) if plug else self.in_private(known, message))
-		await self.changed()
+		self.tell()
 
 	async def forget(self, room: int) -> None:
 		""" Unplugs a channel deleted on Discord. Its conversation stays. """
@@ -260,7 +273,7 @@ class DiscordService:
 		await self.changed()
 
 	async def in_private(self, room: Channel, message: Message) -> None:
-		if message.author != room.parent:
+		if message.author != room.parent or self.kept.now.blocks(message.author):
 			return
 		settings, key = self.kept.now, str(room.id)
 		name, text = settings.shown(message.author, message.name), message.text or "📎"
@@ -269,6 +282,7 @@ class DiscordService:
 			if len(self.asked_since(room)) == 1:
 				await self.notify(f"{name} (Discord)", text, room.id)
 			return
+
 		if (link := settings.links.get(key)) and await self.give(link, self.told(room, message)):
 			return
 		settings.links.pop(key, None)
@@ -284,6 +298,7 @@ class DiscordService:
 		if len(times) >= HOURLY:
 			LOG.warning("The Discord channel %s had its %s messages of the hour for Claire", room.id, HOURLY)
 			return
+
 		self.told_at[room.id] = [*times, time.time()]
 		prompt = self.told(room, message)
 		link = settings.links.get(str(room.id)) or settings.links.get(str(room.parent), "")
@@ -301,15 +316,13 @@ class DiscordService:
 		)
 
 	def may_call(self, room: Channel, plug: Plug, message: Message) -> bool:
-		settings = self.kept.now
-		person = settings.people.get(str(message.author))
-		if person and person.blocked:
+		if self.kept.now.blocks(message.author):
 			return False
 		if message.bot:
 			# Two bots that answer each other would never stop
 			before = [each for each in self.seen().latest(room.id, READ, message.id) if not self.mine(each)]
 			return not all(each.bot for each in before[-BOT_TURNS:]) or len(before) < BOT_TURNS
-		return plug.everyone or settings.may_talk(message.author)
+		return plug.everyone or self.kept.now.may_talk(message.author)
 
 	def mine(self, message: Message) -> bool:
 		return bool(self.bot and self.bot.user and message.author == self.bot.user.id)
@@ -318,10 +331,12 @@ class DiscordService:
 		""" A message as the conversation gets it, framed apart from what the user types there. """
 		settings = self.kept.now
 		person, answered = settings.people.get(str(message.author)), self.seen().message(message.reply_to)
+		if answered and (answered.channel != room.id or settings.blocks(answered.author)):
+			answered = None
 		return msgspec.json.encode({
 			"rules": RULES, "room": str(room.id), "forum": room.guild, "title": f"#{room.name}" if room.guild_id else "",
 			"note": person.note if person else "",
-			"answers": answered.text[:500] if answered and answered.channel == room.id else "",
+			"answers": answered.text[:500] if answered else "",
 			"messages": [{
 				"id": str(message.id), "at": when(message.id), "author": settings.shown(message.author, message.name),
 				"author_id": str(message.author), "bot": message.bot, "text": message.text,
@@ -345,7 +360,7 @@ class DiscordService:
 			return []
 		rooms = [
 			room for room in self.history.channels_where(f"kind = '{DM}'") if not self.kept.now.may_talk(room.parent)
-			and not ((person := self.kept.now.people.get(str(room.parent))) and person.blocked)
+			and not self.kept.now.blocks(room.parent)
 		]
 		return [(room, asked) for room in rooms if (asked := self.asked_since(room))]
 
@@ -393,3 +408,4 @@ def when(message: int) -> str:
 	'2015-01-01T00:00:00+00:00'
 	"""
 	return time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime(((message >> 22) + EPOCH_MS) / 1000))
+

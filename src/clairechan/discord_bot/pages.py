@@ -49,3 +49,4 @@ def said(history: History, message: Message) -> Said:
 		files=[File(str(file.id), file.name, file.size, file.type) for file in message.attachments],
 		quoted=Quoted(quoted.name, quoted.text[:QUOTED_CHARS]) if quoted else None,
 	)
+

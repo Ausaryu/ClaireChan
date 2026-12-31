@@ -79,3 +79,4 @@ def members(room: int, *, private: bool) -> Members | Refused:
 	if not channel or not pages.shown(SERVICE.history(), room, private=private):
 		return Refused("This channel is gone.")
 	return SERVICE.ask(lambda bot: bot.audience(channel))
+

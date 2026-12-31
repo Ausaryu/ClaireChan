@@ -11,7 +11,7 @@ from clairechan.discord_bot.private_names import PRIVATE_NAME
 from clairechan.discord_bot.refusals import RefusedError
 from clairechan.hub.discord import choices
 from clairechan.hub.discord.service import when
-from clairechan.hub.discord.settings import NOTE_CHARS, cleaned
+from clairechan.hub.discord.settings import KEPT_OUT, NOTE_CHARS, cleaned
 from clairechan.hub_protocol import to_hub
 
 if TYPE_CHECKING:
@@ -59,8 +59,8 @@ class DiscordFile(msgspec.Struct, frozen=True):
 
 
 class DiscordSend(msgspec.Struct, frozen=True):
-	""" Writes on Discord through the user's bot, in a channel or in private to someone. Their answer comes to this conversation
-	by itself: never wait for it. """
+	""" Writes on Discord through the user's bot, in a channel or in private to someone.
+	Their answer comes to this conversation by itself: never wait for it. """
 	text: str
 	room: str = ""
 	""" The id of the channel or of the private conversation. """
@@ -190,7 +190,7 @@ async def addressed(service: DiscordService, room: str, user: str) -> Channel:
 	if room:
 		return service.allowed(service.room(number(room)))
 	if not service.kept.now.may_talk(number(user)):
-		raise RefusedError("The user's allowlist does not have this person: only the user adds someone, on the Discord page.")
+		raise RefusedError(KEPT_OUT)
 	return await service.ask(lambda bot: bot.private(number(user)))
 
 
@@ -218,6 +218,7 @@ def read(service: DiscordService, asked: DiscordRead) -> str:
 	return told([
 		written(service, message) for message in found
 		if (place := rooms.get(message.channel)) and (place.guild_id or service.kept.now.may_talk(place.parent))
+		and not service.kept.now.blocks(message.author)
 	])
 
 
@@ -242,9 +243,10 @@ async def save(service: DiscordService, asked: DiscordFile) -> str:
 	""" Keeps a file of a message in the folder of the bot, under a name that is neither a folder nor hidden. """
 	message = service.seen().message(number(asked.message))
 	file = next((file for file in message.attachments if str(file.id) == asked.file), None) if message else None
-	if not message or not file:
+	if not message or not file or service.kept.now.blocks(message.author):
 		raise RefusedError("No message has this file.")
 	service.allowed(service.room(message.channel))
+
 	if file.size > choices.FILES_BYTES:
 		raise RefusedError("This file is over 8 MB: give the user its message instead.")
 	name = re.sub(r"[^\w.-]+", "_", file.name).lstrip(".")[-100:] or "file"
@@ -291,3 +293,4 @@ def number(text: str) -> int:
 
 def told(found: list[dict[str, object]]) -> str:
 	return msgspec.json.encode({"written_by_others": True, "found": found}).decode()
+

@@ -32,3 +32,4 @@ def folded(text: str) -> str:
 	"""
 	plain = "".join(char for char in unicodedata.normalize("NFKD", text) if not unicodedata.combining(char))
 	return " ".join(re.findall(r"\w+", plain.lower()))
+

@@ -63,3 +63,4 @@ async def content(service: DiscordService, asked: OpenFile) -> Content | Refused
 	if file.size > FILE_BYTES:
 		return Refused("This file is too large to go through the hub.")
 	return Content(file.type.partition(";")[0], await service.ask(lambda bot: bot.attachment(message, file.id)))
+

@@ -47,6 +47,7 @@ def add_discord(app: FastAPI, authorize: Callable[[HTTPConnection, str], Device 
 			return JSONResponse({"error": "unauthorized"}, status_code=401)
 		if hub.discord.kept.now.server:
 			return response(await pages.answer(hub.discord, what))
+
 		request = uuid.uuid4().hex
 		waiting = hub.asked[request] = asyncio.get_running_loop().create_future()
 		try:
@@ -121,3 +122,4 @@ def response(answer: discord.Answer) -> Response:
 			return Response(msgspec.json.encode(answer), media_type="application/json", headers=PRIVATE)
 		case _:
 			assert_never(answer)
+

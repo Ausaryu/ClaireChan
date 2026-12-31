@@ -139,3 +139,4 @@ def places(text: str) -> set[int]:
 	[1, 3, 5]
 	"""
 	return {NUMBERS[word] for word in folded(text).split() if word in NUMBERS}
+
