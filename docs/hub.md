@@ -273,7 +273,8 @@ A bot connects from one place at a time: turn off *Discord integration* on the P
 2. On the page, press the gear, then **On the server**. The line below tells that the bot is online, or what is missing.
 
 - **You write as the bot** under a conversation it may write in, with 10 files of 8 MB in all at most.
-- **A private message waits for you**, with a notification and its count in the list. **Give to Claire** has it, and all that follows, go to a conversation, which answers with the `discord_*` tools.
+- **A private message waits for you**, with a notification and its count in the list. **Give to Claire** has it, and all that follows, go to a conversation, a new one or one you already have, which answers with the `discord_*` tools.
+- **Beside the conversation** Claire answers from, a panel shows what is said on Discord as it comes, with where to write there. The Discord button of its header folds it.
 - **A channel plugged to Claire** gives her what is said to the bot there, by a mention or an answer to one of its messages: 30 messages an hour at most, and 3 in a row from other bots. A forum is plugged for all its posts, each with a conversation of its own.
 - **The address book**, folded under the gear like the two lists, each with a magnifying glass to search it and a plus to add someone, holds your nicknames, which replace the names on the page and for Claire, and your notes, which she reads with each message of the person. Being in it gives no right: the two lists alone decide.
 - **The allowlist** is off at first: anyone who shares a server with the bot may talk to Claire. Once on, she hears and writes in private only to the people you allow. What the others write in private is a request that you alone see, to allow, ignore or block. In a plugged channel, the button beside **Unplug** lets everyone there talk to her.

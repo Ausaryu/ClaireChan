@@ -21,6 +21,11 @@ export async function readBot() {
 	bot = await (await api("/api/discord/state")).json();
 }
 
+/** @param {Record<string, string>} links the conversation each Discord conversation is given to */
+export function setLinks(links) {
+	bot.links = links;
+}
+
 /** Whether the bot can be asked: on the server the hub holds it, else the PC must be there */
 export const reachable = () => bot?.where === "server" || state.runners.includes("pc");
 

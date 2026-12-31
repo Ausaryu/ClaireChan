@@ -1567,10 +1567,17 @@
 						"enum": [
 							"discord_changed"
 						]
+					},
+					"links": {
+						"additionalProperties": {
+							"type": "string"
+						},
+						"type": "object"
 					}
 				},
 				"required": [
-					"kind"
+					"kind",
+					"links"
 				],
 				"title": "DiscordChanged",
 				"type": "object"

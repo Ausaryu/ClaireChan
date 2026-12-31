@@ -27,6 +27,7 @@ import { showLive, wireLive } from "./live/page.js";
 import { showTables, wireTables } from "./tables/page.js";
 import { showMeetings, wireMeetings } from "./meetings/page.js";
 import { showDiscord, wireDiscord } from "./discord/page.js";
+import { wireBesides } from "./discord/beside.js";
 import { wireBack } from "./back.js";
 import { editHeader } from "./retitle.js";
 import { wireBeside } from "./beside.js";
@@ -186,6 +187,7 @@ function wire() {
 	wireTables();
 	wireMeetings();
 	wireDiscord();
+	wireBesides();
 	wireBack();
 	for (const button of $("views").querySelectorAll("button[data-view]")) button.onclick = VIEWS[button.dataset.view];
 	addEventListener("popstate", showAddress);

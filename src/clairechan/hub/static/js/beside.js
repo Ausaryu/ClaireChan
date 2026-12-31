@@ -5,6 +5,7 @@
 import { state } from "./state.js";
 import { $, element } from "./dom.js";
 import { hideShell } from "./shell.js";
+import { hideDiscord } from "./discord/beside.js";
 import { ROOMY, placeContext } from "./context.js";
 import { drawn, loaded, plugins } from "./plugins.js";
 import { notice } from "./thread.js";
@@ -55,7 +56,10 @@ export function hideBeside() {
 
 /** @param {string} name */
 function choose(name) {
-	if (name) hideShell();
+	if (name) {
+		hideShell();
+		hideDiscord();
+	}
 	chosen.set(state.current, name);
 	placeContext();
 }

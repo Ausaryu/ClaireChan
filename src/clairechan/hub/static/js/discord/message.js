@@ -3,7 +3,7 @@
 import { element } from "../dom.js";
 import { moment, t } from "../i18n.js";
 import { api, reason } from "../hub.js";
-import { drawFace } from "./faces.js";
+import { drawFace, watchFaces } from "./faces.js";
 import { drawLine, drawText } from "./text.js";
 
 // A message of a Discord server as the page draws it. Strangers wrote its text, its names and its files:
@@ -44,6 +44,31 @@ export function drawMessage(message, names, answered, follows) {
 	if (message.edited) said.append(element("small", "", t("discordEdited")));
 	said.append(...message.files.map((file) => drawFile(message.id, file)));
 	node.append(said);
+	return node;
+}
+
+/** The messages one person writes within this time of one another go under one name */
+const TOGETHER_S = 420;
+
+/**
+ * Draws a message among those shown with it, or gives the one already drawn alike, so that a picture opened in it stays there
+ * @param {Map<string, HTMLElement>} drawn
+ * @param {{ messages: Message[], listing: import("./rooms.js").Listing | null }} shown
+ * @param {Message} message
+ * @param {Message} [previous] the one shown just above it
+ * @param {boolean} [aimed]
+ */
+export function drawAmong(drawn, { messages, listing }, message, previous, aimed = false) {
+	const people = new Map(messages.map(({ author, name }) => [author, name]));
+	const rooms = new Map(listing?.rooms.map(({ id, name }) => [id, name]));
+	const answered = message.quoted || messages.find(({ id }) => id === message.reply_to);
+	const follows = previous?.author === message.author && message.at - previous.at < TOGETHER_S && message.reply_to === "0";
+	const fresh = drawMessage(message, { people, rooms }, answered, follows);
+	fresh.classList.toggle("aimed", aimed);
+	const key = fresh.outerHTML;
+	const node = drawn.get(key) || fresh;
+	drawn.set(key, node);
+	if (node === fresh && listing?.members) watchFaces(node);
 	return node;
 }
 

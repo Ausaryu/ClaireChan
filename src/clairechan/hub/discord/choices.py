@@ -122,6 +122,12 @@ class Entrust(msgspec.Struct, frozen=True, tag="entrust"):
 	room: Id
 
 
+class Attach(msgspec.Struct, frozen=True, tag="attach"):
+	""" Gives a channel, a forum or a private conversation to a conversation the user already has. """
+	room: Id
+	conversation: str
+
+
 class PlugIn(msgspec.Struct, frozen=True, tag="plug"):
 	""" Has Claire hear a channel, or no more. """
 	room: Id
@@ -133,7 +139,7 @@ class Read(msgspec.Struct, frozen=True, tag="read"):
 	room: Id
 
 
-type Choice = Where | Allowlist | Allow | Block | Ignore | Describe | Send | Open | Entrust | PlugIn | Read
+type Choice = Where | Allowlist | Allow | Block | Ignore | Describe | Send | Open | Entrust | Attach | PlugIn | Read
 
 
 class Chosen(msgspec.Struct, frozen=True):
@@ -211,6 +217,9 @@ async def make(service: DiscordService, choice: Choice) -> Done:  # one case per
 			done = Done(room=str((await service.ask(lambda bot: bot.private(int(user)))).id))
 		case Entrust(room=room):
 			done = Done(conversation=await service.entrust(service.room(int(room))))
+		case Attach(room=room, conversation=conversation):
+			await service.attach(service.room(int(room)), conversation)
+			done = Done(conversation=conversation)
 		case PlugIn(room=room, on=False):
 			service.unplug(int(room))
 		case PlugIn(room=room, everyone=everyone):

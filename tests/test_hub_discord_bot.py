@@ -126,6 +126,28 @@ def test_the_allowlist_keeps_a_stranger_out_until_the_user_allows_them(server: F
 	on_server(store, tmp_path, test)
 
 
+def test_what_someone_writes_goes_to_the_conversation_the_user_linked(server: FakeDiscord, store: Store, tmp_path: Path) -> None:
+	async def test(service: DiscordService) -> None:
+		mine = store.create("Garden plans")
+		await choices.make(service, choices.Open(user=str(ADA)))
+		with pytest.raises(RefusedError, match="gone"):
+			await choices.make(service, choices.Attach(room=str(LETTERS), conversation="nowhere"))
+		assert not service.kept.now.links
+		await choices.make(service, choices.Attach(room=str(LETTERS), conversation=mine.id))
+		await asyncio.to_thread(server.say, ADA, "About the roses", LETTERS)
+		await until(lambda: len(prompts(service, LETTERS)) == 2, "her message there")
+		assert "About the roses" in str(prompts(service, LETTERS)[1]) and len(store.conversations()) == 1
+
+		# A forum stands for all its posts
+		await choices.make(service, choices.Attach(room=str(FORUM), conversation=mine.id))
+		post = await asyncio.to_thread(partial(server.start_thread, "Roses", archived=False))
+		await asyncio.to_thread(server.say, ADA, f"<@{BOT}> which soil?", post)
+		await until(lambda: "which soil?" in str(prompts(service, FORUM)), "the post there")
+		assert len(store.conversations()) == 1
+
+	on_server(store, tmp_path, test)
+
+
 def test_nothing_of_someone_blocked_reaches_claire(server: FakeDiscord, store: Store, tmp_path: Path) -> None:
 	async def test(service: DiscordService) -> None:
 		await asyncio.to_thread(server.do, server.open_both)

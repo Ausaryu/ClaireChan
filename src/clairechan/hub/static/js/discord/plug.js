@@ -7,6 +7,7 @@ import { reason } from "../hub.js";
 import { confirmAction } from "../dialog.js";
 import { open as openConversation } from "../conversations.js";
 import { bot, choose } from "./bot.js";
+import { NEW, pickConversation } from "./pick.js";
 
 // What ties the conversation being read to Claire: the conversation that takes what is said there, and who may talk to her there
 
@@ -31,11 +32,17 @@ export function showPlug(room, done) {
 	/** @type {HTMLElement[]} */
 	const buttons = [];
 	if (known) buttons.push(action("discordSeeTalk", () => openConversation(link)));
-	else if (room.kind !== "forum") {
+	else {
 		buttons.push(action("discordEntrust", async () => {
-			const { conversation } = await choose("entrust", { room: room.id });
-			if (channel) await choose("plug", { room: room.id });
-			openConversation(conversation);
+			// Each post of a forum already gets a new one of its own
+			let picked = await pickConversation(room.kind !== "forum");
+			if (!picked) return;
+			if (picked !== NEW) await choose("attach", { room: room.id, conversation: picked });
+			else {
+				picked = (await choose("entrust", { room: room.id })).conversation;
+				if (channel) await choose("plug", { room: room.id });
+			}
+			openConversation(picked);
 		}));
 	}
 	if (channel && !plugged) buttons.push(action("discordPlug", () => plug({})));

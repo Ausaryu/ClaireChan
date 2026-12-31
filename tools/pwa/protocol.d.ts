@@ -119,6 +119,7 @@ declare namespace Protocol {
 		/** Something the page shows of the Discord bot of the hub changed, which it then asks again. */
 		interface DiscordChanged {
 			kind: "discord_changed";
+			links: { [key: string]: string };
 		}
 		/** The user took a conversation out of the live view. */
 		interface Dismissed {
