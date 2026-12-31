@@ -226,7 +226,8 @@ def of_server(arguments: Arguments, name: str = "channel") -> Channel:
 	if not channel or not channel.guild_id:
 		raise RefusedError(tr("No server channel has this id: list them.", "Aucun salon de serveur n'a cet identifiant : liste-les."))
 	expected = address(channel)
-	if arguments.get(name) == expected:
+	# A post is given by its number alone too, as its conversation knows it by no other name
+	if arguments.get(name) == expected or (channel.parent and arguments.get(name) == str(channel.id)):
 		return channel
 	raise RefusedError(tr(f'Give `{name}` as "{expected}".', f"Donne `{name}` sous la forme « {expected} »."))
 

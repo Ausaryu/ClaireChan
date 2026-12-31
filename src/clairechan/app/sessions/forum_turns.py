@@ -4,16 +4,21 @@ A turn is the owner's while it holds their words alone. All the others ask the u
 its reply is public, so that even reading a file of this PC is the user's to allow.
 Whatever is not known to come from the owner counts as not theirs: a prompt told again, one a session scheduled,
 the message of another session, the end of a task. Nothing here depends on what the model was told.
+One more right: the turn told the end of a sister session the owner had it start reads what that sister made,
+and sends it to its own post.
 """
 # Imports
 import os
 import re
 import tempfile
-from collections.abc import Mapping
+import time
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 from enum import Enum, auto
 from pathlib import Path
 from threading import Lock
+
+import msgspec
 
 from clairechan.app.sessions.user_turns import EXPECTED, NO_WORDS
 from clairechan.claude_code import REPORT_PATH, hooks, secret_files
@@ -27,6 +32,7 @@ READ: str = f"{PREFIX}read_channel"
 ATTACHMENT: str = f"{PREFIX}attachment"
 CHANNELS: str = f"{PREFIX}channels"
 CREATE_POST: str = f"{PREFIX}create_post"
+SEND_CHANNEL: str = f"{PREFIX}send_channel"
 SISTER: str = "mcp__clairechan__child_session"
 REPORTS_FOLDER: Path = Path(tempfile.gettempdir()) / "claire-reports"
 """ Where a sister session writes its report: its mother of a post reads no other file without the user. """
@@ -36,6 +42,8 @@ FREE: frozenset[str] = frozenset({
 """ What strangers may have her do: search the web, which opens no page from this PC, and keep her own list. """
 CHANNEL: re.Pattern[str] = re.compile(r"(?:.+ \((?:[0-9]+/)?)?([0-9]+)\)?")
 """ A channel as the tools take it: its id, alone or after its name. """
+NAMED: re.Pattern[str] = re.compile(r"`([A-Za-z]:[\\/][^`\n]+)`|([A-Za-z]:[\\/][^\s`\"'<>|*?]+)")
+""" A path a report names, between backquotes when it holds spaces. """
 
 
 # Classes
@@ -62,8 +70,12 @@ class Turn:
 	""" The messages of the post whose files it may open. """
 	agents: set[str] = field(default_factory=set[str])
 	""" The agents that ran in a turn that was not the owner's, which may outlast it. """
-	reports: set[Path] = field(default_factory=set[Path])
-	""" The reports of the sister sessions the owner had it start. """
+	sisters: dict[Path, float] = field(default_factory=dict[Path, float])
+	""" The reports of the sister sessions the owner had it start, with when it did. """
+	ends: dict[str, list[Path]] = field(default_factory=dict[str, list[Path]])
+	""" The prompts given to the session that tell the end of some of them, with their reports. """
+	returning: list[Path] = field(default_factory=list[Path])
+	""" The reports whose end the running turn was told. """
 
 
 class ForumTurns:
@@ -91,6 +103,14 @@ class ForumTurns:
 				# It may join the running turn at any step
 				turn.owned = turn.owned and owned
 
+	def expect_end(self, conversation: str, text: str) -> None:
+		""" Notes a prompt about to be given to the session that tells it a sister ended, by the report it names. """
+		with self.lock:
+			if not (turn := self.turns.get(conversation)):
+				return
+			if named := [path for path in (Path(found).resolve() for found in REPORT_PATH.findall(text)) if path in turn.sisters]:
+				turn.ends[plain(text)] = named
+
 	def is_owned(self, conversation: str) -> bool:
 		""" Whether the running turn is the owner's, or the next one when none runs. """
 		with self.lock:
@@ -103,6 +123,7 @@ class ForumTurns:
 		with self.lock:
 			if turn := self.turns.get(conversation):
 				turn.owned = False
+				turn.returning = []
 				turn.expected = [(text, False) for text, _owned in turn.expected]
 
 	def over(self, conversation: str, *, died: bool) -> None:
@@ -110,6 +131,7 @@ class ForumTurns:
 		with self.lock:
 			if turn := self.turns.get(conversation):
 				turn.running = turn.owned = False
+				turn.returning = []
 				turn.expected = [] if died else turn.expected
 
 	def follow(self, conversation: str, event: hooks.Event) -> Ruling | None:
@@ -123,6 +145,7 @@ class ForumTurns:
 					return None
 				case hooks.TurnEnd():
 					turn.running = turn.owned = False
+					turn.returning = []
 					return None
 				case hooks.SubagentStart(agent_id=agent) if not turn.owned:
 					turn.agents.add(agent)
@@ -136,13 +159,18 @@ class ForumTurns:
 			if event.agent_id and not owned:
 				turn.agents.add(event.agent_id)
 			if owned and event.tool_name == SISTER:
-				turn.reports |= reports_of(event.tool_input)
+				turn.sisters |= dict.fromkeys(reports_of(event.tool_input), time.time())
 			inside = reads_post(turn, event.tool_name, event.tool_input) or reads_report(turn, event.tool_name, event.tool_input)
+			returned = {} if event.agent_id else {report: turn.sisters[report] for report in turn.returning}
+			post = turn.post
 
 		owned = owned and only_the_user_joined(Path(event.transcript_path))
 		# What others wrote elsewhere enters the turn with it, the call itself being the owner's still
 		if not inside and gives_words(event.tool_name, event.tool_input):
 			self.taint(conversation)
+		if returned and not owned:
+			inside = inside or reads_made(returned, event.tool_name, event.tool_input)
+			owned = sends_made(returned, post, event.tool_name, event.tool_input)
 		return ruling(event, owned=owned, inside=inside)
 
 
@@ -152,6 +180,8 @@ def take(turn: Turn, prompt: str) -> None:
 	owned = next((owned for text, owned in turn.expected if text == prompt), False)
 	turn.expected = [(text, kept) for text, kept in turn.expected if text not in prompt]
 	turn.owned = owned and (turn.owned or not turn.running)
+	# A prompt that joins a running turn ends what the end of a sister allowed it
+	turn.returning = [] if turn.running else turn.ends.pop(prompt, [])
 	turn.running = True
 
 
@@ -181,7 +211,42 @@ def reports_of(tool_input: Mapping[str, object]) -> set[Path]:
 
 
 def reads_report(turn: Turn, tool: str, tool_input: Mapping[str, object]) -> bool:
-	return tool == "Read" and Path(str(tool_input.get("file_path"))).resolve() in turn.reports
+	return tool == "Read" and Path(str(tool_input.get("file_path"))).resolve() in turn.sisters
+
+
+def reads_made(returned: Mapping[Path, float], tool: str, tool_input: Mapping[str, object]) -> bool:
+	return tool == "Read" and Path(str(tool_input.get("file_path"))).resolve() in made(returned)
+
+
+def sends_made(returned: Mapping[Path, float], post: int, tool: str, tool_input: Mapping[str, object]) -> bool:
+	""" Whether a call sends to the post of the conversation nothing but files its sisters made. """
+	channel = CHANNEL.fullmatch(str(tool_input.get("channel")))
+	if tool != SEND_CHANNEL or channel is None or int(channel[1]) != post:
+		return False
+	files: object = tool_input.get("attachments") or []
+	try:
+		paths = msgspec.json.decode(files, type=list[str]) if isinstance(files, str) else msgspec.convert(files, list[str])
+	except msgspec.MsgspecError:
+		return False
+	return {Path(path).resolve() for path in paths} <= made(returned)
+
+
+def made(returned: Mapping[Path, float]) -> set[Path]:
+	""" The files sisters made: those their reports name, or lie in a folder they name, written since they started. """
+	return {path.resolve() for report, since in returned.items() for path in named_in(report) if path.stat().st_mtime >= since}
+
+
+def named_in(report: Path) -> Iterator[Path]:
+	if not report.is_file():
+		return
+	yield report
+	for quoted, bare in NAMED.findall(report.read_text(encoding="utf-8", errors="replace")):
+		named = Path(quoted or bare.rstrip(".,;:)"))
+		if named.is_file():
+			yield named
+		# Never the folder of the user, nor one that holds it
+		elif named.is_dir() and not Path.home().is_relative_to(named.resolve()):
+			yield from (each for each in named.iterdir() if each.is_file())
 
 
 def gives_words(tool: str, tool_input: Mapping[str, object]) -> bool:

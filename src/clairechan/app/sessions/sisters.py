@@ -117,6 +117,7 @@ class Sisters:
 		if not (parent := self.core.registry.get(ended.parent)):
 			LOG.info("The conversation %s is gone, the end of its sister session goes to no other", ended.parent)
 		elif ended.wake or self.core.pool.find(parent.account).engine == "codex":
+			self.core.hooks.forums.expect_end(parent.id, ended.text)
 			spoken_conversations.tell(self.core, parent.id, ended.text)
 		else:
 			self.core.hooks.sister_notes.add(parent.id, ended.text)

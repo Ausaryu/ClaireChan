@@ -320,11 +320,13 @@ def test_a_message_names_its_channel_and_server_for_the_user_to_read_when_asked(
 	for named, expected in [
 		(str(GENERAL), IN_GENERAL), (f"#general ({GENERAL})", IN_GENERAL), (f"#staff | Lab ({GUILD}/{GENERAL})", IN_GENERAL),
 		(f"#general | Home ({GUILD}/{GENERAL})", IN_GENERAL), (f"#general | Lab (999/{GENERAL})", IN_GENERAL),
-		(str(post), there), (f"#general | Lab ({GUILD}/{post})", there),
+		(f"#general | Lab ({GUILD}/{post})", there),
 	]:
 		assert ask("discord_send_channel", channel=named, text="Hello") is None
 		assert tool("discord_send_channel", channel=named, text="Hello") == f'Give `channel` as "{expected}".'
 	assert server.sent == []
+	# A post is given by its number alone too, the user still reading its name
+	assert ask("discord_send_channel", channel=str(post), text="Hello") == "Claire wants to write on Discord in An idea (1) of Lab"
 
 	assert IN_GENERAL in [channel["address"] for channel in json.loads(tool("discord_channels"))["channels"]]
 	server.rename("Workshop")

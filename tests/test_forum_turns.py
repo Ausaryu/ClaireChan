@@ -1,6 +1,7 @@
 """ What the conversation of a Discord post may do without the user: the judgment of each tool call, whatever the model was told. """
 # Imports
 import json
+import os
 import tempfile
 from pathlib import Path
 
@@ -41,6 +42,10 @@ class Post:
 
 
 # Functions
+REPORTS: Path = Path(tempfile.gettempdir()) / "claire-reports"
+REPORTS.mkdir(exist_ok=True)
+
+
 @pytest.fixture
 def post(tmp_path: Path) -> Post:
 	return Post(tmp_path / "s1.jsonl")
@@ -86,6 +91,31 @@ def test_the_report_of_a_sister_the_owner_had_her_start_is_read_without_asking(p
 	assert post.call("Read", {"file_path": str(mine)}) is Ruling.FREE
 	assert all(post.call("Read", {"file_path": str(path)}) is Ruling.ASK for path in (other, outside))
 	assert post.call("Write", {"file_path": str(mine)}) is Ruling.ASK
+
+
+def test_the_end_of_a_sister_the_owner_had_her_start_sends_what_it_made_to_the_post_alone(post: Post, tmp_path: Path) -> None:
+	report = Path(tempfile.mkdtemp(dir=REPORTS)) / "rapport.md"
+	old, new, secret = tmp_path / "old.png", tmp_path / "new.png", tmp_path / "other.png"
+	old.touch()
+	os.utime(old, (0, 0))
+	post.turn(owned=True)
+	post.call("mcp__clairechan__child_session", {"brief": f"Write {report}"})
+	post.hook("Stop")
+	new.touch()
+	secret.parent.mkdir(exist_ok=True)
+	secret.touch()
+	report.write_text(f"Made `{new}` from `{old}`.", encoding="utf-8")
+	ending = f"The sister ended (full report: {report})"
+	post.turns.expect_end("c1", ending)
+	post.hook("UserPromptSubmit", prompt=ending)
+	send: JsonDict = {"channel": f"ideas (12/{POST})", "attachments": [str(new)]}
+	assert post.call("Read", {"file_path": str(new)}) is Ruling.FREE and post.call(SEND, send) is Ruling.OWN
+	for other in ({**send, "channel": "901"}, {**send, "attachments": [str(old)]}, {**send, "attachments": [str(secret)]}):
+		assert post.call(SEND, other) is Ruling.ASK
+	assert post.call("Read", {"file_path": str(old)}) is Ruling.ASK and post.call("Bash") is Ruling.ASK
+	post.hook("Stop")
+	post.hook("UserPromptSubmit", prompt=ending)
+	assert post.call(SEND, send) is Ruling.ASK
 
 
 def test_the_owner_alone_is_obeyed_until_their_turn_ends(post: Post) -> None:

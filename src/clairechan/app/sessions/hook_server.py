@@ -120,10 +120,10 @@ def reply(
 
 	match event:
 		case hooks.UserPromptSubmit(prompt=prompt) if not prompt.startswith("/") and (learned := sister_notes.take(conversation_id)):
-			# It joins the turn as a prompt of nobody: the turn holds more than the user's words
+			# It joins the turn as a prompt of nobody: the turn holds more than the user's words.
+			# Not so for a post: its sisters were the owner's to start, and their ends leave the owner's turn theirs
 			joined = msgspec.structs.replace(event, prompt=learned)
 			turns.follow(conversation_id, joined)
-			forums.follow(conversation_id, joined)
 			return hooks.prompt_context(f"Since your last turn:\n{learned}")
 		case hooks.PreToolUse() if ruled:
 			return decision(ruled, event, ask_first)

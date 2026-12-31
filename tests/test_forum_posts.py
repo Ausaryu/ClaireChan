@@ -151,12 +151,13 @@ def test_the_end_of_a_sister_a_post_started_stays_out_of_the_post_and_its_turn_a
 	assert len(told(headless, to_face.ForumAnswer)) == 1
 
 
-def test_the_owner_is_asked_in_the_turn_that_learns_the_end_of_a_sister(headless: Headless) -> None:
+def test_the_turn_of_the_owner_that_learns_the_end_of_a_sister_stays_theirs(headless: Headless) -> None:
 	call(headless, "Fix it", owned=True)
 	answered(headless)
 	headless.peer.received.emit(to_core.SisterEnded(of_post(headless).id, "Tests ended.", wake=False))
 	call(headless, 'use Bash {"command": "dir"}', owned=True)
-	assert asked(headless).tool == "Bash"
+	# A question would hold the reply back
+	answered(headless, 2)
 
 
 def test_a_conversation_the_hub_gives_back_is_guarded_from_its_first_prompt(headless: Headless) -> None:
