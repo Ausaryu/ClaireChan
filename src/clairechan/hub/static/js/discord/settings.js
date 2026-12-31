@@ -123,14 +123,16 @@ function drawAllowlist() {
 function drawBlocklist() {
 	const blocked = bot.people.filter((each) => each.blocked);
 	const box = section("discordBlocklist", blocked.length);
-	box.append(note(t("discordBlocklistHint")), ...blocked.map((person) => {
-		const row = element("article", "discord-person");
-		row.append(drawPerson(person), buttons(["discordUnblock", () => choose("block", { user: person.id, on: false })]));
-		return row;
-	}), buttons(["discordBlockId", async () => {
+	const add = buttons(["discordBlockId", async () => {
 		const id = (await ask(t("discordBlockIdAsk"), ""))?.trim();
 		if (id) await choose("block", { user: id });
-	}]));
+	}]);
+	add.classList.add("discord-add");
+	box.append(note(t("discordBlocklistHint")), add, ...blocked.map((person) => {
+		const row = element("article", "discord-person discord-blocked");
+		row.append(drawPerson(person), buttons(["discordUnblock", () => choose("block", { user: person.id, on: false })]));
+		return row;
+	}));
 	return box;
 }
 
