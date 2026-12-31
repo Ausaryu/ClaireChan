@@ -18,7 +18,8 @@ from typing import TYPE_CHECKING
 from PySide6.QtCore import QObject, Signal, Slot
 
 from clairechan.claude_code import DISCORD_TOKEN
-from clairechan.face.actions.discord.history import FILE, History
+from clairechan.discord_bot.history import FILE, History
+from clairechan.discord_bot.refusals import RefusedError
 from clairechan.hub_protocol.discord import Act, BotActs
 from clairechan.i18n import tr
 from clairechan.link import PEER, to_core, to_face
@@ -49,10 +50,6 @@ class State(Enum):
 	REFUSED = auto()
 	NO_INTENTS = auto()
 	FAILED = auto()
-
-
-class RefusedError(Exception):
-	""" Why the tool did nothing, told to the session as its answer. """
 
 
 class Service(QObject):

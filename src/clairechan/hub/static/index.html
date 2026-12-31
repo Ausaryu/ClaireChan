@@ -517,11 +517,15 @@
 				<button class="icon small" id="discord-who" type="button" aria-label="Members" title="Members" aria-controls="discord-members" data-i18n-aria-label="discordMembers" data-i18n-title="discordMembers" hidden>
 					<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c.5-3.4 2.8-5 6-5s5.5 1.6 6 5M16 5a3.2 3.2 0 0 1 0 6M17.5 14.3c2 .6 3.2 2.2 3.5 4.7"/></svg>
 				</button>
+				<button class="icon small gear" id="discord-gear" type="button" aria-label="Discord settings" title="Discord settings" aria-haspopup="dialog" data-i18n-aria-label="discordSettings" data-i18n-title="discordSettings">
+					<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+				</button>
 				<button class="icon small" id="discord-again" type="button" aria-label="Refresh" title="Refresh" data-i18n-aria-label="discordAgain" data-i18n-title="discordAgain">
 					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.3M20 5v6h-6"/></svg>
 				</button>
 			</header>
 			<p class="live-note" id="discord-told" role="status"></p>
+			<div class="discord-plug" id="discord-plug" hidden></div>
 			<div class="discord-panes">
 				<nav id="discord-rooms" aria-label="Conversations" data-i18n-aria-label="discordRooms">
 					<div id="discord-servers"></div>
@@ -531,7 +535,18 @@
 					<input id="discord-words" type="search" enterkeyhint="search" autocomplete="off" maxlength="200" placeholder="Search" aria-label="Search" data-i18n-aria-label="discordSearch">
 				</form>
 				<div class="page-body" id="discord-body"></div>
-				<p id="discord-doing" role="status"></p>
+				<div class="discord-under">
+					<p id="discord-doing" role="status"></p>
+					<form class="discord-write" id="discord-write" hidden>
+						<div id="discord-joined"></div>
+						<button class="icon small" id="discord-join" type="button" aria-label="Attach files" title="Attach files" data-i18n-aria-label="discordJoin" data-i18n-title="discordJoin">
+							<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5l-8 8a5 5 0 0 1-7-7l8.5-8.5a3.4 3.4 0 0 1 4.8 4.8L10 17a1.7 1.7 0 0 1-2.4-2.4L15 7"/></svg>
+						</button>
+						<input id="discord-files" type="file" multiple hidden>
+						<textarea id="discord-text" rows="1" maxlength="2000" aria-label="Write as the bot" data-i18n-aria-label="discordWrite"></textarea>
+						<button class="live-action" type="submit" data-i18n="discordSend">Send</button>
+					</form>
+				</div>
 				<aside id="discord-members" aria-label="Members" data-i18n-aria-label="discordMembers"></aside>
 			</div>
 		</main>
@@ -640,6 +655,11 @@
 		<h2 id="login-title"></h2>
 		<div id="login-steps"></div>
 		<p id="login-status" role="status"></p>
+		<form method="dialog"><button data-i18n="close">Close</button></form>
+	</dialog>
+	<dialog class="discord-settings" id="discord-settings" aria-labelledby="discord-settings-title">
+		<h2 id="discord-settings-title" data-i18n="discordSettings">Discord settings</h2>
+		<div id="discord-choices"></div>
 		<form method="dialog"><button data-i18n="close">Close</button></form>
 	</dialog>
 	<dialog id="pairing">

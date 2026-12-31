@@ -16,10 +16,11 @@ from typing import TYPE_CHECKING
 import discord
 import msgspec
 
+from clairechan.discord_bot.history import Channel
+from clairechan.discord_bot.refusals import RefusedError
 from clairechan.face.actions.discord.delivering import Delivery, say
-from clairechan.face.actions.discord.history import Channel
 from clairechan.face.actions.discord.sending import address
-from clairechan.face.actions.discord.service import SERVICE, RefusedError
+from clairechan.face.actions.discord.service import SERVICE
 from clairechan.i18n import tr
 from clairechan.voice import voice_channel
 from clairechan.voice.voice_channel import Recorder, Session

@@ -51,6 +51,7 @@ from clairechan.hub import (
 	voice,
 )
 from clairechan.hub.copying import Copying, Notifier as CopyNotifier
+from clairechan.hub.discord.service import DiscordService
 from clairechan.hub.ears import Ears, Transcriber, add_ears
 from clairechan.hub.notifications import Notifications, Notifier
 from clairechan.hub.store import Conversation, Device, Store
@@ -100,6 +101,8 @@ class Hub:
 		self.voice, self.bot = "", to_hub.BotActs()
 		""" The conversation the PC's voice talks to, which its push to talk goes to, and what its Discord bot does now,
 		both as the PC tells them while it is connected. """
+		self.discord = DiscordService(self)
+		""" The Discord bot, while the user has it run here. """
 		self.busy: dict[str, str] = {}
 		""" The runner that runs each conversation's turn, between a prompt and its reply, even once it went elsewhere. """
 		self.ended: set[str] = set()
@@ -264,8 +267,10 @@ def create_app(
 	async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
 		hub.loop = asyncio.get_running_loop()
 		following = asyncio.create_task(resume.follow(hub))
+		hub.discord.start()
 		yield
 		following.cancel()
+		await hub.discord.stop()
 
 	app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
 	app.state.hub = hub

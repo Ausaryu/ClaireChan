@@ -1,6 +1,7 @@
 """ The phrases of the actions as Whisper writes them, which the listener matches without loading the actions themselves. """
 # Imports
 import re
+import unicodedata
 from collections.abc import Mapping
 
 # Constants
@@ -22,3 +23,12 @@ def match_phrase(phrases: Mapping[str, re.Pattern[str]], request: str) -> tuple[
 	matches = ((name, phrase.fullmatch(words)) for name, phrase in phrases.items())
 	return next(((name, match) for name, match in matches if match), None)
 
+
+def folded(text: str) -> str:
+	""" Lowercase words without accents or punctuation, as Whisper may write a label either way.
+
+	>>> folded("Première, l'idée !")
+	'premiere l idee'
+	"""
+	plain = "".join(char for char in unicodedata.normalize("NFKD", text) if not unicodedata.combining(char))
+	return " ".join(re.findall(r"\w+", plain.lower()))

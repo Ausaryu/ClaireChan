@@ -21,8 +21,9 @@ const unfolded = new Map();
  * @param {Listing} listing
  * @param {string} current the conversation being read
  * @param {(room: string) => void} open
+ * @param {Record<string, number>} unread how many private messages wait in each conversation
  */
-export function drawRooms(listing, current, open) {
+export function drawRooms(listing, current, open, unread = {}) {
 	const key = document.documentElement.lang + JSON.stringify([listing.rooms, listing.private, listing.forums]);
 	if (key !== shown) {
 		shown = key;
@@ -33,6 +34,11 @@ export function drawRooms(listing, current, open) {
 		zones[1].replaceChildren(...drawLetters(listing, open));
 		zones.forEach((zone, index) => { zone.scrollTop = places[index]; });
 		if (focused) rowOf(focused)?.focus();
+	}
+	for (const row of document.querySelectorAll("#discord-letters .discord-room")) {
+		const count = unread[row.getAttribute("data-room")] || 0;
+		row.querySelector(".discord-unread")?.remove();
+		if (count) row.firstElementChild.after(element("b", "discord-unread", String(count)));
 	}
 	const before = document.querySelector("#discord-rooms [aria-current]");
 	if (before?.getAttribute("data-room") === current) return;

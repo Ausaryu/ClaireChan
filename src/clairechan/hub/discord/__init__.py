@@ -1,4 +1,5 @@
-""" The servers of the user's Discord bot, which a paired device reads through the PC: the hub writes nothing there and keeps nothing.
+""" The servers of the user's Discord bot, which a paired device reads and writes in. The bot runs beside the hub or on the PC, as
+the user picks: through the PC, the hub writes nothing there and keeps nothing.
 
 Strangers wrote what goes through here. A file reaches the page as bytes to save, or as one of the picture types it may draw.
 """
@@ -9,10 +10,13 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING, Annotated, assert_never
 
 import msgspec
-from fastapi import FastAPI, Query, Response
+from fastapi import FastAPI, Query, Request, Response
 from fastapi.responses import JSONResponse
 from starlette.requests import HTTPConnection
 
+from clairechan.discord_bot.refusals import RefusedError
+from clairechan.hub import security
+from clairechan.hub.discord import choices, pages
 from clairechan.hub.store import Device
 from clairechan.hub_protocol import discord, to_hub
 
@@ -25,6 +29,8 @@ ANSWER_S: float = 65.0
 PICTURES: frozenset[str] = frozenset({"image/png", "image/jpeg", "image/gif", "image/webp"})
 """ The types the page draws. An SVG is not one, as it may hold a script. """
 WORDS_CHARS: int = 200
+CHOICE_BYTES: int = 12 * 1024 * 1024
+""" The largest choice read: a message with 8 MB of files in base64. """
 PRIVATE: dict[str, str] = {"Cache-Control": "no-store"}
 SAVED: dict[str, str] = {
 	**PRIVATE, "Content-Disposition": "attachment", "X-Content-Type-Options": "nosniff",
@@ -39,6 +45,8 @@ def add_discord(app: FastAPI, authorize: Callable[[HTTPConnection, str], Device 
 	async def asked(connection: HTTPConnection, what: discord.Ask) -> Response:
 		if not authorize(connection, "client"):
 			return JSONResponse({"error": "unauthorized"}, status_code=401)
+		if hub.discord.kept.now.server:
+			return response(await pages.answer(hub.discord, what))
 		request = uuid.uuid4().hex
 		waiting = hub.asked[request] = asyncio.get_running_loop().create_future()
 		try:
@@ -51,15 +59,7 @@ def add_discord(app: FastAPI, authorize: Callable[[HTTPConnection, str], Device 
 			del hub.asked[request]
 
 		assert isinstance(told, to_hub.Browsed)
-		match told.answer:
-			case discord.Refused(reason=reason):
-				return JSONResponse({"error": reason}, status_code=409, headers=PRIVATE)
-			case discord.Content(media=kind, data=data):
-				return Response(data, media_type=kind if kind in PICTURES else "application/octet-stream", headers=SAVED)
-			case discord.Rooms() | discord.Page() | discord.Members():
-				return Response(msgspec.json.encode(told.answer), media_type="application/json", headers=PRIVATE)
-			case _:
-				assert_never(told.answer)
+		return response(told.answer)
 
 	@app.get("/api/discord/rooms")
 	async def rooms(connection: HTTPConnection) -> Response:
@@ -83,3 +83,41 @@ def add_discord(app: FastAPI, authorize: Callable[[HTTPConnection, str], Device 
 	async def avatar(connection: HTTPConnection, user: Id) -> Response:
 		return await asked(connection, discord.OpenAvatar(user))
 
+	@app.get("/api/discord/state")
+	async def state(connection: HTTPConnection) -> Response:
+		if not authorize(connection, "client"):
+			return JSONResponse({"error": "unauthorized"}, status_code=401)
+		return Response(msgspec.json.encode(choices.state(hub.discord)), media_type="application/json", headers=PRIVATE)
+
+	@app.get("/api/discord/people")
+	async def people(connection: HTTPConnection, words: Annotated[str, Query(max_length=WORDS_CHARS)] = "") -> Response:
+		if not authorize(connection, "client"):
+			return JSONResponse({"error": "unauthorized"}, status_code=401)
+		return Response(msgspec.json.encode(choices.found(hub.discord, words)), media_type="application/json", headers=PRIVATE)
+
+	@app.post("/api/discord/choice")
+	async def choice(request: Request) -> Response:
+		if not authorize(request, "client"):
+			return JSONResponse({"error": "unauthorized"}, status_code=401)
+		chosen = await security.decoded(request, CHOICE_BYTES, choices.Choice)
+		if isinstance(chosen, Response):
+			return chosen
+		try:
+			done = await choices.make(hub.discord, chosen)
+		except (RefusedError, KeyError, ValueError) as error:
+			reason = "Nobody has this id." if isinstance(error, KeyError) else str(error)
+			return JSONResponse({"error": reason}, status_code=409, headers=PRIVATE)
+		return Response(msgspec.json.encode(done), media_type="application/json", headers=PRIVATE)
+
+
+def response(answer: discord.Answer) -> Response:
+	""" What a device gets of what the bot answered. """
+	match answer:
+		case discord.Refused(reason=reason):
+			return JSONResponse({"error": reason}, status_code=409, headers=PRIVATE)
+		case discord.Content(media=kind, data=data):
+			return Response(data, media_type=kind if kind in PICTURES else "application/octet-stream", headers=SAVED)
+		case discord.Rooms() | discord.Page() | discord.Members():
+			return Response(msgspec.json.encode(answer), media_type="application/json", headers=PRIVATE)
+		case _:
+			assert_never(answer)

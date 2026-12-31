@@ -299,7 +299,9 @@ function watchVersion() {
 		document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); });
 	}).catch(() => {});
 	navigator.serviceWorker.addEventListener("message", (event) => {
-		if (event.data?.kind === "open" && event.data.conversation) open(event.data.conversation);
+		if (event.data?.kind !== "open") return;
+		if (event.data.path) location.assign(event.data.path);
+		else if (event.data.conversation) open(event.data.conversation);
 	});
 	navigator.serviceWorker.addEventListener("controllerchange", () => {
 		if (!controlled) {

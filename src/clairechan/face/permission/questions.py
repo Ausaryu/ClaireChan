@@ -2,10 +2,10 @@
 answer in the user's own words, or "no" to talk them over instead. """
 # Imports
 import re
-import unicodedata
 from dataclasses import dataclass, field
 
 from clairechan.conversations.permission import Question
+from clairechan.phrases import folded
 
 # Constants
 OTHER: re.Pattern[str] = re.compile(
@@ -139,14 +139,3 @@ def places(text: str) -> set[int]:
 	[1, 3, 5]
 	"""
 	return {NUMBERS[word] for word in folded(text).split() if word in NUMBERS}
-
-
-def folded(text: str) -> str:
-	""" Lowercase words without accents or punctuation, as Whisper may write a label either way.
-
-	>>> folded("Première, l'idée !")
-	'premiere l idee'
-	"""
-	plain = "".join(char for char in unicodedata.normalize("NFKD", text) if not unicodedata.combining(char))
-	return " ".join(re.findall(r"\w+", plain.lower()))
-

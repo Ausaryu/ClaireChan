@@ -166,6 +166,9 @@ export function receive(message) {
 			drawMeetings();
 			refreshDiscord();
 			break;
+		case "discord_changed":
+			refreshDiscord();
+			break;
 		case "bot_acts":
 			setActs(message.rooms);
 			break;
