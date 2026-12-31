@@ -63,6 +63,8 @@ class FakeDiscord:
 		self.intents = 0
 		self.close_code = 0
 		""" What the gateway closes a bot that identifies with, 0 to accept it. """
+		self.refused_intents = 0
+		""" The intents its owner did not turn on, which the gateway refuses. """
 		self.voice_endpoint = ""
 		""" Where the bot connects to a voice channel, empty when no test expects it to. """
 		self.unexpected: list[str] = []
@@ -379,6 +381,8 @@ class FakeDiscord:
 			match asked["op"]:
 				case 1:
 					await socket.send_json({"op": 11})
+				case 2 if asked["d"]["intents"] & self.refused_intents:
+					await socket.close(code=4014)
 				case 2 if self.close_code:
 					await socket.close(code=self.close_code)
 				case 2:

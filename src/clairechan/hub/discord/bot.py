@@ -26,15 +26,18 @@ FOUND: int = 20
 
 # Classes
 class ServerBot(discord.Client):
-	def __init__(self, history: History, kept: Kept, heard: Callable[[int], None], told: Callable[[], None]) -> None:
+	def __init__(
+		self, history: History, kept: Kept, heard: Callable[[int], None], told: Callable[[], None], *, presences: bool = True,
+	) -> None:
 		""" Starts nothing yet.
 
 		Args:
 			heard: What takes the id of each channel where something was written, or found there after an absence.
 			told: What is called as the bot connects or goes away.
+			presences: Whether Discord tells it who is connected, which its owner may not have turned on.
 		"""
 		intents = discord.Intents(
-			guilds=True, members=True, presences=True, guild_messages=True, dm_messages=True, message_content=True,
+			guilds=True, members=True, presences=presences, guild_messages=True, dm_messages=True, message_content=True,
 		)
 		super().__init__(intents=intents, max_messages=None, allowed_mentions=discord.AllowedMentions.none())
 		self.history, self.kept, self.heard, self.told = history, kept, heard, told

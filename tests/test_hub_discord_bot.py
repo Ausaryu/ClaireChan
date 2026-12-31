@@ -7,6 +7,7 @@ from collections.abc import Awaitable, Callable, Iterator
 from functools import partial
 from pathlib import Path
 
+import discord
 import pytest
 import yarl
 from discord.gateway import DiscordWebSocket
@@ -227,6 +228,21 @@ def test_a_session_that_writes_in_private_gets_the_answers_and_sends_no_secret(
 			await tools.call(service, "discord_send", {"room": str(LETTERS), "text": "", "files": [str(plan)]}, "pc")
 		await tools.call(service, "discord_send", {"room": str(LETTERS), "text": "", "files": [str(plan)]}, "server")
 		assert server.sent[-1].files == {"plan.txt": b"The plan"}
+
+	on_server(store, tmp_path, test)
+
+
+def test_a_bot_that_is_not_told_who_is_connected_runs_without_it(server: FakeDiscord, store: Store, tmp_path: Path) -> None:
+	server.refused_intents = discord.Intents(presences=True).value
+
+	async def test(service: DiscordService) -> None:
+		assert not service.trouble
+		bot = service.bot
+		assert bot
+		members = await bot.audience(service.room(GENERAL))
+		people = [person for group in members.groups for person in group.members]
+		assert {person.status for person in people if person.id != str(BOT)} == {""}
+		assert not {group.kind for group in members.groups} & {"online", "offline"}
 
 	on_server(store, tmp_path, test)
 

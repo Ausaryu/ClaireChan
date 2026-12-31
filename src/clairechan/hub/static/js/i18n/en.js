@@ -844,7 +844,7 @@ export const en = {
 	discordIsOnline: "The bot is online.",
 	discordConnects: "The bot is connecting.",
 	discordNoToken: "The server has no token for the bot: give it CLAIRECHAN_DISCORD_TOKEN, then choose the server again.",
-	discordNoIntents: "Discord refuses: turn on the three privileged intents of the bot on the developer portal.",
+	discordNoIntents: "Discord refuses: turn on the Server Members and Message Content intents of the bot on the developer portal.",
 	discordRefused: "Discord refuses the token of the bot.",
 	discordAllowlist: "Allowlist",
 	discordAllowlistOn: "Only the people I allow may talk to Claire",
