@@ -84,14 +84,16 @@ def test_the_gear_turns_the_allowlist_on_and_answers_a_request(server: FakeDisco
 	assert page.run(f"[...{CHOICES}.querySelectorAll('*')].every((each) => each.getBoundingClientRect().right <= innerWidth)")
 	press(page, "Allow")
 	eventually(lambda: service.kept.now.may_talk(ADA), "Ada on the allowlist")
-	press(page, "Remove from the list")
+	press(page, "Remove")
 	eventually(lambda: not service.kept.now.may_talk(ADA), "Ada off the allowlist")
 
+	press(page, "Block someone")
 	press(page, "Block")
 	eventually(lambda: page.run("Boolean(document.querySelector('dialog.question-dialog[open]'))"), "the question")
 	page.run("document.querySelector('dialog.question-dialog[open] [value=accept]').click()")
 	eventually(lambda: service.kept.now.blocks(ADA), "Ada on the blocklist")
 	in_gear(page, "Blocklist (1)")
+	assert "Address book (" not in str(page.run(f"{CHOICES}.innerText")), "nobody is there without a nickname nor a note"
 	press(page, "Unblock")
 	eventually(lambda: not service.kept.now.blocks(ADA), "Ada off the blocklist")
 
