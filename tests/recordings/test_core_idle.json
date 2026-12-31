@@ -1,23 +1,23 @@
 {
 	"test_a_conversation_left_aside_closes_after_a_while_without_a_turn": [
-		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}"
+		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, owed: str, parent: str, peers: bool, pending: str, picked: str, post: number, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}"
 	],
 	"test_a_conversation_that_exchanges_messages_with_sessions_stays_open_for_a_day_and_starts_again_with_the_app[message0]": [
-		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}"
+		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, owed: str, parent: str, peers: bool, pending: str, picked: str, post: number, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}"
 	],
 	"test_a_conversation_that_exchanges_messages_with_sessions_stays_open_for_a_day_and_starts_again_with_the_app[message1]": [
-		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}"
+		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, owed: str, parent: str, peers: bool, pending: str, picked: str, post: number, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}"
 	],
 	"test_a_conversation_that_expects_a_scheduled_prompt_or_a_command_stays_open_until_it_expects_nothing[expected0]": [
-		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}"
+		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, owed: str, parent: str, peers: bool, pending: str, picked: str, post: number, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}"
 	],
 	"test_a_conversation_that_expects_a_scheduled_prompt_or_a_command_stays_open_until_it_expects_nothing[expected1]": [
-		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}"
+		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, owed: str, parent: str, peers: bool, pending: str, picked: str, post: number, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}"
 	],
 	"test_the_app_starts_again_the_conversations_that_scheduled_a_prompt[expected0-True]": [
-		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}"
+		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, owed: str, parent: str, peers: bool, pending: str, picked: str, post: number, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}"
 	],
 	"test_the_app_starts_again_the_conversations_that_scheduled_a_prompt[expected1-False]": [
-		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}"
+		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, owed: str, parent: str, peers: bool, pending: str, picked: str, post: number, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}"
 	]
 }

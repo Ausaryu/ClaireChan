@@ -6,9 +6,11 @@ import re
 from collections.abc import Callable, Mapping
 
 from clairechan.conversations.permission import ACTING_TOOLS
-from clairechan.face.actions.discord.history import SENDS, SENDS_WINDOW_S, Channel, Recipient
+from clairechan.discord_bot.history import SENDS, SENDS_WINDOW_S, Channel, Recipient
+from clairechan.discord_bot.refusals import RefusedError
+from clairechan.face.actions.discord.forum import rights
 from clairechan.face.actions.discord.sent_files import attachments, read_files
-from clairechan.face.actions.discord.service import SERVICE, RefusedError
+from clairechan.face.actions.discord.service import SERVICE
 from clairechan.i18n import tr
 
 # Constants
@@ -47,7 +49,7 @@ def permission(
 		task: What names the turn, empty when nothing does, and the user is then asked each time.
 		name: Her name, which the reason starts with.
 		by_user: Whether the user asked for this turn, in which nothing of Discord was read. A transcription then asks
-			nothing, nor does a private message to a trusted recipient.
+			nothing, nor does a private message to a trusted recipient. One to the owner of the bot never does.
 	"""
 	if tool not in ACTING_TOOLS or not tool.startswith(PREFIX):
 		return None
@@ -58,12 +60,21 @@ def permission(
 		return None
 
 	recipient = SERVICE.history().recipient(user)
-	if by_user and (tool.startswith(f"{PREFIX}transcription_") or (recipient and recipient.trusted)):
+	trusted = by_user and (tool.startswith(f"{PREFIX}transcription_") or (recipient and recipient.trusted))
+	if trusted or (recipient and is_owner(recipient.id)):
 		# No yes was given, so none covers the rest of the turn, where something of Discord may be read
 		JUDGED[call(tool.removeprefix(PREFIX), arguments)] = task, 0
 		return None
 	JUDGED[call(tool.removeprefix(PREFIX), arguments)] = task, user
 	return None if task and not arguments.get("attachments") and (task, user) in APPROVED else reason
+
+
+def is_owner(user: int) -> bool:
+	""" Whether `user` is the one writing to themselves. False when Discord cannot tell, and they are then asked. """
+	try:
+		return SERVICE.ask(rights.owner) == user
+	except RefusedError:
+		return False
 
 
 def asked(tool: str, arguments: Arguments, name: str) -> tuple[str, int]:
@@ -226,7 +237,8 @@ def of_server(arguments: Arguments, name: str = "channel") -> Channel:
 	if not channel or not channel.guild_id:
 		raise RefusedError(tr("No server channel has this id: list them.", "Aucun salon de serveur n'a cet identifiant : liste-les."))
 	expected = address(channel)
-	if arguments.get(name) == expected:
+	# A post is given by its number alone too, as its conversation knows it by no other name
+	if arguments.get(name) == expected or (channel.parent and arguments.get(name) == str(channel.id)):
 		return channel
 	raise RefusedError(tr(f'Give `{name}` as "{expected}".', f"Donne `{name}` sous la forme « {expected} »."))
 

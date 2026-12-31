@@ -132,8 +132,8 @@ class FakeCore:
 	def set_switch(self, path: str, *, on: bool) -> None:
 		self.switches.append((path, on))
 
-	def appearance(self) -> JsonDict:
-		return {"name": "Ana", "skin": "plain", "face": "data:image/png;base64,AAAA"}
+	def appearance(self) -> to_hub.Appearance:
+		return to_hub.Appearance(name="Ana", skin="plain", face="data:image/png;base64,AAAA")
 
 
 # Functions

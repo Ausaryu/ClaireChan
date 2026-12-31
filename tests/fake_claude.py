@@ -3,6 +3,8 @@
 "junk" writes lines that are not events before its answer, "tools" runs a command and an agent that runs a tool of its own,
 "note" runs a command after some reasoning and a note to the user, "/compact" compacts, other prompts are answered.
 A prompt that comes during a turn waits for the next one.
+The prompt of a Discord post, which is JSON, has it make the call its messages order, "use <tool> <input>".
+That call runs, waits or is refused as the hook and the permission mode say, as in Claude Code.
 
 Each line it reads is echoed to the file given as its first argument, so that a test sees what the session sent,
 and the options of each start to the same file with the suffix `.argv`.
@@ -14,6 +16,7 @@ and keeps its transcript in the projects folder of its account.
 import base64
 import json
 import os
+import re
 import sys
 import urllib.request
 from collections import deque
@@ -36,6 +39,9 @@ TOKENS: dict[str, int] = {"input_tokens": 3, "output_tokens": 40, "cache_read_in
 """ What the turns that report their usage used. """
 PENDING: dict[str, object] = {}
 """ The tool call that waits for a permission answer. """
+MODE: dict[str, str] = {}
+""" The permission `mode` it was told since it started. """
+ORDER: re.Pattern[str] = re.compile(r"use (\w+) (\{.*?\})(?=\s|$)")
 
 
 # Functions
@@ -57,14 +63,17 @@ def write(row: dict[str, object]) -> None:
 	print(json.dumps(row), flush=True)
 
 
-def hook(name: str, **fields: object) -> None:
-	""" Posts an event to each HTTP hook the settings give it. """
+def hook(name: str, **fields: object) -> dict[str, Any]:
+	""" Posts an event to each HTTP hook the settings give it, and returns what the last one decides of a call. """
+	decided: dict[str, Any] = {}
 	payload = {"hook_event_name": name, "session_id": SESSION, "transcript_path": str(TRANSCRIPT or ""), "cwd": os.getcwd(), **fields}
 	for group in HOOKS.get(name, []):
 		for found in group["hooks"]:
 			if found["type"] == "http":
 				request = urllib.request.Request(str(found["url"]), json.dumps(payload).encode(), {"Content-Type": "application/json"})
-				urllib.request.urlopen(request, timeout=float(str(found["timeout"]))).close()
+				with urllib.request.urlopen(request, timeout=float(str(found["timeout"]))) as reply:
+					decided = json.loads(reply.read() or b"{}").get("hookSpecificOutput", {})
+	return decided
 
 
 def text_of(text: str, **fields: object) -> dict[str, object]:
@@ -85,6 +94,23 @@ def ask(tool: str, tool_input: dict[str, object]) -> None:
 	hook("PreToolUse", tool_use_id="p1", **PENDING)
 	request = {"subtype": "can_use_tool", "tool_name": tool, "input": tool_input}
 	write({"type": "control_request", "request_id": "r1", "request": request})
+
+
+def use(tool: str, tool_input: dict[str, object]) -> bool:
+	""" Calls a tool as a session does, and says whether it waits for the user. """
+	decided = hook("PreToolUse", tool_name=tool, tool_input=tool_input, tool_use_id="p1")
+	given = decided.get("updatedInput", tool_input)
+	allowed = {"allow": True, "deny": False, "ask": None}[decided["permissionDecision"]] if decided else None
+	if not decided and MODE.get("mode", option("--permission-mode")) == "auto":
+		allowed = True
+	if allowed is None:
+		PENDING.update(tool_name=tool, tool_input=given)
+		write({
+			"type": "control_request", "request_id": "r1", "request": {"subtype": "can_use_tool", "tool_name": tool, "input": given},
+		})
+		return True
+	finish(f"Ran {json.dumps(given)}" if allowed else "Refused.")
+	return False
 
 
 def answered(*, allowed: bool) -> None:
@@ -159,6 +185,15 @@ def turn(text: str) -> bool:
 		write({"type": "result", "is_error": False, "result": "", "session_id": "fake"})
 		return False
 	hook("UserPromptSubmit", prompt=text)
+	if text.startswith("{"):
+		if TRANSCRIPT:
+			with TRANSCRIPT.open("a", encoding="utf-8") as transcript:
+				transcript.write(json.dumps({"type": "user", "message": {"content": text}}) + "\n")
+		given = json.loads(text)
+		said = " ".join(message["text"] for message in given.get("asked") or given["messages"])
+		if order := ORDER.search(said):
+			return use(order[1], json.loads(order[2]))
+		text = said
 	if text == "limit":
 		write({"type": "rate_limit_event", "rate_limit_info": {"status": "rejected", "unifiedWindows": {}}})
 		hook("StopFailure", error="rate_limit")
@@ -220,6 +255,10 @@ def control(row: dict[str, Any], *, running: bool) -> bool:
 	if subtype == "get_context_usage":
 		write({"type": "control_response", "response": {**response, "response": USAGE}})
 		return running
+	if subtype == "set_permission_mode":
+		MODE["mode"] = row["request"]["mode"]
+		return running
+
 	if subtype == "background_tasks":
 		write({"type": "control_response", "response": {**response, "response": {}}})
 		finish("Went on.")

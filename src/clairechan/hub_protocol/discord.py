@@ -147,7 +147,7 @@ class BotActs(msgspec.Struct, frozen=True, tag_field="kind", tag="bot_acts"):
 
 # Constants
 type Act = Literal["writes", "waits", "transcribes"]
-""" It writes an answer, waits for the user's agreement on the PC, or transcribes a voice channel. """
+""" It writes an answer, waits for the user's agreement in the conversation of the post, or transcribes a voice channel. """
 type Ask = ListRooms | ReadRoom | OpenFile | ListMembers | OpenAvatar
 type Answer = Rooms | Page | Content | Members | Refused
 ANSWERS: msgspec.json.Decoder[Answer] = msgspec.json.Decoder(Rooms | Page | Content | Members | Refused)

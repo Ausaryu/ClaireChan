@@ -58,6 +58,10 @@ class Process(Engine[stream.Event]):
 		if self.process and self.process.returncode is None:
 			await self.write(stream.control(f"background-{uuid.uuid4()}", "background_tasks"))
 
+	async def set_mode(self, mode: str) -> None:
+		if self.process and self.process.returncode is None:
+			await self.write(stream.control(f"mode-{uuid.uuid4()}", "set_permission_mode", mode=mode))
+
 	async def measure(self) -> None:
 		if self.process and self.process.returncode is None:
 			await self.write(usage.measure(f"context-{uuid.uuid4()}"))

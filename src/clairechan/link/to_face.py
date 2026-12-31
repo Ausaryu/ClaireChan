@@ -214,6 +214,18 @@ class Reason(ToFace, tag="reason"):
 	ask: int = 0
 
 
+class ForumAnswer(ToFace, tag="forum_answer"):
+	""" The conversation of a Discord post answers what `ForumTurn` gave it, or `failed` to. """
+	post: int
+	text: str
+	failed: bool = False
+
+
+class ForumWaits(ToFace, tag="forum_waits"):
+	""" The Discord posts whose conversation waits for the user's agreement, all of them. """
+	posts: tuple[int, ...]
+
+
 class SetAside(ToFace, tag="set_aside"):
 	""" A change to her code that broke the app was put aside, for the reason given. """
 	reason: str
@@ -268,7 +280,7 @@ Message = (
 	Welcome | TellChild | Hook | Permission | Settled | PermissionExpired | Background | Focus | AccountSwitched | Woke | Held
 	| Released | Unheard | Typing | Cancelled | Dictated | Heard | Answered | Replied | EarsBroken | ModuleProblems | Speaking | Tool
 	| Reason | SetAside | Stopped | SessionLost | SessionStuck | ClaudeCodeBroke | HubOutdated | RestartWanted | Servers | Quitting
-	| ConfirmModel | RestartChild | PressChild | AnswerChild | ReleaseChild | MakeChild | Browse
+	| ConfirmModel | RestartChild | PressChild | AnswerChild | ReleaseChild | MakeChild | Browse | ForumAnswer | ForumWaits
 )
 """ Every message her face reads. """
 DECODER: msgspec.json.Decoder[Message | Reply] = msgspec.json.Decoder(Message | Reply)

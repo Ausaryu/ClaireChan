@@ -10,10 +10,14 @@ import { showActs } from "./acts.js";
 import { drawMessage } from "./message.js";
 import { watchFaces } from "./faces.js";
 import { showMembers } from "./members.js";
+import { bot, choose, reachable, readBot } from "./bot.js";
+import { showPlug } from "./plug.js";
+import { showSettings, wireSettings } from "./settings.js";
+import { showWrite, wireWrite } from "./write.js";
 import { byNewest, drawRooms, drawRow, label, threadsOf } from "./rooms.js";
 
-// The Discord page, which only reads: the conversations the user's bot sees, the messages of one or those a search found, and who reads it.
-// The PC keeps them all and answers each time, so that nothing shows while it is off but what the page already had
+// The Discord page: the conversations the user's bot sees, the messages of one or those a search found, and who reads it.
+// The machine where the bot runs keeps them all and answers each time. That of the server also writes, and is plugged to Claire
 
 /** @typedef {import("./message.js").Message} Message */
 
@@ -56,6 +60,12 @@ export function wireDiscord() {
 		search(FIELD.value.trim());
 		FIELD.blur();
 	};
+	wireSettings(showDiscord, draw);
+	wireWrite((failure = "") => {
+		error = failure;
+		if (failure) draw();
+		else refresh();
+	});
 	document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
 	new ResizeObserver(() => arrange(false)).observe($("discord"));
 }
@@ -64,7 +74,7 @@ const wide = () => $("discord").clientWidth >= WIDE;
 const alone = () => $("discord").clientWidth < PAIR;
 
 /** Whether the members may show: a conversation is read, and the PC knows how to tell them */
-const tellable = () => Boolean(state.discord && !words && listing?.members && state.runners.includes("pc"));
+const tellable = () => Boolean(state.discord && !words && listing?.members && reachable());
 const peopleShow = () => tellable() && (peopled ?? wide());
 
 function back() {
@@ -118,7 +128,10 @@ function ask() {
 
 async function list() {
 	try {
-		if (state.runners.includes("pc")) listing = await (await api("/api/discord/rooms")).json();
+		// Both at once but on a first visit with the PC away, when only the first tells whether the bot can be asked
+		const rooms = reachable() ? api("/api/discord/rooms") : null;
+		await Promise.all([readBot(), rooms]);
+		if (rooms || reachable()) listing = await (await (rooms || api("/api/discord/rooms"))).json();
 	} catch (failure) {
 		error = reason(failure);
 	}
@@ -127,12 +140,13 @@ async function list() {
 
 /** @param {string} [before] the message whose older ones are asked for, else the last ones */
 async function load(before = "") {
-	if (!state.runners.includes("pc")) return;
+	if (bot && !reachable()) return;
 	const asked = ++asks;
 	const from = before || (aimed && !words ? String(BigInt(aimed) + 1n) : "0");
 	const body = $("discord-body");
 	const bottom = body.scrollHeight - body.scrollTop;
 	const first = !read;
+	const ended = bottom - body.clientHeight < 2;
 	try {
 		const query = new URLSearchParams({ room: state.discord || "0", before: from, words });
 		const page = await (await api(`/api/discord/messages?${query}`)).json();
@@ -148,7 +162,7 @@ async function load(before = "") {
 	draw();
 	if (words) return;
 	// A channel opens on its last message, and what is read stays in place as older ones come above it
-	if (first) body.scrollTop = body.scrollHeight;
+	if (first || (ended && !before)) body.scrollTop = body.scrollHeight;
 	else if (before) body.scrollTop = body.scrollHeight - bottom;
 }
 
@@ -174,11 +188,19 @@ function draw() {
 	$("discord-title").textContent = room ? label(room) : t("discord");
 	FIELD.placeholder = t(room ? "discordSearchRoom" : "discordSearch");
 	nameTab();
-	const off = !state.runners.includes("pc");
+	const off = Boolean(bot) && !reachable();
 	$("discord-told").textContent = off ? t("discordPcOff") : error || (listing && !listing.online ? t("discordOffline") : "");
 	$("discord").classList.toggle("reading", Boolean(state.discord || words));
 	arrange(false);
-	if (listing) drawRooms(listing, state.discord, showDiscord);
+	if (listing) drawRooms(listing, state.discord, showDiscord, bot?.where === "server" ? bot.unread : {});
+	const reading = Boolean(room && !words && room.kind !== "forum");
+	showPlug(words ? undefined : room, (failure = "") => {
+		error = failure;
+		draw();
+	});
+	showWrite(reading);
+	showSettings();
+	if (reading && bot?.unread[state.discord] && !document.hidden) choose("read", { room: state.discord }).catch(() => {});
 	const nodes = words ? drawFound() : state.discord ? drawRoom() : [element("p", "live-note", listing?.rooms.length ? t("discordPick") : "")];
 	$("discord-body").replaceChildren(...nodes);
 	showActs();

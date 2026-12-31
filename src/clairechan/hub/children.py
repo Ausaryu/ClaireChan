@@ -22,6 +22,7 @@ LIVE_STEPS: int = 20
 """ The most steps of a child session sent to the clients one by one: past that, they read its history again. """
 RECENT_S: float = 86400.0
 """ The age of the sister sessions a runner is told the kept steps of as it connects: it tells an older one from the start. """
+ON_PC: str = "The conversation of a Discord post stays on the PC, which asks you before it acts for others."
 CLOCKS_S: float = 60.0
 """ How much later than its machine the hub may believe a prompt was typed: its receipt takes seconds, and their clocks differ. """
 
@@ -47,6 +48,8 @@ async def promote(hub: Hub, conversation: Conversation) -> None:
 	problem = ""
 	if conversation.child == "running" or conversation.id in hub.busy or hub.store.prompts(conversation.id, SENT):
 		problem = "It runs a turn: move it once done."
+	elif conversation.post:
+		problem = ON_PC
 	elif not conversation.child and (not conversation.session or accounts.is_codex(hub, conversation)):
 		problem = "Only a conversation that ran a turn on a Claude account becomes a sister session."
 	elif not await change(hub, conversation):
@@ -90,7 +93,8 @@ async def adopt(hub: Hub, runner: str, message: to_hub.Adopt) -> None:
 	A sister session it made one of its conversations is one from then on, and `runs` with what it had. """
 	existing = hub.store.conversation(message.conversation)
 	title, sister = message.title.strip(), existing and (existing.child or existing.id in hub.changing)
-	if existing and not sister and (not title or existing.title == title):
+	post = message.post or (existing.post if existing else "")
+	if existing and not sister and (not title or existing.title == title) and existing.post == post:
 		return
 	# Named while the PC was away, which still holds the first words of its prompt
 	if existing and not sister and existing.title and title == title_of(hub.titles.first_prompt(existing.id)):
@@ -98,18 +102,21 @@ async def adopt(hub: Hub, runner: str, message: to_hub.Adopt) -> None:
 		return
 
 	conversation = existing or Conversation(message.conversation, runner=runner, updated=time.time())
-	conversation.title = title or conversation.title
+	conversation.title, conversation.post = title or conversation.title, post
+	take_runs(hub, conversation, message)
+	hub.store.save(conversation)
+	await hub.broadcast(to_client.changed(conversation))
+	await once_released(hub, conversation)
+	await changed(hub, conversation.id)
+
+
+def take_runs(hub: Hub, conversation: Conversation, message: to_hub.Adopt) -> None:
 	if conversation.child:
 		known = hub.contexts.get(conversation.id)
 		conversation.child, conversation.updated, conversation.autocompact = "", time.time(), known.window if known else 0
 	if message.runs:
 		conversation.model, conversation.effort = message.runs.model, message.runs.effort
 		conversation.autocompact = message.runs.autocompact or conversation.autocompact
-
-	hub.store.save(conversation)
-	await hub.broadcast(to_client.changed(conversation))
-	await once_released(hub, conversation)
-	await changed(hub, conversation.id)
 
 
 async def once_released(hub: Hub, conversation: Conversation) -> None:

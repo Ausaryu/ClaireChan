@@ -95,6 +95,8 @@ def voice(
 
 	monkeypatch.setattr(HTTPClient, "ws_connect", without_tls)
 	monkeypatch.setattr(ExponentialBackoff, "delay", no_delay)
+	# The debug allocator of the development mode stops CTranslate2's Python at its exit, as in `test_changes.py`
+	monkeypatch.setenv("PYTHONDEVMODE", "")
 	open_lounge(server, monkeypatch, tmp_path)
 	fake = FakeVoice(server, LOUNGE, dave=request.param)
 	turn_on(transcription=True)

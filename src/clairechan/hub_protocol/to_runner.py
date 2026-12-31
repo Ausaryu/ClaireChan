@@ -55,6 +55,8 @@ class Listed(msgspec.Struct, frozen=True):
 	""" When the user pinned it to the top of the list, 0 unless they did. """
 	plugin: str = ""
 	""" The plugin of the hub that started it, empty for any other. """
+	post: str | msgspec.UnsetType = msgspec.UNSET
+	""" The post of a Discord forum it answers in, which it only does on the PC. """
 
 
 class Picture(msgspec.Struct, frozen=True, omit_defaults=True):

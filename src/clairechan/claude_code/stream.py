@@ -155,10 +155,10 @@ def result_of(lines: Iterable[str]) -> str:
 	return str(next((row.get("result") or "" for row in rows if row.get("type") == "result"), ""))
 
 
-def control(request: str, subtype: str) -> str:
+def control(request: str, subtype: str, **fields: str) -> str:
 	""" The line that acts on the running turn: `interrupt` ends it at once as failed, without its Stop hook,
-	and `background_tasks` has it go on without the commands and agents it waits for, which run on in the background. """
-	return json.dumps({"type": "control_request", "request_id": request, "request": {"subtype": subtype}}) + "\n"
+	`background_tasks` has it go on without what it waits for, which runs on, and `set_permission_mode` changes its `mode`. """
+	return json.dumps({"type": "control_request", "request_id": request, "request": {"subtype": subtype, **fields}}) + "\n"
 
 
 def answer(request: str, tool_input: JsonDict, *, allowed: bool, reason: str = "") -> str:

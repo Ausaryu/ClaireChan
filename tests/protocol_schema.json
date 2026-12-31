@@ -1392,6 +1392,9 @@
 						"default": "",
 						"type": "string"
 					},
+					"post": {
+						"type": "string"
+					},
 					"resume_at": {
 						"default": 0,
 						"type": "integer"
@@ -1555,6 +1558,21 @@
 					"conversation"
 				],
 				"title": "Deleted",
+				"type": "object"
+			},
+			"DiscordChanged": {
+				"description": "Something the page shows of the Discord bot of the hub changed, which it then asks again. ",
+				"properties": {
+					"kind": {
+						"enum": [
+							"discord_changed"
+						]
+					}
+				},
+				"required": [
+					"kind"
+				],
+				"title": "DiscordChanged",
 				"type": "object"
 			},
 			"Dismissed": {
@@ -2113,6 +2131,9 @@
 					},
 					"plugin": {
 						"default": "",
+						"type": "string"
+					},
+					"post": {
 						"type": "string"
 					},
 					"resume_at": {
@@ -3268,6 +3289,9 @@
 				},
 				{
 					"$ref": "#/$defs/BotActs"
+				},
+				{
+					"$ref": "#/$defs/DiscordChanged"
 				}
 			],
 			"discriminator": {
@@ -3279,6 +3303,7 @@
 					"context": "#/$defs/Context",
 					"conversation": "#/$defs/Changed",
 					"deleted": "#/$defs/Deleted",
+					"discord_changed": "#/$defs/DiscordChanged",
 					"dismissed": "#/$defs/Dismissed",
 					"error": "#/$defs/Error",
 					"event": "#/$defs/Event",
@@ -3387,6 +3412,9 @@
 						"enum": [
 							"adopt"
 						]
+					},
+					"post": {
+						"type": "string"
 					},
 					"runs": {
 						"$ref": "#/$defs/Choice"
@@ -6388,6 +6416,9 @@
 						"default": "",
 						"type": "string"
 					},
+					"post": {
+						"type": "string"
+					},
 					"resume_at": {
 						"default": 0,
 						"type": "integer"
@@ -6784,6 +6815,9 @@
 					},
 					"plugin": {
 						"default": "",
+						"type": "string"
+					},
+					"post": {
 						"type": "string"
 					},
 					"resume_at": {

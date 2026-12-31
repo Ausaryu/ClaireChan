@@ -515,6 +515,7 @@ discord-voice = [
 ]
 hub = [
     { name = "claude-swap" },
+    { name = "discord-py" },
     { name = "fastapi" },
     { name = "numpy" },
     { name = "pyte" },
@@ -571,6 +572,7 @@ discord-voice = [
 ]
 hub = [
     { name = "claude-swap", specifier = "==1.9.0" },
+    { name = "discord-py", specifier = ">=2.7.1" },
     { name = "fastapi" },
     { name = "numpy" },
     { name = "pyte", specifier = ">=0.8.2" },

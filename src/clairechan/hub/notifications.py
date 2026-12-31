@@ -49,10 +49,10 @@ class Notifications:
 
 	def on_reply(self, conversation_id: str, text: str) -> None:
 		""" Notifies the reply that ended a conversation's turn, but for a voice of a round table, whose convener tells the debate,
-		and for what a plugin runs in a folder of its own, which it tells of itself. """
+		for what a plugin runs in a folder of its own, which it tells of itself, and for a Discord post, which anyone may call. """
 		conversation = self.store.conversation(conversation_id)
 		working = conversation is not None and Path(conversation.cwd).is_relative_to(self.store.path.parent / "plugins")
-		if not (working or self.store.seated_at(conversation_id)):
+		if not (working or self.store.seated_at(conversation_id) or (conversation and conversation.post)):
 			self.notify(conversation_id, text, "")
 
 	def on_asked(self, conversation_id: str, tool: str, detail: Detail | msgspec.UnsetType) -> None:

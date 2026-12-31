@@ -39,10 +39,17 @@ class Permissions(QObject):
 	def add(self, session: Session, request: str, tool: str, tool_input: dict[str, object]) -> None:
 		""" A session asks the user's permission: her face is given it under a new number. """
 		self.count += 1
-		title = "" if session.conversation.id == self.registry.focused else name(session.conversation)
+		focused = session.conversation.id == self.registry.focused and not session.conversation.post
+		title = "" if focused else name(session.conversation)
 		shown = to_face.Permission(request=self.count, tool=tool, input=tool_input, title=title)
 		self.open[self.count] = OpenRequest(session, request, shown)
 		PEER.send(shown)
+		self.tell_posts(session)
+
+	def tell_posts(self, session: Session) -> None:
+		""" Tells her face the Discord posts that wait for the user's agreement, when that of a session may have changed. """
+		if session.conversation.post:
+			PEER.send(to_face.ForumWaits(posts=tuple({asked.session.conversation.post for asked in self.open.values()} - {0})))
 
 	def answer(self, number: int, *, allowed: bool | None, answers: dict[str, str] | None = None) -> None:
 		""" Gives the session that waits the user's answer: True or False, with the `answers` picked for a question. None says her
@@ -54,6 +61,7 @@ class Permissions(QObject):
 		if allowed is not None:
 			del self.open[number]
 			session.answer(asked.id, tool_input, allowed=allowed, answers=answers)
+			self.tell_posts(session)
 		elif not self.hub and session.terminal:
 			del self.open[number]
 			session.answer(asked.id, tool_input, allowed=None)
@@ -74,6 +82,7 @@ class Permissions(QObject):
 			if asked.session is session and asked.id == request:
 				del self.open[number]
 				PEER.send(to_face.PermissionExpired(request=number, open=session.terminal))
+				self.tell_posts(session)
 		# An expiry is a step of the turn, which goes on: the prompts held for it are sent
 		if self.hub:
 			self.hub.release(session.conversation)
@@ -87,10 +96,13 @@ class Permissions(QObject):
 				del self.open[number]
 				PEER.send(to_face.PermissionExpired(request=number))
 				forgotten.append(asked.id)
+		if forgotten:
+			self.tell_posts(session)
 		return forgotten
 
 	def replay(self) -> None:
 		""" Gives a face that started again the requests still open, which it shows without asking them aloud again. """
 		for asked in self.open.values():
 			PEER.send(msgspec.structs.replace(asked.shown, open=True))
+			self.tell_posts(asked.session)
 

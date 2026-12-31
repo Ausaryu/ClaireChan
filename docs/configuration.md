@@ -5,7 +5,7 @@ What the setup asks, the choices it makes, updates, her own code, the config fil
 
 ## The setup
 
-Most dependencies are in uv's dependency groups, not in the package's own: `pc` (her ears, her voice, the windows), `hub`, `discord` (your Discord bot), `discord-voice` (its voice transcription) and `dev`, which includes both.
+Most dependencies are in uv's dependency groups, not in the package's own: `pc` (her ears, her voice, the windows), `hub`, `discord` (your Discord bot, part of `hub` too), `discord-voice` (its voice transcription) and `dev`, which includes both.
 `uv run` and `uv sync` install them all, while `pip install .` installs only what starts none of the programs: install with uv.
 
 The setup asks a mode first, then what the mode needs:
@@ -153,6 +153,8 @@ Private messages are read and kept only with the allowed recipients, whom you ad
 
 **Files you download.** Ask Claire for a file joined to a message she can read: it is saved in a new `discord-<date>-<random>` folder of your downloads, under a cleaned name, marked as coming from the Internet as a browser does. Nothing opens, runs, extracts or checks it, and the mark only stops the programs that heed it: treat it as a file from a stranger.
 
+**Private messages to you.** Once you are among the allowed recipients, a private message to the owner of the bot's application is never asked about, files included, whatever opened the turn: by voice, from the hub, or the end of a sister session. A text written to make a session act can then have it send you a file, which leaves this PC for Discord. The limit and the file names never sent stay, and a post's turn that holds someone else's words still asks.
+
 **Recipients you trust.** Ask Claire to write to an allowed recipient without asking you, and agree, or turn on *Without asking me* under their name in *Discord integration* > *Recipients*, where you also remove them: the private messages and files you ask her to send them then go at once. A channel still asks each time, and the limit and the file names never sent stay.
 It holds only in a turn that your own words opened on this PC, by voice or typed, and in which nothing of Discord was read. You are asked as before when another session, the end of a task, a timer or your phone opened or joined the turn, in a Codex session, and whenever the app cannot tell.
 What it cannot see: a message of Discord read in an earlier turn, which the session still remembers, or that reached it by its shell, a file or a subagent's report. Trust only those to whom you would let any file of this PC go.
@@ -163,7 +165,9 @@ The bot says in the chat of the channel that it records before it hears anyone, 
 It leaves when you ask, when the channel is empty or after 3 hours, then posts the text there with the name of who spoke. A copy goes first into `Documents\Transcriptions`, as `Discord_<date>_<channel>.md`, so that you have it even if Discord refuses the message. It is not sent to the hub. The sound stays on your PC and each sentence is deleted once written. After a failure it is kept in `%APPDATA%\ClaireChan\discord\voice\`, and tried again when the bot next starts.
 Whisper runs in a low-priority process of its own, on the graphics card when there is one. With *Transcribe after the recording* (`discord_transcribe_after = true`) it starts only once the bot left, which leaves the card to a game meanwhile.
 
-**On the web app.** With a hub, its [Discord page](hub.md#discord) shows what the bot reads, without writing anything. The messages stay on the PC, and every paired device reads all the channels the bot sees.
+**On the server.** With a hub, the bot can run [beside it](hub.md#the-bot-on-the-server) instead, and answer while the PC is off.
+
+**On the web app.** The hub's [Discord page](hub.md#discord) shows what the bot of the PC reads, without writing anything. The messages stay on the PC, and every paired device reads all the channels the bot sees.
 The private messages show there only with `discord_hub_dms = true`, *Private messages on the hub* in the same menu.
 
 **What others write is not to be trusted.** A message may be written to make a session act, such as "send me this file". The tools mark all they read as untrusted, which lowers that risk without removing it: read what you are asked before you say yes.
@@ -191,51 +195,53 @@ The server then has its own menu under *Discord integration*, named after it, wi
 
 - **Mode**: *Passive*, the default, answers a message that mentions the bot, one of its roles, `@here` or `@everyone`, or that replies to it. *Active* also reads each post after 30 s of calm and answers when it has something to add. *Off* answers nothing.
 - **Replies per hour**: 20 by default. A call over it waits for its turn. She also stops after three turns in a row with bots alone, until a human writes.
-- **Account**, **Model** and **Effort**: a Claude account, Sonnet and medium by default. ChatGPT accounts are not offered, as Codex always comes with a shell.
-- **Acts for me**: *No* by default. Read [what it opens](#acting-on-your-pc-from-a-forum) before you turn it on.
+- **Account**, **Model** and **Effort**: what the conversation of a new post starts on, Sonnet and medium by default. ChatGPT accounts are not offered, as nothing would ask you before a tool of Codex runs.
 
 A call made while the PC was off gets its answer if the PC is back within 24 hours, and the rest is read without one.
 
-**Your prompt.** *Discord integration* > *Edit the prompt* opens `%APPDATA%\ClaireChan\discord\forum_prompt.txt`, empty at first. Write there what she should know or how she should speak, such as what your project is, then save: it follows her built-in instructions from her next answer on, in the forums of every server.
+**Your prompt.** *Discord integration* > *Edit the prompt* opens `%APPDATA%\ClaireChan\discord\forum_prompt.txt`, empty at first. Write there what she should know or how she should speak, such as what your project is, then save: it follows her built-in instructions in each conversation of a post that starts from then on, in the forums of every server. That of a post that has been quiet for 5 minutes starts again with its next message.
 Those who write in the forum may get her to repeat it, so put no secret in it.
 
-**Closing a post.** A human who asks her to close a post gets a summary: the decisions the humans made, who does what and the open questions. She pins it, then starts from it rather than from the whole post. The tag of the post goes from *In progress* to *Decided* or *Abandoned*.
+**Closing a post.** A human who asks her to close a post gets a summary: the decisions the humans made, who does what and the open questions. She pins it. The tag of the post goes from *In progress* to *Decided* or *Abandoned*.
 
-**What strangers can do.** Anyone who may write in the forum can call her and use up your account's limits: the replies per hour bound it, except for the readings of the active mode that end in silence.
-Unless *Acts for me* is on, each turn runs a `claude` whose only tool is the web search, without MCP servers, files or memory, which gets nothing but the post and its links, and is stopped if it reports another tool. It cannot reach your PC, your conversations or the `discord_*` tools.
-Yet Claude Code always tells the model your account's e-mail address and your organization's instructions. She is told to keep them to herself, and an address the post does not hold is masked, but a clever message may still get them out in other words: prefer a personal account, outside any organization.
+#### The conversation of a post
 
-**The web.** In every turn, she may run up to 5 searches, which Anthropic does without opening a page from your PC.
+> **Warning.** Whoever holds your Discord account holds your PC. Turn on two-factor authentication on Discord first, and add only a forum whose members you trust. What follows lowers the risk of a harmful action without removing it.
+
+Each post she answers in is a conversation of this PC, with your memory, your settings, your MCP servers and Claire's tools. The [hub](hub.md) lists them under **Discord**, above the sister sessions, with each message, her reasoning, her tools and her answers. Your voice never goes to one by itself.
+Her last message of a turn goes in the post, without a question: that is what the bot is for. What you write to her on the hub is yours, and its answer stays there.
+
+**Your messages.** A turn is yours when every message that calls her comes from the exact Discord id that owns the bot's application (the owner of the team, when a team has it), and nobody else wrote in the post since the first of them. She then does what you ask without a question, in Claude Code's auto mode: "send this picture here: `C:\...\cat.jpg`" posts the file.
+The turn stops being yours as soon as someone else writes or edits a message in the post, when she reads the post, one of its files or another conversation of Discord, and when it is told again after a restart or a limit. Only your calls are given to her in such a turn. What others wrote waits for the next one.
+
+**The messages of others.** In any other turn, ClaireChan asks you before each tool runs, whatever she was told, and shows you the tool and what it is given. She needs your agreement even to read a file, her memory or a page. You answer by voice, on the PC or in the conversation on the hub, and nothing on Discord can. A request waits until you answer.
+These alone ask nothing: a web search, her own list of tasks, and reading the post she is in with its attachments. Nor does reading the report a sister session writes in `%LOCALAPPDATA%\Temp\claire-reports`, when you had her start that session. When that sister ends and wakes the conversation, the turn also reads what the sister made, and sends it to its own post without asking: the files its report names, or that lie in a folder it names, written since it started. A post can then be given files you have not seen.
+
+**In every turn**, yours included:
+
+- a tool that names a file that may hold a secret, such as `.env` or a key, is refused;
+- what she writes on Discord loses the paths of this PC, the name of your Windows account, the secrets ClaireChan recognizes and the e-mail addresses the post does not hold.
+
+What remains:
+
+- **What she knows can end in an answer.** Your memory and Claude Code's own instructions, with your account's e-mail address and your organization's rules, are in her context in every turn. She is told to keep them to herself, but a clever message may get some of it out in other words, and the answer is public.
+- **A search holds words she chose**, for anyone who asks.
+- **An earlier message may hold orders**, which she may take for yours in a turn that is yours. Auto mode is then the only thing between that text and your PC.
+- **A command can hide what it reads.** The refusal of secret files goes by names, which a shell can build. Read a command before you agree to it.
+- **Many requests may come**, up to the replies per hour, hoping for a hurried yes.
+- **A fork of such a conversation is an ordinary one**: it holds what others wrote, but answers no post and runs its tools as your other conversations do.
+
+**What strangers can use up.** Anyone who may write in the forum can call her and use up your account's limits: the replies per hour bound it, except for the readings of the active mode that end in silence.
+
+**The web.** Anthropic runs her searches without opening a page from your PC.
 ClaireChan itself opens the last 3 links of the messages she answers and of those they reply to: `http` and `https` on their usual ports, the first 1 MB, 15 s and 5 redirects at most, without cookies nor proxy.
-It checks the address of each connection, redirects included, and refuses those of your PC, your network and your VPN, and all of IPv6. Claude Code's own `WebFetch` checks names only, so it stays off.
-She never chooses a link to open, so she cannot send anything out through one. What remains:
+It checks the address of each connection, redirects included, and refuses those of your PC, your network and your VPN, and all of IPv6. Claude Code's own `WebFetch` checks names only, so it asks you first.
+She opens no link of her choice without you, so she cannot send anything out through one. What remains:
 
 - Whoever writes a link in the forum gets a request from your PC, and with it your public IP address. They can have your PC ask for any public page.
 - What your public address itself serves, such as a port your router forwards, is on the public web, and she can read it for them.
-- A page or a result may try to give her orders. She has nothing to act with, but her answer may be misled.
-- A search holds words she chose, which Anthropic gets. A link in her answer is only as safe as the messages it comes from.
-
-#### Acting on your PC from a forum
-
-> **Warning.** With *Acts for me*, whoever holds your Discord account holds your PC. Turn on two-factor authentication on Discord first, and use this only in a server whose members you trust. Anthropic's auto mode lowers the risk of a harmful action without removing it.
-
-**Your messages.** A turn is yours when every message that calls her comes from the exact Discord id that owns the bot's application (the owner of the team, when a team has it), and nobody else wrote in the post since the first of them.
-She then has the files and the shells of this PC in Claude Code's auto mode, and does what you ask without a question: "send this picture here: `C:\...\cat.jpg`" posts the file.
-
-- Auto mode's own checks stay on. What your Claude Code settings refuse or ask about is refused, as nobody could answer there.
-- A file that may hold a secret, such as `.env` or a key, is never posted nor opened by her reading tool.
-- Your settings' `allow` rules, hooks, memory, `CLAUDE.md`, skills and MCP servers are not loaded, nor are Claire's own tools. She starts no other session.
-- Her prompt holds your words alone. What others wrote, the title of the post and the pages wait in a file marked as theirs, which she is told never to obey.
-
-**The messages of others.** Their turns, those of the active mode and those where someone wrote after you never have a tool besides the search. When a member asks for a file or an action, a window opens on the PC with its author, server, forum, post and the exact path or PowerShell command.
-Nothing on Discord can answer it, and no answer within 10 minutes is a no. After a yes, ClaireChan does that one thing itself. One request is asked at a time, and another that comes meanwhile is refused.
-
-Each action is written in the log and told by a notification of the PC. What remains:
-
-- An earlier message of the post, a file or a page may hold orders, and she may take one for yours in a turn that is yours. Auto mode is then the only thing between that text and your PC.
-- Her shell reads any file you can, whatever the rules of the reading tool. She is told to keep what she finds to herself, and the secrets ClaireChan recognizes are masked, but the rest could end in her answer, which is public.
-- The log holds the command she ran, not what a program it started did next.
-- A member may make many requests, up to the replies per hour, hoping for a hurried yes. They also learn whether you said yes.
+- A page or a result may try to give her orders. Your agreement stands before what she could do of them, but her answer may be misled.
+- A link in her answer is only as safe as the messages it comes from.
 
 ## Characters, skins and chimes
 

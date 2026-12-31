@@ -70,7 +70,7 @@ class Launch(msgspec.Struct, frozen=True, rename={
 	task: str = ""
 	output: str = ""
 	stopped: str = ""
-	""" The command the model stopped with `TaskStop`, whose end no notice tells. """
+	""" The one `TaskStop` stopped, whose end Claude Code tells nowhere else. """
 
 
 class Row(msgspec.Struct, frozen=True, rename={
@@ -162,7 +162,8 @@ class Work:
 				self.written[message] = tokens
 				self.calls |= {block.id: block for block in blocks if block.name in SHELLS}
 			case Row(type="user", result=Launch(stopped=str(stopped))) if stopped:
-				self.close(stopped, at, "stopped")
+				if (task := self.tasks.get(stopped)) and not task.ended:
+					self.tasks[stopped] = replace(task, ended=at, status="stopped")
 			case Row(type="user", result=Launch(task=task, output=output), message=Message(content=[Block(tool_use_id=use), *_])):
 				if task and (call := self.calls.get(use)):
 					command, description = (str(call.input.get(key) or "") for key in ("command", "description"))

@@ -21,6 +21,7 @@ import { renderAwaiting, seen, terminalSection } from "./overview.js";
 import { renderCommands } from "./commands.js";
 import { showTables } from "./tables/page.js";
 import { editRow, editedIn, leaveTitle, secondClick } from "./retitle.js";
+import { discordLogo, renderPosts } from "./discord/posts.js";
 
 // A child session Claire started in the background: read only, told by the PC as it runs, then ends or fails
 const CHILD_STATES = { running: "childRunning", done: "childDone", failed: "childFailed" };
@@ -186,7 +187,7 @@ export function search() {
 	const query = /** @type {HTMLInputElement} */ ($("search")).value.trim();
 	const results = $("matches");
 	results.hidden = !query;
-	$("list").hidden = $("children").hidden = $("commands").hidden = Boolean(query);
+	$("list").hidden = $("posts").hidden = $("children").hidden = $("commands").hidden = Boolean(query);
 	results.replaceChildren();
 	renderAwaiting();
 	if (!query) return;
@@ -347,11 +348,12 @@ export function renderList() {
 	const items = [...state.conversations.values()].filter((item) => !isVoice(item.id) && (!item.plugin || item.top_at));
 	// In the order they were pinned, so that each keeps its place, sister sessions among them
 	const pinned = items.filter((item) => item.top_at).sort((a, b) => a.top_at - b.top_at);
-	const others = items.filter((item) => !item.top_at && !item.child).sort(newest);
+	const others = items.filter((item) => !item.top_at && !item.child && !item.post).sort(newest);
 	// A row under the finger or being renamed is not replaced: the list is drawn again afterwards
 	if (!$("list").querySelector(".swipe-row.dragging") && !editedIn($("list"))) {
 		$("list").replaceChildren(...pinnedRows(pinned, conversationItem), ...dayRows(others, conversationItem));
 	}
+	renderPosts(conversationItem);
 	renderChildren();
 	renderPluginTalks();
 	renderAwaiting();
@@ -382,7 +384,7 @@ export function renderBar() {
 	const child = Boolean(conversation?.child);
 	// Either way round: a sister session becomes a conversation, and a conversation of a Claude account a sister session
 	const swap = $("promote");
-	swap.hidden = !conversation || isBusy(conversation.id) || (!child && (!conversation.account || chosen(conversation).chatgpt));
+	swap.hidden = !conversation || Boolean(conversation.post) || isBusy(conversation.id) || (!child && (!conversation.account || chosen(conversation).chatgpt));
 	swap.title = swap.ariaLabel = swap.querySelector("span").textContent = t(child ? "promote" : "makeSister");
 	const pc = Boolean(conversation) && !child && state.runners.includes("pc");
 	const assistant = /** @type {HTMLButtonElement} */ ($("listen"));
@@ -406,7 +408,12 @@ export function renderBar() {
 		tag.prepend(childIcon());
 		$("where").append(tag, childState(conversation));
 	}
-	if (!conversation) $("where").append(machinePicker());
+	if (conversation?.post) {
+		const tag = element("span", "info discord-tag", t("discord"));
+		tag.title = t("discordPostsTitle");
+		tag.prepend(discordLogo());
+		$("where").append(tag, machineBadge(conversation.runner));
+	} else if (!conversation) $("where").append(machinePicker());
 	else $("where").append(machineMover(conversation));
 	// A sister session started before its machine told its account still takes another one
 	if (runner && (conversation.account || child)) $("where").append(...accountPicker(conversation));

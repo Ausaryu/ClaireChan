@@ -13,7 +13,6 @@
 	],
 	"test_a_text_reaches_the_hub_as_it_is_written_once_a_client_shows_its_conversation[codex]": [
 		"hub runner>hub accounts: {kind: str, models: {mine: []}, names: [str]}",
-		"hub runner>hub event/context: {conversation: str, event: {agents: [], categories: [{id: str, kind: str, name: str, tokens: number}], kind: str, mcp_deferred: [str], mcp_tools: [], model: str, used: number, window: number}, kind: str}",
 		"hub runner>hub event/failed: {conversation: str, event: {kind: str, text: str}, kind: str}",
 		"hub runner>hub event/said: {conversation: str, event: {kind: str, text: str}, kind: str}",
 		"hub runner>hub event/session: {conversation: str, event: {account: str, kind: str, session: str}, kind: str}",

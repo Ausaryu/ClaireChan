@@ -5,8 +5,8 @@ from io import BytesIO
 
 import discord
 
-from clairechan.face.actions.discord.history import Channel
-from clairechan.face.actions.discord.service import RefusedError
+from clairechan.discord_bot.history import Channel
+from clairechan.discord_bot.refusals import RefusedError
 from clairechan.i18n import tr
 
 

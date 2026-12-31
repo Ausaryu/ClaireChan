@@ -43,6 +43,8 @@ class FakeDiscord:
 	""" One server where the bot, Ada and Bob are. What it holds is only touched on its loop, by `do` from a test. """
 	def __init__(self) -> None:
 		self.numbers = itertools.count(1000)
+		self.app_owner: int = ADA
+		""" Who owns the application of the bot. """
 		self.rooms: dict[int, JsonDict] = {
 			GENERAL: self.room(GENERAL, "general"), STAFF: self.room(STAFF, "staff"),
 			FORUM: self.room(FORUM, "ideas", FORUM_KIND),
@@ -240,7 +242,7 @@ class FakeDiscord:
 	async def application(self, _request: web.Request) -> web.Response:
 		return reply({
 			"id": "99", "name": "claire", "description": "", "icon": None, "bot_public": False, "bot_require_code_grant": False,
-			"owner": self.person(ADA), "verify_key": "", "flags": 0, "team": None,
+			"owner": self.person(self.app_owner), "verify_key": "", "flags": 0, "team": None,
 		})
 
 	async def user(self, request: web.Request) -> web.Response:

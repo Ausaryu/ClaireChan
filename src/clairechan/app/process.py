@@ -26,9 +26,10 @@ from clairechan.app.hub_link import link, shell_tasks
 from clairechan.app.hub_link.remote_tools import RemoteTools
 from clairechan.app.hub_link.writing import SisterTexts
 from clairechan.app.quitting import COMPACT_TIMEOUT_MS, shut_down
+from clairechan.app.sessions.desktop import forget_files
 from clairechan.app.sessions.hook_server import HookServer
 from clairechan.app.sessions.mcp_server import ActionServer
-from clairechan.app.sessions.session import Session, forget_files
+from clairechan.app.sessions.session import Session
 from clairechan.app.sessions.stream import StreamSession
 from clairechan.claude_code import panels, probes, updates
 from clairechan.config import USER_CONFIG, Config

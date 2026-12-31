@@ -3,9 +3,6 @@
 		"file hook_payloads: {*: [str]}",
 		"file stream_lines: {*: [str]}"
 	],
-	"test_a_restart_ends_the_old_claude_code_before_the_new_one_starts_and_tells_no_death": [
-		"file hook_payloads: {*: [str]}"
-	],
 	"test_lines_that_are_not_events_are_skipped_and_the_session_goes_on": [
 		"file hook_payloads: {*: [str]}",
 		"file stream_lines: {*: [str]}"

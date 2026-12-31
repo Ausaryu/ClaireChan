@@ -55,10 +55,13 @@ class Conversation:
 	""" When the user pinned it to the top of the list, 0 unless they did. """
 	plugin: str = ""
 	""" The plugin of the hub that started it, empty for any other: the page lists it in that plugin's tab only. """
+	post: str = ""
+	""" The post of a Discord forum it answers in, empty for any other conversation. """
 
 	def public(self) -> to_runner.Listed:
 		""" What a client is told of it. """
-		return msgspec.convert(self, to_runner.Listed, from_attributes=True)
+		listed = msgspec.convert(self, to_runner.Listed, from_attributes=True)
+		return listed if self.post else msgspec.structs.replace(listed, post=msgspec.UNSET)
 
 
 # Constants
@@ -93,7 +96,9 @@ class Conversations(Files):
 
 	def copy(self, source: Conversation, title: str, before: int = 2**63 - 1) -> Conversation:
 		""" A new conversation that holds the history of `source` before the event numbered `before`. """
-		conversation = replace(source, id=str(uuid.uuid4()), title=title.strip(), updated=time.time(), top_at=0.0, resume_at=0)
+		conversation = replace(
+			source, id=str(uuid.uuid4()), title=title.strip(), updated=time.time(), top_at=0.0, resume_at=0, post="",
+		)
 		self.save(conversation)
 		events = self.events(source.id, before=before)
 		for event in events:

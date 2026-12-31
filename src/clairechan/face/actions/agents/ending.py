@@ -5,13 +5,12 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from clairechan.claude_code import transcripts
+from clairechan.claude_code import REPORT_PATH, transcripts
 from clairechan.conversations import accounts
 from clairechan.hub_protocol import session_messages
 from clairechan.i18n import tr
 
 # Constants
-REPORT_PATH: re.Pattern[str] = re.compile(r"""(?:[A-Za-z]:[\\/]|/)[^\s"'`]*rapport\.md""")
 STATUS_MARK: re.Pattern[str] = re.compile(r"^[🟢🟡🔴⚪]\s*")
 ASKED_CHARS: int = 200
 

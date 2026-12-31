@@ -8,13 +8,12 @@ from pathlib import Path
 import msgspec
 import stouputils as stp
 
-from clairechan.face.actions.discord.reading import EPOCH_MS
+from clairechan.discord_bot.pages import EPOCH_MS
 from clairechan.paths import APP_DATA
 
 # Constants
 FILE: Path = APP_DATA / "discord" / "forums.json"
-PROMPT: Path = APP_DATA / "discord" / "forum_prompt.txt"
-""" What the user adds to the prompt of every server. """
+
 LINK: re.Pattern[str] = re.compile(r"https://(?:(?:ptb|canary)\.)?discord(?:app)?\.com/channels/(\d+)/(\d+)/?")
 
 
@@ -41,13 +40,12 @@ class Guild(msgspec.Struct, frozen=True):
 	forums: tuple[Forum, ...] = ()
 	mode: Mode = Mode.PASSIVE
 	account: str = ""
-	""" The Claude account she answers on, the first one when empty. """
+	""" The Claude account the conversations of its posts start on, the first one when empty. """
 	model: str = "sonnet"
 	effort: str = "medium"
 	hourly: int = 20
 	""" The most replies in an hour. """
-	acts: bool = False
-	""" Whether she acts on this PC, at the word of its owner or, for others, after a yes on the PC. """
+
 
 
 # Functions
@@ -86,10 +84,6 @@ def of_forum(forum: int) -> tuple[Guild, Forum] | None:
 	return next(((guild, known) for guild in load() for known in guild.forums if known.id == forum), None)
 
 
-def acts(forum: int) -> bool:
-	""" Whether she may act on this PC for a forum as the menu has it now. """
-	return bool(place := of_forum(forum)) and place[0].acts
-
 
 def linked(link: str) -> tuple[int, int] | None:
 	""" The server and the channel of what *Copy Link* gives.
@@ -112,8 +106,4 @@ def id_at(at: float) -> int:
 
 def id_now() -> int:
 	return id_at(time.time())
-
-
-def local_prompt() -> str:
-	return PROMPT.read_text(encoding="utf-8").strip() if PROMPT.exists() else ""
 

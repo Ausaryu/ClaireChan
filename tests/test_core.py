@@ -175,12 +175,12 @@ def test_a_stuck_session_shows_its_screen_on_her_face_or_in_the_thread_of_a_conv
 	first = core_.focused()
 	spoken_conversations.answer(core_, "new", "la météo")
 	core_.hub = SimpleNamespace(link=SimpleNamespace(tell=tell))  # type: ignore[assignment]
-	core_.on_stuck(core_.focused(), "Copy this session?")
+	desktop.on_stuck(core_, core_.focused(), "Copy this session?")
 	assert peer.sent[-1] == to_face.SessionStuck(screen="Copy this session?")
 	assert not told
 
 	# No screen shows the other conversation: its thread on the hub does, and the message still waits to be typed
-	core_.on_stuck(first, "Copy this session?")
+	desktop.on_stuck(core_, first, "Copy this session?")
 	said = to_hub.Said(text="Claude Code did not take this message yet. Its screen shows:\n\n```\nCopy this session?\n```")
 	assert told == [(first.conversation.id, said)]
 	assert fake(first).stops == 0

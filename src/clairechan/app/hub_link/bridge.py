@@ -11,7 +11,7 @@ from stouputils.typing import JsonDict
 from clairechan.app import loop
 from clairechan.app.hub_link import discord, machine, shell_tasks, sisters, waking
 from clairechan.app.hub_link.link import MACHINE, HubLink
-from clairechan.app.hub_link.prompts import follow, on_choice, receipts, stop, take_prompt, took_sent, unqueue
+from clairechan.app.hub_link.prompts import adopted, follow, on_choice, post_of, receipts, stop, take_prompt, took_sent, unqueue
 from clairechan.app.permissions import Permissions
 from clairechan.app.sessions.session import Session
 from clairechan.claude_code import NOTES_OPEN, PROJECTS, hooks, transcripts
@@ -56,7 +56,7 @@ class Core(Protocol):
 
 	def matrix_tree(self) -> JsonDict: ...
 
-	def appearance(self) -> JsonDict: ...
+	def appearance(self) -> to_hub.Appearance: ...
 
 	def set_switch(self, path: str, *, on: bool) -> None: ...
 
@@ -169,7 +169,7 @@ class HubBridge(QObject):
 				self.copy(conversation_id)
 			case to_runner.Carried(conversation=conversation_id, session=session, cwd=cwd):
 				title = self.known[conversation_id].title if conversation_id in self.known else ""
-				conversation = self.core.registry.adopt(conversation_id, title, session, cwd)
+				conversation = self.core.registry.adopt(conversation_id, title, session, cwd, post=post_of(self, conversation_id))
 				conversation.session, conversation.cwd = session, cwd
 				self.core.registry.save()
 			case _:
@@ -193,7 +193,7 @@ class HubBridge(QObject):
 
 	def take(self, entry: to_runner.Listed) -> Conversation:
 		""" A conversation of the hub, made the PC's: its session and folder kept, so that it resumes where it ran. """
-		conversation = self.core.registry.adopt(entry.id, entry.title, entry.session, entry.cwd, entry.account)
+		conversation = self.core.registry.adopt(entry.id, entry.title, entry.session, entry.cwd, entry.account, int(entry.post or 0))
 		follow(self.core, conversation, entry)
 		return conversation
 
@@ -244,7 +244,7 @@ class HubBridge(QObject):
 
 	def tell_appearance(self) -> None:
 		""" Sends the hub her name and the face of her skin, which the phones show in place of Claire's. """
-		self.link.send(msgspec.convert(self.core.appearance(), to_hub.Appearance))
+		self.link.send(self.core.appearance())
 
 	def tell_matrix(self) -> None:
 		""" Sends the hub the whole tool matrix, which the PC owns, and the tools it leaves to the other machines. """
@@ -278,7 +278,7 @@ class HubBridge(QObject):
 			shell_tasks.tell_live(self, conversation_id, found[0])
 
 	def adopt(self, conversation: Conversation) -> None:
-		self.link.send(to_hub.Adopt(conversation=conversation.id, title=conversation.title))
+		self.link.send(adopted(conversation))
 
 	def on_hook(self, conversation: Conversation, event: hooks.Event) -> bool:
 		""" Tells the hub a turn's prompt when it came another way than the hub, sends the prompts held for the turn at its next

@@ -178,6 +178,9 @@ async def move(hub: Hub, conversation: Conversation, runner: str) -> None:
 	so that coming back there later starts afresh too. """
 	if conversation.runner == runner or runner not in hub.runners:
 		return
+	if conversation.post:
+		await hub.broadcast(to_client.Error(conversation=conversation.id, text=children.ON_PC))
+		return
 	if conversation.id in hub.busy:
 		await hub.broadcast(to_client.Error(conversation=conversation.id, text="It runs a turn: move it once done."))
 		return

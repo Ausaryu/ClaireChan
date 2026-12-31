@@ -4,8 +4,8 @@ from typing import Literal
 
 import discord
 
-from clairechan.face.actions.discord.history import Channel, Recipient
-from clairechan.face.actions.discord.service import RefusedError
+from clairechan.discord_bot.history import Channel, Recipient
+from clairechan.discord_bot.refusals import RefusedError
 from clairechan.hub_protocol.discord import Content, Group, Member, Members
 from clairechan.i18n import tr
 

@@ -82,6 +82,7 @@ declare namespace Protocol {
 			account_picked?: boolean;
 			top_at?: number;
 			plugin?: string;
+			post?: string;
 			rewritten?: boolean;
 		}
 		/** What the user chose for every machine. */
@@ -114,6 +115,10 @@ declare namespace Protocol {
 		interface Deleted {
 			kind: "deleted";
 			conversation: string;
+		}
+		/** Something the page shows of the Discord bot of the hub changed, which it then asks again. */
+		interface DiscordChanged {
+			kind: "discord_changed";
 		}
 		/** The user took a conversation out of the live view. */
 		interface Dismissed {
@@ -247,6 +252,7 @@ declare namespace Protocol {
 			account_picked?: boolean;
 			top_at?: number;
 			plugin?: string;
+			post?: string;
 		}
 		/** How far the running turn is: the `tokens` the model wrote since the last prompt, the background commands that run, the list its session keeps of what it set out to do, and the start of each prompt `waiting` for Claude Code to read it. */
 		interface Live {
@@ -486,7 +492,7 @@ declare namespace Protocol {
 			text: string;
 			more: boolean;
 		}
-		type Message = Hello | Changed | Deleted | Usage | Context | Voice | Located | Printed | Shown | Queue | Received | Runners | SignInStatus | Accounts | Machines | Matrix | Appearance | Takeover | Event | Writing | Maps | MapChanged | TableList | Working | Dismissed | Error | Overview | Alert | MeetingChanged | BotActs;
+		type Message = Hello | Changed | Deleted | Usage | Context | Voice | Located | Printed | Shown | Queue | Received | Runners | SignInStatus | Accounts | Machines | Matrix | Appearance | Takeover | Event | Writing | Maps | MapChanged | TableList | Working | Dismissed | Error | Overview | Alert | MeetingChanged | BotActs | DiscordChanged;
 	}
 	namespace FromClient {
 		/** The user has the commands the running turn waits for go on in the background, and what waits for the turn go to it. */

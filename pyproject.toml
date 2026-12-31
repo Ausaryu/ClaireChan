@@ -77,8 +77,9 @@ hub = [
 	"sherpa-onnx>=1.13",
 	"soundfile",
 	"uvicorn",
+	{ include-group = "discord" },
 ]
-# Her Discord tools, off until the user turns them on, which the app runs without
+# The user's Discord bot, off until they turn it on, which the app of the PC runs without
 discord = ["discord.py>=2.7.1"]
 # The transcription of a Discord voice channel: PyNaCl opens the transport, and davey the end-to-end encryption (DAVE)
 discord-voice = [

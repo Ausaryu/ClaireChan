@@ -238,12 +238,16 @@ class Error(ToClient, tag="error"):
 	conversation: str | msgspec.UnsetType = msgspec.UNSET
 
 
+class DiscordChanged(ToClient, tag="discord_changed"):
+	""" Something the page shows of the Discord bot of the hub changed, which it then asks again. """
+
+
 # Constants
 Message = (
 	Hello | Changed | to_runner.Deleted | Usage | Context | Voice | to_hub.Located | shell_asks.Printed | shell_asks.Shown
 	| Queue | Received | Runners | to_hub.SignInStatus
 	| Accounts | Machines | Matrix | Appearance | Takeover | Event | Writing | Maps | MapChanged | TableList | Working | Dismissed
-	| Error | Overview | Alert | MeetingChanged | to_hub.BotActs
+	| Error | Overview | Alert | MeetingChanged | to_hub.BotActs | DiscordChanged
 )
 """ Every message of the hub to a client. """
 type Fields = dict[str, object]

@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 from clairechan.app.sessions.session import Session
 from clairechan.claude_code import Choice, resume
 from clairechan.conversations.registry import Conversation
-from clairechan.hub_protocol import to_runner
+from clairechan.hub_protocol import to_hub, to_runner
 from clairechan.hub_protocol.connection import images_of
 from clairechan.hub_protocol.events import echoes, with_pictures
 from clairechan.hub_protocol.receipts import Taken, Untaken
@@ -24,7 +24,9 @@ LOG: logging.Logger = logging.getLogger("clairechan")
 def take_prompt(bridge: HubBridge, message: to_runner.Prompt) -> None:
 	""" Gives a prompt to its session, unless it did already, and the hub its receipt, or why the session does not have it. """
 	account = message.account if message.session else ""
-	conversation = bridge.core.registry.adopt(message.conversation, message.title, message.session, message.cwd, account)
+	conversation = bridge.core.registry.adopt(
+		message.conversation, message.title, message.session, message.cwd, account, post_of(bridge, message.conversation),
+	)
 	receipt: Taken | Untaken = Taken(prompts=[message.id])
 	if message.id and message.id in conversation.taken:
 		receipt = receipts([conversation], message.id)
@@ -38,6 +40,20 @@ def take_prompt(bridge: HubBridge, message: to_runner.Prompt) -> None:
 	# A hub of an older version names no prompt, and expects no receipt
 	if message.id:
 		bridge.link.send(receipt)
+
+
+def post_of(bridge: HubBridge, conversation_id: str) -> int:
+	""" The Discord post a conversation of the hub answers in, 0 for none: known before its session starts, which must be guarded. """
+	return int(entry.post or 0) if (entry := bridge.known.get(conversation_id)) else 0
+
+
+def adopted(conversation: Conversation) -> to_hub.Adopt:
+	""" What the hub is told of a conversation the PC started by itself. """
+	if conversation.post:
+		return to_hub.Adopt(
+			conversation=conversation.id, title=conversation.title, runs=conversation.choice, post=str(conversation.post),
+		)
+	return to_hub.Adopt(conversation=conversation.id, title=conversation.title)
 
 
 def give(bridge: HubBridge, conversation: Conversation, message: to_runner.Prompt) -> None:

@@ -29,6 +29,7 @@ from clairechan.hub import (
 	to_client,
 	voice,
 )
+from clairechan.hub.discord import tools as discord_tools
 from clairechan.hub.meetings import from_pc
 from clairechan.hub.round_table import binned, course
 from clairechan.hub.store import Conversation, Device
@@ -227,6 +228,7 @@ async def on_event(hub: Hub, runner: str, conversation_id: str, event: to_hub.Ev
 	await course.follow(hub, conversation.id, {"kind": kind} | told)
 	await shells.follow(hub, runner, conversation.id, event)
 	await plugins.follow(hub, conversation.id, event)
+	await discord_tools.follow(hub.discord, conversation.id, event)
 
 
 async def on_context(hub: Hub, conversation_id: str, event: to_hub.Context) -> None:

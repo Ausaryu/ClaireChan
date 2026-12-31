@@ -8,7 +8,7 @@ from fake_discord import FORUM, GUILD, FakeDiscord
 from stouputils.typing import JsonDict
 from test_discord import IN_GENERAL, ask, ask_for_user, texts, tool, turn_on
 
-from clairechan.face.actions.discord.history import SENDS
+from clairechan.discord_bot.history import SENDS
 
 # Constants
 server = test_discord.server

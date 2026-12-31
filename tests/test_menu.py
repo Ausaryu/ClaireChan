@@ -13,8 +13,8 @@ from waiting import eventually
 from clairechan import i18n
 from clairechan.claude_code import catalog
 from clairechan.config import Config
+from clairechan.discord_bot.history import History, Recipient
 from clairechan.face import menu as menu_module, tray as tray_module
-from clairechan.face.actions.discord.history import History, Recipient
 from clairechan.face.actions.discord.service import SERVICE, State
 from clairechan.face.effects import ACCENT
 from clairechan.face.menu import Menu

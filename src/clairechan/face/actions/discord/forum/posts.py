@@ -1,4 +1,4 @@
-""" How far she is in each post, kept across a restart: what she read, whom she answered and the summary that closed it. """
+""" How far she is in each post, kept across a restart: what she read, what its conversation was given and whom its reply answers. """
 # Imports
 import time
 from pathlib import Path
@@ -19,8 +19,12 @@ class Post(msgspec.Struct, frozen=True):
 	""" The last message she read, answered or not. """
 	turns: int = 0
 	""" Her turns since a human last wrote. """
-	summary: int = 0
-	""" The message that closed the post, which she reads in place of all before it, 0 for none. """
+	given: int = 0
+	""" The last message its conversation was given among those of everyone. """
+	asked: int = 0
+	""" The message the next reply of its conversation answers, 0 before the first one. """
+	closing: bool = False
+	""" Whether a human asked for that reply, which may then close the post. """
 
 
 class Kept(msgspec.Struct, frozen=True):
