@@ -138,14 +138,8 @@ async def answered(service: DiscordService, asked: Tool, machine: str) -> str:
 				room, asked.text, files, number(asked.reply_to) if asked.reply_to else 0, [number(user) for user in asked.ping],
 			)
 			return f"Sent as the message {sent.id} in the room {room.id}."
-		case DiscordEdit(message=message, text=text):
-			found = service.seen().message(number(message))
-			if not found:
-				raise RefusedError("No message has this id.")
-			service.allowed(service.room(found.channel))
-			await service.ask(lambda bot: bot.edit(found, text))
-			await service.changed()
-			return "Changed."
+		case DiscordEdit():
+			return await edit(service, asked)
 		case DiscordNote(user=user, note=note):
 			person = await service.ask(lambda bot: bot.person(number(user)))
 			person.note = cleaned(note, NOTE_CHARS)
@@ -162,6 +156,16 @@ async def answered(service: DiscordService, asked: Tool, machine: str) -> str:
 				service.unplug(place.id)
 			await service.changed()
 			return f"#{place.name} of {place.guild} is {'followed here' if follow else 'followed no more'}."
+
+
+async def edit(service: DiscordService, asked: DiscordEdit) -> str:
+	found = service.seen().message(number(asked.message))
+	if not found:
+		raise RefusedError("No message has this id.")
+	service.allowed(service.room(found.channel))
+	await service.ask(lambda bot: bot.edit(found, asked.text))
+	await service.changed()
+	return "Changed."
 
 
 async def follow(service: DiscordService, conversation: str, event: to_hub.Events) -> None:

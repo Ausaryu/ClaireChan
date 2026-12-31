@@ -47,20 +47,7 @@ def add_discord(app: FastAPI, authorize: Callable[[HTTPConnection, str], Device 
 			return JSONResponse({"error": "unauthorized"}, status_code=401)
 		if hub.discord.kept.now.server:
 			return response(await pages.answer(hub.discord, what))
-
-		request = uuid.uuid4().hex
-		waiting = hub.asked[request] = asyncio.get_running_loop().create_future()
-		try:
-			if not await hub.send_runner("pc", discord.Browse(request, what)):
-				return JSONResponse({"error": "The PC is not connected."}, status_code=503)
-			told = await asyncio.wait_for(waiting, ANSWER_S)
-		except TimeoutError:
-			return JSONResponse({"error": "The PC did not answer."}, status_code=504)
-		finally:
-			del hub.asked[request]
-
-		assert isinstance(told, to_hub.Browsed)
-		return response(told.answer)
+		return await from_pc(hub, what)
 
 	@app.get("/api/discord/rooms")
 	async def rooms(connection: HTTPConnection) -> Response:
@@ -109,6 +96,23 @@ def add_discord(app: FastAPI, authorize: Callable[[HTTPConnection, str], Device 
 			reason = "Nobody has this id." if isinstance(error, KeyError) else str(error)
 			return JSONResponse({"error": reason}, status_code=409, headers=PRIVATE)
 		return Response(msgspec.json.encode(done), media_type="application/json", headers=PRIVATE)
+
+
+async def from_pc(hub: Hub, what: discord.Ask) -> Response:
+	""" What a device gets of what the bot of the PC answers. """
+	request = uuid.uuid4().hex
+	waiting = hub.asked[request] = asyncio.get_running_loop().create_future()
+	try:
+		if not await hub.send_runner("pc", discord.Browse(request, what)):
+			return JSONResponse({"error": "The PC is not connected."}, status_code=503)
+		told = await asyncio.wait_for(waiting, ANSWER_S)
+	except TimeoutError:
+		return JSONResponse({"error": "The PC did not answer."}, status_code=504)
+	finally:
+		del hub.asked[request]
+
+	assert isinstance(told, to_hub.Browsed)
+	return response(told.answer)
 
 
 def response(answer: discord.Answer) -> Response:
