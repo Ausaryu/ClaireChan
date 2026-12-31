@@ -272,7 +272,7 @@ A bot connects from one place at a time: turn off *Discord integration* on the P
 1. Write the token in `~/.local/share/ClaireChan/discord/token`, a file only your user reads (`chmod 600`), or give it to the hub's service as `CLAIRECHAN_DISCORD_TOKEN`.
 2. On the page, press the gear, then **On the server**. The line below tells that the bot is online, or what is missing.
 
-- **You write as the bot** under a conversation it may write in, with 10 files and 10 MB at most.
+- **You write as the bot** under a conversation it may write in, with 10 files of 8 MB in all at most.
 - **A private message waits for you**, with a notification and its count in the list. **Give to Claire** has it, and all that follows, go to a conversation, which answers with the `discord_*` tools.
 - **A channel plugged to Claire** gives her what is said to the bot there, by a mention or an answer to one of its messages: 30 messages an hour at most, and 3 in a row from other bots. A forum is plugged for all its posts, each with a conversation of its own.
 - **The allowlist** is off at first: anyone who shares a server with the bot may talk to Claire. Once on, she hears and writes in private only to the people you allow. What the others write in private is a request that you alone see, to allow, ignore or block. In a plugged channel, the button beside **Unplug** lets everyone there talk to her.
