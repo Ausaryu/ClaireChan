@@ -11,7 +11,7 @@ from typing import Self
 import msgspec
 from PySide6.QtCore import QStandardPaths
 
-from clairechan.config_file import BUBBLE_HEIGHTS, BUBBLE_WIDTHS, Settings, bounded, migrate, with_key
+from clairechan.config_file import BUBBLE_HEIGHTS, BUBBLE_WIDTHS, Settings, bounded, migrate, parse_glossary, with_key
 from clairechan.modules import characters
 from clairechan.paths import APP_DATA, user_variable
 
@@ -143,6 +143,8 @@ class Config:
 	""" Folders where she has Claude Code trust a project before starting a child session in it. """
 	push_to_talk: tuple[int, ...]
 	""" Virtual keys held together to speak to her without the wake phrase, empty for none. """
+	push_to_talk_mutes: tuple[str, ...]
+	""" Applications whose microphone is muted while those keys are held, by a part of their names, on Linux only. """
 	wake_phrase: bool
 	""" Whether she listens for the wake phrase, which `push_to_talk` keys alone replace when it is false. """
 	remote_control: bool
@@ -254,6 +256,7 @@ class Config:
 			fps=file.fps,
 			trusted_folders=tuple(Path(folder) for folder in file.trusted_folders),
 			push_to_talk=file.push_to_talk,
+			push_to_talk_mutes=tuple(filter(None, file.push_to_talk_mutes)),
 			wake_phrase=file.wake_phrase,
 			remote_control=file.remote_control,
 			rtk=file.rtk,
@@ -268,16 +271,6 @@ class Config:
 			minecraft_install=file.minecraft_install.strip(),
 			minecraft_packs=file.minecraft_packs,
 		)
-
-
-def parse_glossary(lines: list[str]) -> dict[str, tuple[str, ...]]:
-	""" The terms of the glossary, each with the ways Whisper misheard it, listed after a colon.
-
-	>>> parse_glossary(["Kubernetes: Cubernetis, Kubernetis", "WireGuard", " "])
-	{'Kubernetes': ('Cubernetis', 'Kubernetis'), 'WireGuard': ()}
-	"""
-	terms = (line.partition(":") for line in lines if line.strip())
-	return {term.strip(): tuple(heard for heard in map(str.strip, mistakes.split(",")) if heard) for term, _, mistakes in terms}
 
 
 def save_setting(key: str, value: str, path: Path = USER_CONFIG) -> None:

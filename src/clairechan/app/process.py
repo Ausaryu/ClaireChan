@@ -6,6 +6,7 @@ import faulthandler
 import logging
 import os
 import signal
+import socket
 import sys
 import threading
 from collections.abc import Callable
@@ -14,7 +15,7 @@ from functools import partial
 from logging.handlers import RotatingFileHandler
 
 import stouputils as stp
-from PySide6.QtCore import QCoreApplication, QFileSystemWatcher, QTimer
+from PySide6.QtCore import QCoreApplication, QFileSystemWatcher, QSocketNotifier, QTimer
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 
 from clairechan import garbage, i18n, parts
@@ -38,6 +39,7 @@ from clairechan.engines.codex_process import account_list
 from clairechan.hub_protocol.settings import HubSettings, read_token
 from clairechan.launcher import READY
 from clairechan.link import PEER, to_face
+from clairechan.linux import muting
 from clairechan.modules import skins
 from clairechan.paths import APP_DATA, CRASH_FILE, LOG_FILE
 from clairechan.runner import wsl
@@ -152,6 +154,23 @@ def report_previous_crash() -> None:
 		LOG.critical("The previous run crashed:\n%s", crash)
 
 
+def quit_when_told(app: QCoreApplication) -> None:
+	""" Has the app quit on SIGTERM, as the end of the user's session sends, closing her sessions:
+	a Claude Code left alone exits by itself, and Remote Control then drops its session from claude.ai's list. """
+	if sys.platform == "win32":
+		return
+	# Qt's event loop runs no Python handler by itself: the signal wakes it through a socket
+	woken, waker = socket.socketpair()
+	for end in (woken, waker):
+		end.settimeout(0)
+	signal.set_wakeup_fd(waker.fileno())
+	# Python runs the handler as the notifier's own begins, which `quit` would leave without its socket
+	signal.signal(signal.SIGTERM, lambda _signal, _frame: QTimer.singleShot(0, app.quit))
+	notifier = QSocketNotifier(woken.fileno(), QSocketNotifier.Type.Read, app)
+	notifier.activated.connect(lambda: woken.recv(64))
+	app.aboutToQuit.connect(lambda: (signal.set_wakeup_fd(-1), notifier.setEnabled(False), waker.close(), woken.close()))
+
+
 def run() -> None:
 	APP_DATA.mkdir(parents=True, exist_ok=True)
 	logging.basicConfig(
@@ -172,6 +191,8 @@ def run() -> None:
 	signal.signal(signal.SIGINT, signal.SIG_DFL)
 
 	app = QCoreApplication(sys.argv)
+	i18n.read_english_dates()
+	quit_when_told(app)
 	garbage.collect_on_qt_thread()
 	# Her headless sessions' engines and the hub link run on it, to the end at quit
 	loop.loop()
@@ -218,18 +239,21 @@ def run() -> None:
 	listener.answered.connect(tell_answered)
 	listener.replied.connect(tell_replied)
 	listener.ears_broken.connect(tell_ears_broken)
-	for close in (core.close, voice.end, face.close, MEETING.close, listener.corrector.close):
+	for close in (core.close, voice.end, face.close, MEETING.close, listener.corrector.close, muting.end):
 		app.aboutToQuit.connect(close)
 
 	watcher = QFileSystemWatcher([str(USER_CONFIG)])
 	saved = QTimer(singleShot=True, interval=SAVED_MS)
 	saved.timeout.connect(partial(core.reload_config, watcher))
 	watcher.fileChanged.connect(saved.start)
-	threading.Thread(target=listener.run, args=(microphone(),), daemon=True).start()
+	# Linux shows that a microphone is open, and a Bluetooth headset plays badly while its own is: hers waits for the keys there
+	needed = (lambda: listener.config.wake_phrase or listener.holding.is_set()) if sys.platform != "win32" else lambda: True
+	threading.Thread(target=listener.run, args=(microphone(needed),), daemon=True).start()
 	threading.Thread(
 		target=push_to_talk.watch,
 		args=(lambda: listener.config.push_to_talk, listener.holding, listener.ctrl_held, listener.press), daemon=True,
 	).start()
+	muting.start(listener.holding, lambda: listener.config.push_to_talk_mutes)
 	# Its waits for the session and Whisper would otherwise freeze the app until they are done
 	threading.Thread(target=report_ready, args=(core.focused(), listener, face), daemon=True).start()
 	# A transcription the last run left unstopped, once Whisper is loaded so it is not loaded twice

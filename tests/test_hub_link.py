@@ -181,13 +181,19 @@ def test_the_pc_answers_where_the_items_dropped_into_the_hubs_page_lie_without_t
 	# File Explorer is asked to select a file that is there, in one string since it does not read the argument quoted whole
 	opened: list[str] = []
 	monkeypatch.setattr(subprocess, "Popen", opened.append)
+	if sys.platform != "win32":
+		def reveal(path: str) -> bool:
+			opened.append(path)
+			return True
+
+		monkeypatch.setattr("clairechan.linux.files.reveal", reveal)
 	shot = tmp_path / "my pictures" / "shot, one.png"
 	shot.parent.mkdir()
 	shot.write_bytes(b"")
 	there, gone = shot.as_posix(), str(tmp_path / "gone.png")
 	for path in (there, gone):
 		asyncio.run(link.handle(decoded({"kind": "reveal", "path": path})))
-	assert opened == [f'explorer.exe /select,"{shot}"']
+	assert opened == [f'explorer.exe /select,"{shot}"' if sys.platform == "win32" else shot]
 	assert [(sent["request"], sent["paths"]) for sent in socket.sent[1:]] == [(there, [there]), (gone, [])]
 	assert relayed == []
 

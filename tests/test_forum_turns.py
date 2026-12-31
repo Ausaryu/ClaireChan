@@ -3,6 +3,7 @@
 import json
 import os
 import tempfile
+import time
 from pathlib import Path
 
 import pytest
@@ -101,6 +102,8 @@ def test_the_end_of_a_sister_the_owner_had_her_start_sends_what_it_made_to_the_p
 	post.turn(owned=True)
 	post.call("mcp__clairechan__child_session", {"brief": f"Write {report}"})
 	post.hook("Stop")
+	# The clock of the files of Linux runs a few milliseconds late
+	time.sleep(0.02)
 	new.touch()
 	secret.parent.mkdir(exist_ok=True)
 	secret.touch()

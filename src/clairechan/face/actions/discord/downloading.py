@@ -4,6 +4,7 @@ import http.client
 import ntpath
 import re
 import shutil
+import sys
 import tempfile
 import time
 import urllib.request
@@ -56,7 +57,10 @@ def saved(file: Attached, link: str, until: float) -> Path:
 	try:
 		path = folder / safe_name(file.name, file.id)
 		# The mark comes first, so that the file is never there without it, and a mode that creates the file would erase it
-		Path(f"{path}:Zone.Identifier").write_text(FROM_THE_INTERNET, encoding="ascii")
+		if sys.platform == "win32":
+			Path(f"{path}:Zone.Identifier").write_text(FROM_THE_INTERNET, encoding="ascii")
+		else:
+			path.touch()
 		fetch(link, path, file.size, until)
 	except BaseException as error:
 		shutil.rmtree(folder, ignore_errors=True)

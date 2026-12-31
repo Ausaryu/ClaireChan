@@ -442,7 +442,8 @@ def test_any_file_is_saved_in_a_folder_of_its_own_marked_as_coming_from_the_inte
 	assert first.parent.parent == tmp_path / "downloads"
 	assert [path.name for path in first.parent.iterdir()] == ["setup.zip"]
 	assert first.read_bytes() == data
-	assert "ZoneId=3" in Path(f"{first}:Zone.Identifier").read_text(encoding="ascii")
+	if sys.platform == "win32":
+		assert "ZoneId=3" in Path(f"{first}:Zone.Identifier").read_text(encoding="ascii")
 
 
 @pytest.mark.parametrize(("told", "limit"), [(4, 100), (20, 100), (10, 5)])

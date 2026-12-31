@@ -3,14 +3,19 @@
 import ctypes
 import os
 import re
-from ctypes import windll, wintypes
+import sys
+from ctypes import wintypes
 from pathlib import Path
 
 from clairechan.config import Config
 from clairechan.i18n import tr
 
 # Constants
-NEVER: frozenset[str] = frozenset({"windowsterminal.exe", "openconsole.exe", "conhost.exe", "cmd.exe", "powershell.exe", "pwsh.exe"})
+NEVER: frozenset[str] = frozenset({
+	"windowsterminal.exe", "openconsole.exe", "conhost.exe", "cmd.exe", "powershell.exe", "pwsh.exe",
+	"gnome-terminal-server.exe", "ptyxis.exe", "ptyxis-agent.exe", "kgx.exe", "konsole.exe", "xterm.exe", "kitty.exe", "alacritty.exe",
+	"foot.exe", "wezterm-gui.exe", "ghostty.exe", "tilix.exe", "terminator.exe", "xfce4-terminal.exe", "warp-terminal.exe",
+})
 """ Terminals, which would give her a shell outside Claude Code's permissions, whatever the config says. """
 SENSITIVE: re.Pattern[str] = re.compile(
 	r"\b(?:send|submit|pay|buy|purchase|checkout|order|confirm|delete|remove|erase|publish|post|transfer|password|sign in|log in"
@@ -50,6 +55,13 @@ def question(task: str, app: str, label: str, name: str) -> str | None:
 
 
 def executable(pid: int) -> str:
+	""" The program of a process as the config names it, ending in `.exe` on Linux too. """
+	if sys.platform != "win32":
+		try:
+			return f"{Path(f'/proc/{pid}/exe').readlink().name.lower().removesuffix('-bin')}.exe"
+		except OSError:
+			return ""
+	from ctypes import windll
 	process = windll.kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid)
 	path = ctypes.create_unicode_buffer(1024)
 	windll.kernel32.QueryFullProcessImageNameW(process, 0, path, ctypes.byref(wintypes.DWORD(len(path))))

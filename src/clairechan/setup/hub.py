@@ -19,7 +19,7 @@ from clairechan.setup import accounts
 
 # Constants
 PAUSED: Path = APP_DATA / "hub.off.toml"
-""" Where the Windows app mode puts the hub's settings aside, read again as defaults when a hub mode comes back. """
+""" Where the App mode puts the hub's settings aside, read again as defaults when a hub mode comes back. """
 TERMINAL_TOKEN: Path = APP_DATA / "terminal.token"
 PRIVATE_NETWORKS: tuple[ipaddress.IPv4Network | ipaddress.IPv6Network, ...] = tuple(
 	ipaddress.ip_network(network) for network in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10", "fc00::/7")
@@ -32,7 +32,7 @@ def pause_hub() -> None:
 	""" Puts the hub's settings aside, keeping them and the tokens for a return to a hub mode. """
 	if SETTINGS.exists():
 		SETTINGS.replace(PAUSED)
-		stp.info(f"Windows app mode: the hub's settings wait in {PAUSED} for a hub mode")
+		stp.info(f"App mode: the hub's settings wait in {PAUSED} for a hub mode")
 
 
 def set_up_server(choices: setup.Choices) -> None:

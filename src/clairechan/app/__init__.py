@@ -6,6 +6,8 @@ That process holds her core (`core.py`), her Claude Code sessions (`sessions/`) 
 # Imports
 import os
 import subprocess
+import sys
+import tempfile
 
 import stouputils as stp
 
@@ -18,8 +20,8 @@ from clairechan.paths import LOG_FILE
 # Constants
 INSTANCE_NAME: str = "ClaireChan"
 """ Local server of the running app: a new one connects to it to have it quit. """
-PIPES: str = "\\\\.\\pipe\\"
-""" Where Windows lists the named pipes, the local server among them, without connecting to them. """
+PIPES: str = "\\\\.\\pipe\\" if sys.platform == "win32" else tempfile.gettempdir()
+""" Where Windows lists the named pipes, and where Qt puts them on Linux, the local server among them, without connecting to them. """
 
 
 # Functions
@@ -33,7 +35,7 @@ def main() -> None:
 	app = subprocess.Popen(
 		[launcher.role_python("Launcher"), "-m", "clairechan.launcher"],
 		stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-		text=True, creationflags=subprocess.CREATE_NO_WINDOW,
+		text=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
 	)
 	assert app.stdout
 	for line in app.stdout:

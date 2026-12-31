@@ -1,5 +1,6 @@
 """ Where the tray menu opens, what a click on it does, and how it closes. """
 # Imports
+import sys
 from pathlib import Path
 
 import pytest
@@ -15,8 +16,9 @@ from clairechan.config import Config
 from clairechan.face import menu as menu_module, tray as tray_module
 from clairechan.face.actions.discord.history import History, Recipient
 from clairechan.face.actions.discord.service import SERVICE, State
+from clairechan.face.effects import ACCENT
 from clairechan.face.menu import Menu
-from clairechan.face.menu.painting import MAX_OPTIONS, option_rects, paint_icon, slider_track
+from clairechan.face.menu.painting import MAX_OPTIONS, MUTED, option_rects, paint_icon, slider_track
 from clairechan.face.menu.rows import Checklist, Choice, Entry, KeyPicker, Row, Slider, Submenu, Switch
 from clairechan.face.tray.discord import DiscordRows
 from clairechan.voice.push_to_talk import KEYS_PER_SLOT
@@ -142,15 +144,23 @@ def test_a_shortcut_of_more_keys_than_the_relay_reads_is_refused_and_asked_for_a
 	menu.record_keys()
 	held.clear()
 	menu.record_keys()
-	assert menu.recording is picker and menu.too_many
+	assert menu.recording is picker and menu.refused
 	assert shortcuts == [] and picker.keys == (0x82,)
 
-	held[:] = range(0x41, 0x41 + KEYS_PER_SLOT)
+	if sys.platform != "win32":
+		held[:] = (0x41, 0x42)
+		menu.record_keys()
+		held.clear()
+		menu.record_keys()
+		assert menu.recording is picker and menu.refused and shortcuts == []
+
+	held[:] = most = (0x10, 0x11, 0x12, 0x41)
+	assert len(most) == KEYS_PER_SLOT
 	menu.record_keys()
 	held.clear()
 	menu.record_keys()
-	assert menu.recording is None and not menu.too_many
-	assert shortcuts == [tuple(range(0x41, 0x41 + KEYS_PER_SLOT))]
+	assert menu.recording is None and not menu.refused
+	assert shortcuts == [most]
 
 
 @pytest.mark.parametrize("hovered", [False, True])
@@ -159,7 +169,8 @@ def test_the_discord_logo_stays_black_under_the_cursor_as_its_brand_asks(app: QA
 	image.fill(Qt.GlobalColor.transparent)
 	painter = QPainter(image)
 	painter.scale(10, 10)
-	paint_icon(painter, QRectF(0, 0, 24, 24), "discord.svg", hovered=hovered)
+	painter.setPen(ACCENT if hovered else MUTED)
+	paint_icon(painter, "discord.svg", QRectF(0, 0, 24, 24), 11)
 	painter.end()
 
 	# Its forehead, between the eyes

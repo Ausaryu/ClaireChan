@@ -12,7 +12,6 @@ import pyte
 import stouputils as stp
 from PySide6.QtCore import Qt, QTimer, Signal, SignalInstance
 from stouputils.typing import JsonDict
-from winpty import PtyProcess
 
 from clairechan.app.sessions import session
 from clairechan.app.sessions.prompt import REMOTE_PROMPT
@@ -23,6 +22,7 @@ from clairechan.app.sessions.remote.typed_into import TypedSession
 from clairechan.app.sessions.remote.workers import work
 from clairechan.claude_code import effort, environment, hooks, stream, terminal
 from clairechan.claude_code.displayed import Texts
+from clairechan.claude_code.pty import Terminal, release, spawn
 from clairechan.conversations.accounts import Account
 from clairechan.conversations.permission import answered
 from clairechan.conversations.registry import folder_of
@@ -72,8 +72,8 @@ class RemoteSession(TypedSession):
 		self.blocked.connect(self.on_blocked, Qt.ConnectionType.UniqueConnection)
 		self.started.clear()
 		self.conversation.named = terminal.session_name(self.conversation.title)
-		argv = [*terminal.UTF8, *session.COMMAND, "--remote-control", self.conversation.named, *options]
-		self.pty = PtyProcess.spawn(argv, cwd=str(folder), env=variables, dimensions=(ROWS, COLUMNS))
+		argv = [*session.COMMAND, "--remote-control", self.conversation.named, *options]
+		self.pty = spawn(argv, variables, ROWS, COLUMNS, str(folder))
 		terminal.lower_priority(self.pty.pid)
 		self.screen = terminal.Screen(COLUMNS, ROWS)
 		work(self, partial(self.read_output, self.pty, self.screen), "terminal")
@@ -83,7 +83,7 @@ class RemoteSession(TypedSession):
 	def hook_timeouts(self) -> dict[str, float]:
 		return {hooks.PERMISSION_REQUEST: (self.permission_wait_s or ENDLESS_S) + MARGIN_S}
 
-	def read_output(self, pty: PtyProcess, screen: pyte.Screen) -> None:
+	def read_output(self, pty: Terminal, screen: pyte.Screen) -> None:
 		""" Renders the terminal's output, read continuously so the session never blocks on a full pipe, and posts what it shows
 		to the Qt thread, which owns the session. It closes the terminal's two sockets once Claude Code ended. """
 		output_stream = pyte.Stream(screen)
@@ -116,23 +116,21 @@ class RemoteSession(TypedSession):
 
 			self.ended.emit(pty)
 		finally:
-			# pywinpty's close() does nothing once isalive() saw the end, which leaves its sockets to the garbage collector
-			pty.closed = False
-			pty.close(force=True)
+			release(pty)
 
-	def on_linked(self, pty: PtyProcess, url: str) -> None:
+	def on_linked(self, pty: Terminal, url: str) -> None:
 		""" Claude Code started, unless that one was replaced by the one a restart started since. """
 		if pty is self.pty:
 			self.link = self.conversation.link = url
 			self.started.set()
 			self.expect_turn()
 
-	def on_ended(self, pty: PtyProcess) -> None:
+	def on_ended(self, pty: Terminal) -> None:
 		""" A death, unless the app closed that Claude Code or the one a restart started since replaced it. """
 		if pty is self.pty and pty is not self.closed:
 			self.happened.emit(self, to_hub.Died())
 
-	def on_blocked(self, pty: PtyProcess, call: tuple[str, str]) -> None:
+	def on_blocked(self, pty: Terminal, call: tuple[str, str]) -> None:
 		""" Asks the user about a blocked call, which no hook tells, so that only the hub can show it to another device. """
 		if pty is not self.pty or not self.hub_listens or (call == self.blocked_call and self.blocked_request in self.requests):
 			return
@@ -142,7 +140,7 @@ class RemoteSession(TypedSession):
 		self.happened.emit(self, stream.Asked(self.blocked_request, "Bash", tool_input))
 		self.happened.emit(self, asked_of(self.blocked_request, "Bash", tool_input))
 
-	def check_started(self, pty: PtyProcess) -> None:
+	def check_started(self, pty: Terminal) -> None:
 		if pty is self.pty and pty is not self.closed and not self.started.is_set():
 			self.stuck.emit(self, terminal.bottom(self.text()))
 

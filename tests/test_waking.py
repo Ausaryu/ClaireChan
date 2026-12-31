@@ -101,7 +101,7 @@ def test_two_closed_conversations_that_answer_one_another_wake_each_other_once(
 def test_a_session_keeps_the_name_and_the_page_the_others_write_to(
 	app: QApplication, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, session_files: None,
 ) -> None:
-	monkeypatch.setattr(remote_module, "PtyProcess", FakePty)
+	monkeypatch.setattr(remote_module, "spawn", FakePty.spawn)
 	core, _peer = started_core(tmp_path, monkeypatch)
 	core.engine = RemoteSession
 	core.listener.config = replace(core.listener.config, rtk=False)

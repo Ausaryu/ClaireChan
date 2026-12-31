@@ -1,7 +1,17 @@
 """ Plays `claude --remote-control` in a real pseudo-terminal for the tests: shows the address of the session,
 then a prompt box, over which it echoes each line typed into it. """
 # Imports
-import msvcrt
+import sys
+
+if sys.platform == "win32":
+	from msvcrt import getwch
+else:
+	import tty
+
+	tty.setcbreak(sys.stdin.fileno())
+
+	def getwch() -> str:
+		return sys.stdin.read(1).replace("\n", "\r")
 
 
 # Functions
@@ -10,7 +20,7 @@ def main() -> None:
 	typed = ""
 	while True:
 		print(f"\x1b[3H{chr(0x2500) * 9}\n\x1b[K> {typed}", end="", flush=True)
-		match msvcrt.getwch():
+		match getwch():
 			case "\r":
 				print(f"\x1b[2HTyped: {typed}", end="")
 				typed = ""

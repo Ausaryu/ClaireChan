@@ -1,7 +1,13 @@
 """ Whether the user is there: their last input, the window in front and a full screen application. """
 # Imports
 import ctypes
-from ctypes import windll, wintypes
+import sys
+from ctypes import wintypes
+
+if sys.platform == "win32":
+	from ctypes import windll
+else:
+	from clairechan.linux import presence, x11
 
 # Constants
 GWL_STYLE: int = -16
@@ -24,6 +30,8 @@ class Screen(ctypes.Structure):
 # Functions
 def idle_s() -> float:
 	""" Seconds since the user last pressed a key or moved the mouse. """
+	if sys.platform != "win32":
+		return presence.idle_s()
 	last = LastInput(ctypes.sizeof(LastInput))
 	windll.user32.GetLastInputInfo(ctypes.byref(last))
 	return (windll.kernel32.GetTickCount() - last.ticks) % 2**32 / 1000
@@ -38,6 +46,8 @@ def window_pid(handle: int) -> int:
 def full_screen() -> bool:
 	""" Whether the window in front is a full screen game, video or presentation.
 	`SHQueryUserNotificationState` is not asked, as it may go on telling of one that ended. """
+	if sys.platform != "win32":
+		return x11.full_screen()
 	front = windll.user32.GetForegroundWindow()
 	return window_pid(front) != window_pid(windll.user32.GetShellWindow()) and fills_screen(front)
 

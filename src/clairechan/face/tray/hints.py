@@ -1,4 +1,7 @@
 """ What each row of the tray menu does, told as the cursor stays on it. """
+# Imports
+from clairechan.face.tray.startup import START_LABEL
+
 # Constants
 HINTS: dict[str, str] = {
 	"Open the session": "Opens the conversation your voice talks to.",
@@ -33,8 +36,8 @@ HINTS: dict[str, str] = {
 		"on the PC and in the web app, before it is sent. Takes a little of your plan's usage.",
 	"Correct dictation": "Experimental. Claude Haiku fixes the glossary's words Whisper misheard in what Ctrl held with "
 		"the push to talk keys types, then typed a sentence at a time. Takes a little of your plan's usage.",
-	"Microphones": "What a meeting transcription records. Default: the one of Windows.",
-	"Speakers": "What a meeting transcription records. Default: the one of Windows.",
+	"Microphones": "What a meeting transcription records. Default: the one of the system.",
+	"Speakers": "What a meeting transcription records. Default: the one of the system.",
 	"Name the voices": "Experimental. After a meeting, writes a copy that tells the voices apart.",
 	"Close key": "Keys that do what the cross of her bubble does, from any window.",
 	"On click": "What a click on her does.",
@@ -49,7 +52,7 @@ HINTS: dict[str, str] = {
 	"Open the config": "Opens config.toml, which holds every setting.",
 	"View the log": "Opens her log, to see what went wrong.",
 	"Open the folder": "Opens the folder of her settings and data.",
-	"Start with Windows": "Starts her when you sign in.",
+	START_LABEL: "Starts her when you sign in.",
 }
 """ What each row of the menu says as the cursor stays on it, by its label. """
 

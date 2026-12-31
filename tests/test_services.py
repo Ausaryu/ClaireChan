@@ -25,11 +25,13 @@ from clairechan.face.actions.agents.ending import Ending
 from clairechan.face.actions.desktop import programs
 from clairechan.face.actions.everyday import alarms, weather
 from clairechan.face.actions.everyday.alarms import ALARMS
-from clairechan.face.actions.hidden import apps as hidden_apps
 from clairechan.face.actions.report import Picture
 from clairechan.face.actions.session import claude
 from clairechan.hub_protocol.receipts import Taken, Untaken
 from clairechan.link import to_core, to_face
+
+if sys.platform == "win32":
+	from clairechan.face.actions.hidden import apps as hidden_apps
 
 
 # Functions
@@ -96,6 +98,7 @@ def test_the_weather_of_a_city_is_told_in_words(monkeypatch: pytest.MonkeyPatch)
 	)
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="the shortcuts of the Start menu")
 def test_a_program_is_found_by_part_of_its_shortcut_name_closest_first(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
 	for name in ("Discord Canary.lnk", "Discord.lnk", "Steam.lnk"):
 		(tmp_path / name).touch()

@@ -1,9 +1,10 @@
-""" The fixtures of the PC app, which `conftest.py` loads on Windows only: its windows, her place on screen and her chimes.
+""" The fixtures of the PC app, which `conftest.py` loads where its packages are: its windows, her place on screen and her chimes.
 
 The helpers that drive her assistant are here too: its permission requests, the commands it sends and her voice. """
 # Imports
 import itertools
 import subprocess
+import sys
 import threading
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -32,9 +33,21 @@ from clairechan.voice.speech import Voice
 # Constants
 NUMBERS = itertools.count(1)
 """ The numbers the core gives the requests: never twice. """
+WINDOWS_ONLY: tuple[str, ...] = (
+	"desktop/elements.py", "desktop/service.py", "actions/hidden/*.py", "voice/core_audio.py",
+	"tests/editor.py", "tests/test_desktop.py", "tests/test_hidden_apps.py", "tests/test_minecraft.py", "tests/test_push_to_talk.py",
+)
+""" UI Automation, hidden desktops, Core Audio and the relay of the keys, whose modules load nowhere else. """
+LINUX_ONLY: tuple[str, ...] = ("clairechan/linux/*.py", "desktop/accessibility.py", "tests/test_linux.py")
+""" The desktop's portals and the devices of the kernel. """
 
 
 # Functions
+def pytest_ignore_collect(collection_path: Path) -> bool | None:
+	""" Leaves out the modules and the tests of the other system, which it cannot load. """
+	return any(map(collection_path.match, LINUX_ONLY if sys.platform == "win32" else WINDOWS_ONLY)) or None
+
+
 @pytest.fixture(autouse=True)
 def overlay_settings(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
 	""" Her place on screen kept in a file of the test: in the user's registry, a test resizing her would move her real place. """

@@ -8,6 +8,7 @@ import json
 import logging
 import os
 import subprocess
+import sys
 import threading
 import time
 from pathlib import Path
@@ -65,7 +66,8 @@ class Face(QObject):
 		self.process = subprocess.Popen(
 			[launcher.role_python("Face"), "-m", "clairechan.face", self.server.serverName()],
 			stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
-			text=True, encoding="utf-8", errors="replace", creationflags=subprocess.CREATE_NO_WINDOW,
+			text=True, encoding="utf-8", errors="replace", env=face_environment(),
+			creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
 		)
 		threading.Thread(target=self.relay_log, args=(self.process,), daemon=True).start()
 		self.late.start()
@@ -131,6 +133,11 @@ class Face(QObject):
 
 
 # Functions
+def face_environment() -> dict[str, str]:
+	""" Her windows go through XWayland on Linux: Wayland lets none choose its place nor stay above the others. """
+	return dict(os.environ) if sys.platform == "win32" else {"QT_QPA_PLATFORM": "xcb"} | os.environ
+
+
 def restart(change: str) -> None:
 	""" Quits for the launcher to start the app again on its changed code. """
 	print(CHANGED + change, flush=True)

@@ -2,6 +2,7 @@
 # Imports
 import ctypes
 import logging
+import sys
 import threading
 import time
 from collections import defaultdict
@@ -101,6 +102,8 @@ def note_forever() -> None:
 
 def processes() -> dict[int, Process]:
 	""" Every process but the idle one, which stands for the processor at rest. """
+	if sys.platform != "win32":
+		return {process.pid: read for process in psutil.process_iter() if (read := read_process(process))}
 	needed = wintypes.ULONG()
 	query = ctypes.WinDLL("ntdll").NtQuerySystemInformation
 	query(PROCESSES, None, 0, ctypes.byref(needed))
@@ -121,9 +124,19 @@ def processes() -> dict[int, Process]:
 		offset += entry.Next
 
 
+def read_process(process: psutil.Process) -> Process | None:
+	try:
+		with process.oneshot():
+			times = process.cpu_times()
+			born = int(process.create_time() * TICKS)
+			return Process(process.name(), process.ppid(), born, times.user + times.system, process.memory_info().rss)
+	except psutil.Error:
+		return None
+
+
 def heaviest(before: dict[int, Process], now: dict[int, Process], elapsed: float) -> list[Share]:
 	""" The programs that took the most of the computer, processor and memory counted alike, over the `elapsed` seconds. """
-	sessions = {pid: session_of(pid) for pid, process in now.items() if process.name == "claude.exe"}
+	sessions = {pid: session_of(pid) for pid, process in now.items() if process.name in ("claude.exe", "claude")}
 	left = {pid: started_by(pid) for pid in now if pid not in sessions and parent_of(pid, now) is None}
 	if any(left.values()):
 		names = names_by_session()

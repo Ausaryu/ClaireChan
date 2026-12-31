@@ -1,11 +1,11 @@
 """ Her avatar, pill and tray icon, wired to what they act on. """
 # Imports
 import ctypes
-from ctypes import windll
+import sys
 from dataclasses import replace
 
 import stouputils as stp
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QGuiApplication, QIcon
 from PySide6.QtWidgets import QWidget
 
@@ -208,6 +208,11 @@ class Windows:
 
 # Functions
 def set_clicks_through(window: QWidget, *, through: bool) -> None:
+	if sys.platform != "win32":
+		if (handle := window.windowHandle()) and bool(handle.flags() & Qt.WindowType.WindowTransparentForInput) != through:
+			handle.setFlag(Qt.WindowType.WindowTransparentForInput, on=through)
+		return
+	from ctypes import windll
 	hwnd = int(window.winId())
 	style: int = windll.user32.GetWindowLongW(hwnd, GWL_EXSTYLE)
 	wanted = style | WS_EX_TRANSPARENT if through else style & ~WS_EX_TRANSPARENT

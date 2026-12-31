@@ -3,8 +3,15 @@
 Discord is read through the accessibility tree, never through its API with the account's token, which Discord forbids to automate.
 """
 # Imports
+import sys
+
 from clairechan.face.actions.base import Action, Group, Parameter
-from clairechan.face.actions.desktop import programs, service as desktop
+from clairechan.face.actions.desktop import programs
+
+if sys.platform == "win32":
+	from clairechan.face.actions.desktop import service as desktop
+else:
+	from clairechan.face.actions.desktop import accessibility as desktop
 
 # Constants
 WINDOW: Parameter = Parameter(
@@ -34,42 +41,6 @@ ACTIONS: list[Action] = [
 		threaded=True,
 	),
 	Action(
-		name="look_window",
-		description="Shows you a window as a picture, even behind others, when read_window does not tell enough.",
-		run=lambda arguments: desktop.look_window(arguments["window"] or ""),
-		parameters={"window": WINDOW},
-		threaded=True,
-	),
-	Action(
-		name="read_element",
-		description="The whole text of an element, such as a field, which read_window cuts at 200 letters.",
-		run=lambda arguments: desktop.read_element(arguments["element"] or ""),
-		parameters={"element": ELEMENT},
-		threaded=True,
-	),
-	Action(
-		name="scroll",
-		description="Scrolls a page by most of the window's height and lists what that shows, "
-		"as read_window only lists what is on screen.",
-		run=lambda arguments: desktop.scroll(arguments["element"] or "", arguments["direction"] or ""),
-		parameters={
-			"element": Parameter(
-				"The number of an element in the column to scroll: its last one listed to go down, its first one to go up.",
-				kind="integer", required=True,
-			),
-			"direction": Parameter("Where to go.", choices=("down", "up"), required=True),
-		},
-		threaded=True,
-	),
-	Action(
-		name="open_page",
-		description="Opens a web address in a new tab of the user's Firefox, and lists the page as read_window does. "
-		"The user is asked as for press.",
-		run=lambda arguments: desktop.open_page(arguments["address"] or ""),
-		parameters={"address": Parameter("The whole address, starting with https://.", required=True)},
-		threaded=True,
-	),
-	Action(
 		name="press",
 		description="Presses a button, link, tab or check box of a window, without a mouse, and lists what it changed there, "
 		"so do not read the window again. "
@@ -87,4 +58,44 @@ ACTIONS: list[Action] = [
 		threaded=True,
 	),
 ]
+if sys.platform == "win32":
+	# Wayland draws a window for no other program, and AT-SPI scrolls no page
+	ACTIONS.extend([
+		Action(
+			name="look_window",
+			description="Shows you a window as a picture, even behind others, when read_window does not tell enough.",
+			run=lambda arguments: desktop.look_window(arguments["window"] or ""),
+			parameters={"window": WINDOW},
+			threaded=True,
+		),
+		Action(
+			name="read_element",
+			description="The whole text of an element, such as a field, which read_window cuts at 200 letters.",
+			run=lambda arguments: desktop.read_element(arguments["element"] or ""),
+			parameters={"element": ELEMENT},
+			threaded=True,
+		),
+		Action(
+			name="scroll",
+			description="Scrolls a page by most of the window's height and lists what that shows, "
+			"as read_window only lists what is on screen.",
+			run=lambda arguments: desktop.scroll(arguments["element"] or "", arguments["direction"] or ""),
+			parameters={
+				"element": Parameter(
+					"The number of an element in the column to scroll: its last one listed to go down, its first one to go up.",
+					kind="integer", required=True,
+				),
+				"direction": Parameter("Where to go.", choices=("down", "up"), required=True),
+			},
+			threaded=True,
+		),
+		Action(
+			name="open_page",
+			description="Opens a web address in a new tab of the user's Firefox, and lists the page as read_window does. "
+			"The user is asked as for press.",
+			run=lambda arguments: desktop.open_page(arguments["address"] or ""),
+			parameters={"address": Parameter("The whole address, starting with https://.", required=True)},
+			threaded=True,
+		),
+	])
 

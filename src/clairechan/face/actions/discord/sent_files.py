@@ -2,6 +2,7 @@
 # Imports
 import os
 import re
+import sys
 from pathlib import Path
 
 import msgspec
@@ -14,8 +15,11 @@ from clairechan.paths import APP_DATA, CAPTURES
 FILES: int = 10
 FILES_BYTES: int = 8 * 1024 * 1024
 """ The most the files of a message weigh together, under the limit of a server without boosts. """
-PLAIN_PATH: re.Pattern[str] = re.compile(r"[A-Za-z]:[\\/][^:*?\"<>|]+")
-""" A file of a drive of this PC: neither a network share, to which Windows would sign in, nor a device, nor a hidden stream. """
+PLAIN_PATH: re.Pattern[str] = re.compile(
+	r"[A-Za-z]:[\\/][^:*?\"<>|]+" if sys.platform == "win32" else r"/(?!/|(?:proc|sys|dev|run|etc|root)(?:/|$)).+",
+)
+""" A file of a drive of this PC: neither a network share, to which Windows would sign in, nor a device, nor a hidden stream.
+On Linux, nor what tells of the system and its processes, whose environment holds the tokens. """
 PRIVATE_NAME: re.Pattern[str] = re.compile(
 	r"\.(?:env|envrc|npmrc|pypirc|netrc|git-credentials)(?:\..*)?|\.(?:ssh|gnupg|aws|azure|kube|docker|git|claude.*|codex.*)"
 	r"|id_(?:rsa|dsa|ecdsa|ed25519).*|.*\.(?:env|pem|key|pfx|p12|ppk|kdbx|jks|keystore|ovpn|rdp)|.*(?:credential|secret|password|passwd).*",
@@ -72,14 +76,20 @@ def sendable(text: str) -> Path:
 	if os.path.normcase(path) != os.path.normcase(os.path.normpath(text)):
 		raise RefusedError(tr(f"{text} leads to {path}: give that path.", f"{text} mène à {path} : donne ce chemin."))
 
-	programs = Path.home() / "AppData"
-	hidden = path.is_relative_to(programs) and not path.is_relative_to(programs / "Local" / "Temp")
 	# A picture the user pasted to her is theirs to send, though it lies in her folder
 	pasted = path.parent == CAPTURES.resolve() and path.name.startswith("pasted-")
-	if not pasted and (hidden or path.is_relative_to(APP_DATA) or any(PRIVATE_NAME.fullmatch(part) for part in path.parts)):
+	if not pasted and (of_programs(path) or path.is_relative_to(APP_DATA) or any(PRIVATE_NAME.fullmatch(part) for part in path.parts)):
 		raise RefusedError(tr(
 			f"{path} may hold passwords or keys, so it is never sent.",
 			f"{path} peut contenir des mots de passe ou des clés, il n'est jamais envoyé.",
 		))
 	return path
+
+
+def of_programs(path: Path) -> bool:
+	""" Whether it lies where the programs of the user keep their data: `AppData`, or a hidden folder of their home on Linux. """
+	home = Path.home()
+	if sys.platform == "win32":
+		return path.is_relative_to(home / "AppData") and not path.is_relative_to(home / "AppData" / "Local" / "Temp")
+	return path.is_relative_to(home) and any(part.startswith(".") for part in path.relative_to(home).parts)
 

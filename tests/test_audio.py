@@ -1,7 +1,7 @@
 """ The microphone and speaker streams, opened again when they stall or fail. """
 # Imports
 import itertools
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import Self
 
 import numpy as np
@@ -71,6 +71,29 @@ def test_a_device_that_keeps_failing_still_gives_frames_so_a_stopped_meeting_end
 	monkeypatch.setattr(audio.time, "sleep", rest)
 	device = Recorded([Stream([], fails=True)] * 3)
 	assert levels(device, 3) == [0.0] * 3
+
+
+def test_a_microphone_is_open_only_while_it_is_wanted(monkeypatch: pytest.MonkeyPatch) -> None:
+	opened: list[str] = []
+
+	class Stream:
+		def __init__(self, *, callback: Callable[..., None], **_options: object) -> None:
+			callback(np.ones((audio.FRAME, 1), dtype=np.float32), audio.FRAME, None, None)
+
+		def __enter__(self) -> None:
+			opened.append("open")
+
+		def __exit__(self, *_error: object) -> None:
+			opened.append("closed")
+
+	monkeypatch.setattr(audio.sd, "InputStream", Stream)
+	wanted = [False]
+	frames = audio.microphone(lambda: wanted[0])
+	assert not next(frames).any() and opened == []
+	wanted[0] = True
+	assert next(frames).all() and opened == ["open"]
+	wanted[0] = False
+	assert not next(frames).any() and opened == ["open", "closed"]
 
 
 def test_a_muted_microphone_is_warned_about_once_per_silence(caplog: pytest.LogCaptureFixture) -> None:

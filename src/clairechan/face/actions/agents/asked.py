@@ -109,5 +109,5 @@ def lower_priority(child_id: str) -> None:
 		if any(Path(session).stem.startswith(child_id) for session in sessions):
 			# One that ended meanwhile must not keep the child it belonged to from being watched
 			with suppress(psutil.NoSuchProcess):
-				process.nice(psutil.IDLE_PRIORITY_CLASS)
+				process.nice(getattr(psutil, "IDLE_PRIORITY_CLASS", 19))
 
