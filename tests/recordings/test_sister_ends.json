@@ -1,0 +1,8 @@
+{
+	"test_a_chatgpt_parent_which_reads_no_note_is_woken": [
+		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, owed: str, parent: str, peers: bool, pending: str, picked: str, post: number, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}, {account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, owed: str, parent: str, peers: bool, pending: str, picked: str, post: number, reviewer: str, session: str, taken: {}, title: str, unanswered: [str], updated: number}], focused: str}"
+	],
+	"test_the_end_of_a_sister_wakes_its_parent_alone_and_nobody_once_it_is_gone": [
+		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, owed: str, parent: str, peers: bool, pending: str, picked: str, post: number, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}, {account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, owed: str, parent: str, peers: bool, pending: str, picked: str, post: number, reviewer: str, session: str, taken: {}, title: str, unanswered: [str], updated: number}], focused: str}"
+	]
+}

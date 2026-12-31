@@ -268,6 +268,11 @@ def tool_decision(decision: Literal["allow", "ask", "deny"], reason: str, tool_i
 	return json.dumps({"hookSpecificOutput": output}).encode()
 
 
+def prompt_context(text: str) -> bytes:
+	""" The reply to a `UserPromptSubmit` hook that has the model read `text` beside the prompt, which stays as it is. """
+	return json.dumps({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": text}}).encode()
+
+
 def permission_decision(*, allowed: bool | None, reason: str, tool_input: JsonDict) -> bytes:
 	""" The reply to a `PermissionRequest` hook: the user's decision, or nothing so that Claude Code's own dialog stays as it is.
 	An allowed tool runs with `tool_input`, which carries the answers to a question.

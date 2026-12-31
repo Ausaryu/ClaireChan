@@ -21,7 +21,7 @@ from waiting import WAIT_S
 
 import clairechan.config
 from clairechan import i18n, loopback, matrix, modules
-from clairechan.app.sessions import session
+from clairechan.app.sessions import session, sister_notes
 from clairechan.app.sessions.stream import StreamSession
 from clairechan.claude_code import catalog, hooks, mcp_servers, stream, trust, typist, updates
 from clairechan.config import DEFAULTS, Config
@@ -175,6 +175,12 @@ def own_payloads(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
 	""" The formats last seen of Claude Code in files of the test, so that its payloads never tell the running app that one broke. """
 	monkeypatch.setattr(hooks, "SEEN", tmp_path / "user" / "payloads_seen.json")
 	monkeypatch.setattr(stream, "SEEN", tmp_path / "user" / "lines_seen.json")
+
+
+@pytest.fixture(autouse=True)
+def own_conversation_notes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+	""" What the conversations have not learned of their sister sessions, in a file of the test. """
+	monkeypatch.setattr(sister_notes, "NOTES", tmp_path / "conversation_notes.json")
 
 
 @pytest.fixture

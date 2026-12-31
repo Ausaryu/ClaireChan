@@ -15,6 +15,7 @@ from waiting import eventually
 from clairechan.app.sessions.forum_turns import ForumTurns
 from clairechan.app.sessions.hook_server import reply
 from clairechan.app.sessions.notes import Notes
+from clairechan.app.sessions.sister_notes import SisterNotes
 from clairechan.app.sessions.stream import StreamSession
 from clairechan.app.sessions.user_turns import UserTurns
 from clairechan.claude_code import hooks
@@ -52,7 +53,7 @@ class Turn:
 
 	def hook(self, name: str, **fields: object) -> None:
 		given = body(name, transcript_path=str(self.transcript), **fields)
-		reply(self.server.received, "c1", given, UserTurns(), never_ask, StreamSession, ForumTurns())
+		reply(self.server.received, "c1", given, UserTurns(), never_ask, StreamSession, ForumTurns(), SisterNotes())
 
 	def call(self, use: str, **fields: object) -> None:
 		self.hook("PreToolUse", tool_name="Bash", tool_input={}, tool_use_id=use, **fields)

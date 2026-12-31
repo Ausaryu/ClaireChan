@@ -53,6 +53,13 @@ class Type(ToCore, tag="type"):
 	origin: str
 
 
+class SisterEnded(ToCore, tag="sister_ended"):
+	""" A Claude sister session ended: `text` is for the conversation `parent`, which started it, and `wake` starts a turn of it. """
+	parent: str
+	text: str
+	wake: bool
+
+
 class ConfirmModel(ToCore, tag="confirm_model"):
 	conversation: str
 	model: str
@@ -193,7 +200,7 @@ class RestartApp(ToCore, tag="restart_app"):
 Message = (
 	Hello | Tools | Type | ConfirmModel | RestartSession | Interrupt | OpenSession | Compact | Converse | Say | Hush | Volume | Asking
 	| Cancel | Verdict | Meeting | Recording | Child | ChildRefused | Taken | Untaken | AgentsLogged | BotActs | Free | Quit
-	| RestartApp | ForumTurn | ForumTaint
+	| RestartApp | ForumTurn | ForumTaint | SisterEnded
 )
 """ Every message the core reads. """
 DECODER: msgspec.json.Decoder[Message | Reply] = msgspec.json.Decoder(Message | Reply)

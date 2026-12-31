@@ -16,6 +16,7 @@ from stouputils.typing import JsonDict
 from clairechan.app.sessions.forum_turns import PREFIX, ForumTurns, Ruling
 from clairechan.app.sessions.notes import Notes, Turn
 from clairechan.app.sessions.session import Session
+from clairechan.app.sessions.sister_notes import SisterNotes
 from clairechan.app.sessions.user_turns import UserTurns
 from clairechan.claude_code import hooks
 from clairechan.conversations.public_text import public
@@ -63,6 +64,7 @@ class HookServer(QObject):
 		self.notes.thought.connect(self.thought)
 		self.turns = UserTurns()
 		self.forums = ForumTurns()
+		self.sister_notes = SisterNotes()
 		hooks_server = self
 
 		class Handler(BaseHTTPRequestHandler):
@@ -74,6 +76,7 @@ class HookServer(QObject):
 				conversation = urllib.parse.urlsplit(self.path).path.strip("/")
 				body = reply(
 					hooks_server.received, conversation, payload, hooks_server.turns, ask_first, engine, hooks_server.forums,
+					hooks_server.sister_notes,
 				)
 				self.send_response(200)
 				self.send_header("Content-Length", str(len(body)))
@@ -93,7 +96,7 @@ class HookServer(QObject):
 # Functions
 def reply(
 	relay: SignalInstance, conversation_id: str, payload: bytes, turns: UserTurns, ask_first: AskFirst, engine: type[Session],
-	forums: ForumTurns,
+	forums: ForumTurns, sister_notes: SisterNotes,
 ) -> bytes:
 	""" Relays a hook's event to the Qt thread, and returns what the hook gets back: nothing for a payload the app does not follow,
 	which is logged, as Claude Code must never see a hook fail because the app reads it more strictly.
@@ -116,12 +119,18 @@ def reply(
 	relay.emit(conversation_id, event)
 
 	match event:
+		case hooks.UserPromptSubmit(prompt=prompt) if not prompt.startswith("/") and (learned := sister_notes.take(conversation_id)):
+			# It joins the turn as a prompt of nobody: the turn holds more than the user's words
+			joined = msgspec.structs.replace(event, prompt=learned)
+			turns.follow(conversation_id, joined)
+			forums.follow(conversation_id, joined)
+			return hooks.prompt_context(f"Since your last turn:\n{learned}")
 		case hooks.PreToolUse() if ruled:
 			return decision(ruled, event, ask_first)
 		case hooks.PreToolUse(tool_input=asked) if reason := ask_first(event.tool_name, asked, event.prompt_id, by_user=by_user):
 			return hooks.tool_decision("ask", reason, asked)
 		case _:
-			# Only a tool call can be asked about first
+			# Only a tool call can be asked about first, and only a prompt carries what the conversation has not learned
 			return b""
 
 
