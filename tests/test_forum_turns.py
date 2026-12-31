@@ -1,18 +1,16 @@
 """ What the conversation of a Discord post may do without the user: the judgment of each tool call, whatever the model was told. """
 # Imports
 import json
+import os
+import tempfile
 from pathlib import Path
 
 import pytest
-from claude_hooks import body, event, never_ask
+from claude_hooks import event
 from stouputils.typing import JsonDict
-from test_notes import Server
 
 from clairechan.app.sessions.forum_turns import ForumTurns, Ruling
-from clairechan.app.sessions.hook_server import decision, reply
-from clairechan.app.sessions.sister_notes import SisterNotes
-from clairechan.app.sessions.stream import StreamSession
-from clairechan.app.sessions.user_turns import UserTurns
+from clairechan.app.sessions.hook_server import decision
 from clairechan.claude_code import hooks
 
 # Constants
@@ -44,6 +42,10 @@ class Post:
 
 
 # Functions
+REPORTS: Path = Path(tempfile.gettempdir()) / "claire-reports"
+REPORTS.mkdir(exist_ok=True)
+
+
 @pytest.fixture
 def post(tmp_path: Path) -> Post:
 	return Post(tmp_path / "s1.jsonl")
@@ -73,6 +75,47 @@ def test_a_turn_that_holds_the_words_of_another_asks_before_every_call_but_the_h
 def test_anyone_has_her_search_the_web_and_read_the_post_they_write_in(post: Post, tool: str, tool_input: JsonDict) -> None:
 	post.turn(owned=False)
 	assert post.call(tool, tool_input) is Ruling.FREE
+
+
+def test_the_report_of_a_sister_the_owner_had_her_start_is_read_without_asking(post: Post) -> None:
+	reports = Path(tempfile.gettempdir()) / "claire-reports" / "cats"
+	mine, other, outside = reports / "rapport.md", reports.parent / "dogs" / "rapport.md", Path("C:/shop/rapport.md")
+	sister = "mcp__clairechan__child_session"
+	post.turn(owned=False)
+	post.call(sister, {"brief": f"Write {other}"})
+	post.hook("Stop")
+	post.turn(owned=True)
+	post.call(sister, {"brief": f"Write {mine} then {outside}"})
+	post.hook("Stop")
+	post.turn(owned=False)
+	assert post.call("Read", {"file_path": str(mine)}) is Ruling.FREE
+	assert all(post.call("Read", {"file_path": str(path)}) is Ruling.ASK for path in (other, outside))
+	assert post.call("Write", {"file_path": str(mine)}) is Ruling.ASK
+
+
+def test_the_end_of_a_sister_the_owner_had_her_start_sends_what_it_made_to_the_post_alone(post: Post, tmp_path: Path) -> None:
+	report = Path(tempfile.mkdtemp(dir=REPORTS)) / "rapport.md"
+	old, new, secret = tmp_path / "old.png", tmp_path / "new.png", tmp_path / "other.png"
+	old.touch()
+	os.utime(old, (0, 0))
+	post.turn(owned=True)
+	post.call("mcp__clairechan__child_session", {"brief": f"Write {report}"})
+	post.hook("Stop")
+	new.touch()
+	secret.parent.mkdir(exist_ok=True)
+	secret.touch()
+	report.write_text(f"Made `{new}` from `{old}`.", encoding="utf-8")
+	ending = f"The sister ended (full report: {report})"
+	post.turns.expect_end("c1", ending)
+	post.hook("UserPromptSubmit", prompt=ending)
+	send: JsonDict = {"channel": f"ideas (12/{POST})", "attachments": [str(new)]}
+	assert post.call("Read", {"file_path": str(new)}) is Ruling.FREE and post.call(SEND, send) is Ruling.OWN
+	for other in ({**send, "channel": "901"}, {**send, "attachments": [str(old)]}, {**send, "attachments": [str(secret)]}):
+		assert post.call(SEND, other) is Ruling.ASK
+	assert post.call("Read", {"file_path": str(old)}) is Ruling.ASK and post.call("Bash") is Ruling.ASK
+	post.hook("Stop")
+	post.hook("UserPromptSubmit", prompt=ending)
+	assert post.call(SEND, send) is Ruling.ASK
 
 
 def test_the_owner_alone_is_obeyed_until_their_turn_ends(post: Post) -> None:
@@ -146,15 +189,6 @@ def test_reading_what_others_wrote_takes_the_right_of_the_turn(post: Post, tool:
 	post.hook("Stop")
 	post.turn(owned=True)
 	assert post.call("Bash") is Ruling.OWN
-
-
-def test_the_end_of_a_sister_learned_with_the_prompt_of_the_owner_takes_its_right(post: Post) -> None:
-	notes = SisterNotes()
-	notes.add("c1", "Tests ended.")
-	post.turns.expect("c1", ASKED, owned=True)
-	prompt = body("UserPromptSubmit", prompt=ASKED, transcript_path=str(post.transcript))
-	assert b"Tests ended." in reply(Server().received, "c1", prompt, UserTurns(), never_ask, StreamSession, post.turns, notes)
-	assert post.call("Bash") is Ruling.ASK
 
 
 def test_an_agent_started_for_another_never_gains_the_right_of_the_owner(post: Post) -> None:

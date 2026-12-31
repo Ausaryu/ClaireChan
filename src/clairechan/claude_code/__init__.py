@@ -15,6 +15,8 @@ from pathlib import Path
 from clairechan.paths import APP_DATA, ROOT
 
 # Constants
+REPORT_PATH: re.Pattern[str] = re.compile(r"""(?:[A-Za-z]:[\\/]|/)[^\s"'`]*rapport\.md""")
+""" The report a brief names for its session to write. """
 CONFIG: Path = Path.home() / ".claude"
 """ Where Claude Code keeps its login, settings and transcripts, unless `CONFIG_VAR` names another folder. """
 CONFIG_VAR: str = "CLAUDE_CONFIG_DIR"

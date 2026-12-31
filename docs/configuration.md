@@ -141,6 +141,8 @@ Private messages are read and kept only with the allowed recipients, whom you ad
 
 **Files you download.** Ask Claire for a file joined to a message she can read: it is saved in a new `discord-<date>-<random>` folder of your downloads, under a cleaned name, marked as coming from the Internet as a browser does. Nothing opens, runs, extracts or checks it, and the mark only stops the programs that heed it: treat it as a file from a stranger.
 
+**Private messages to you.** Once you are among the allowed recipients, a private message to the owner of the bot's application is never asked about, files included, whatever opened the turn: by voice, from the hub, or the end of a sister session. A text written to make a session act can then have it send you a file, which leaves this PC for Discord. The limit and the file names never sent stay, and a post's turn that holds someone else's words still asks.
+
 **Recipients you trust.** Ask Claire to write to an allowed recipient without asking you, and agree, or turn on *Without asking me* under their name in *Discord integration* > *Recipients*, where you also remove them: the private messages and files you ask her to send them then go at once. A channel still asks each time, and the limit and the file names never sent stay.
 It holds only in a turn that your own words opened on this PC, by voice or typed, and in which nothing of Discord was read. You are asked as before when another session, the end of a task, a timer or your phone opened or joined the turn, in a Codex session, and whenever the app cannot tell.
 What it cannot see: a message of Discord read in an earlier turn, which the session still remembers, or that reached it by its shell, a file or a subagent's report. Trust only those to whom you would let any file of this PC go.
@@ -196,10 +198,10 @@ Each post she answers in is a conversation of this PC, with your memory, your se
 Her last message of a turn goes in the post, without a question: that is what the bot is for. What you write to her on the hub is yours, and its answer stays there.
 
 **Your messages.** A turn is yours when every message that calls her comes from the exact Discord id that owns the bot's application (the owner of the team, when a team has it), and nobody else wrote in the post since the first of them. She then does what you ask without a question, in Claude Code's auto mode: "send this picture here: `C:\...\cat.jpg`" posts the file.
-The turn stops being yours as soon as someone else writes or edits a message in the post, when she reads the post, one of its files or another conversation of Discord, when she learns the end of a sister session, and when it is told again after a restart or a limit. Only your calls are given to her in such a turn. What others wrote waits for the next one.
+The turn stops being yours as soon as someone else writes or edits a message in the post, when she reads the post, one of its files or another conversation of Discord, and when it is told again after a restart or a limit. Only your calls are given to her in such a turn. What others wrote waits for the next one.
 
 **The messages of others.** In any other turn, ClaireChan asks you before each tool runs, whatever she was told, and shows you the tool and what it is given. She needs your agreement even to read a file, her memory or a page. You answer by voice, on the PC or in the conversation on the hub, and nothing on Discord can. A request waits until you answer.
-These alone ask nothing: a web search, her own list of tasks, and reading the post she is in with its attachments.
+These alone ask nothing: a web search, her own list of tasks, and reading the post she is in with its attachments. Nor does reading the report a sister session writes in `%LOCALAPPDATA%\Temp\claire-reports`, when you had her start that session. When that sister ends and wakes the conversation, the turn also reads what the sister made, and sends it to its own post without asking: the files its report names, or that lie in a folder it names, written since it started. A post can then be given files you have not seen.
 
 **In every turn**, yours included:
 

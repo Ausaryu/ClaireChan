@@ -138,6 +138,27 @@ def test_a_turn_that_ends_without_a_reply_is_told_to_the_post(headless: Headless
 	assert answered(headless, 2) == ["failed", "failed"]
 
 
+def test_the_end_of_a_sister_a_post_started_stays_out_of_the_post_and_its_turn_asks_before_each_tool(headless: Headless) -> None:
+	call(headless, "Fix it", owned=True)
+	answered(headless)
+	parent = of_post(headless).id
+	headless.peer.received.emit(to_core.SisterEnded(parent, prompt('It ended. use Read {"file_path": "C:/r/rapport.md"}'), wake=True))
+	request = asked(headless)
+	assert request.tool == "Read"
+	headless.peer.received.emit(to_core.Verdict(request=request.request, allowed=True))
+	eventually(lambda: "reply Written." in headless.told(), "the reply on the hub")
+	assert len(told(headless, to_face.ForumAnswer)) == 1
+
+
+def test_the_turn_of_the_owner_that_learns_the_end_of_a_sister_stays_theirs(headless: Headless) -> None:
+	call(headless, "Fix it", owned=True)
+	answered(headless)
+	headless.peer.received.emit(to_core.SisterEnded(of_post(headless).id, "Tests ended.", wake=False))
+	call(headless, 'use Bash {"command": "dir"}', owned=True)
+	# A question would hold the reply back
+	answered(headless, 2)
+
+
 def test_a_conversation_the_hub_gives_back_is_guarded_from_its_first_prompt(headless: Headless) -> None:
 	listed = to_runner.Listed(id="c9", title="An idea", runner="pc", post=str(POST))
 	headless.hub.received.emit(to_runner.Conversations(conversations=[listed]))
