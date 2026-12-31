@@ -183,9 +183,9 @@ export function receive(message) {
 			break;
 		case "usage": {
 			onUsage(message);
-			// A turn's end tells the tokens its context holds, not the window a measure gave
+			// A turn's end tells the tokens its context holds, not the window a measure gave, and a compaction's end tells none
 			const known = state.contexts[message.conversation];
-			if (known) state.contexts[message.conversation] = { ...known, used: message.context };
+			if (known && message.context) state.contexts[message.conversation] = { ...known, used: message.context };
 			if (message.conversation === state.current) {
 				renderGauge();
 				followContext();

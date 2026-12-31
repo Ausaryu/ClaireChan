@@ -96,10 +96,11 @@ class Choice:
 		)
 
 	def options(self, default_model: str) -> list[str]:
-		""" The options of `claude` that apply it. """
+		""" The options of `claude` that apply it, on Sonnet when neither its model nor the default one is Claude's. """
+		model = next(model for model in (self.model, default_model, "sonnet") if is_claude(model))
 		effort = ["--effort", self.effort] if self.effort else []
 		window = ["--autocompact", str(self.autocompact)] if self.autocompact else []
-		return ["--model", self.model if is_claude(self.model) else default_model, *effort, *window]
+		return ["--model", model, *effort, *window]
 
 
 # Functions

@@ -171,11 +171,8 @@ async def on_event(hub: Hub, runner: str, conversation_id: str, event: to_hub.Ev
 			hub.store.save(conversation)
 			await hub.broadcast(to_client.changed(conversation))
 			return
-		case to_hub.Usage(context=context):
-			hub.store.add_usage(conversation.id, runner, event)
-			if known := hub.contexts.get(conversation.id):
-				hub.contexts[conversation.id] = known.grown(context)
-			await hub.broadcast(to_client.Usage(conversation=conversation.id, context=context, heavy=context > HEAVY_CONTEXT))
+		case to_hub.Usage():
+			await on_usage(hub, runner, conversation.id, event)
 			return
 		case to_hub.Context():
 			await on_context(hub, conversation.id, event)
@@ -222,15 +219,25 @@ async def on_event(hub: Hub, runner: str, conversation_id: str, event: to_hub.Ev
 	await discord_tools.follow(hub.discord, runner, conversation.id, event)
 
 
+async def on_usage(hub: Hub, runner: str, conversation_id: str, spent: to_hub.Usage) -> None:
+	""" Keeps what a turn used and the size it left the context at, and tells the clients.
+	A compaction ends as a turn that read nothing, whose size of 0 is not the context's. """
+	hub.store.add_usage(conversation_id, runner, spent)
+	if spent.context and (known := hub.store.context(conversation_id)):
+		hub.store.set_context(known.grown(spent.context))
+	heavy = spent.context > HEAVY_CONTEXT
+	await hub.broadcast(to_client.Usage(conversation=conversation_id, context=spent.context, heavy=heavy))
+
+
 async def on_context(hub: Hub, conversation_id: str, event: to_hub.Context) -> None:
 	""" Tells the clients what fills a conversation's context, with the tokens it gained since the measure before. """
-	known = hub.contexts.get(conversation_id)
+	known = hub.store.context(conversation_id)
 	context = to_client.Context(
 		conversation=conversation_id, model=event.model, used=event.used, window=event.window, categories=event.categories,
 		mcp_tools=event.mcp_tools, mcp_deferred=event.mcp_deferred, agents=event.agents,
 		added=known.grown(event.used).added if known else 0, estimated=event.estimated,
 	)
-	hub.contexts[conversation_id] = context
+	hub.store.set_context(context)
 	await hub.broadcast(context)
 
 

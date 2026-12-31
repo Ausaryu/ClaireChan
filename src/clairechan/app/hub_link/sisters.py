@@ -5,6 +5,7 @@ from collections.abc import Callable, Iterable
 from functools import partial
 from typing import TYPE_CHECKING, assert_never
 
+from clairechan.app.hub_link.shell_tasks import transcript_of
 from clairechan.app.sessions.remote.measure import measure_copy
 from clairechan.claude_code import background, terminal
 from clairechan.conversations.registry import Conversation, folder_of
@@ -61,6 +62,20 @@ def on_verdict(bridge: HubBridge, message: to_runner.Verdict) -> None:
 	number = answer(message.conversation, message.request, allowed=message.allowed, answers=message.answers)
 	if number is not None:
 		bridge.settled.emit(number)
+
+
+def on_context(bridge: HubBridge, message: to_runner.Context) -> None:
+	""" Tells the hub what fills the context of a sister session, or of one of her conversations whose session is closed,
+	as after a restart of the PC: it may have been compacted since the hub was last told. """
+	conversation = bridge.core.registry.get(message.conversation)
+	if not conversation:
+		on_message(bridge, message)
+	elif found := transcript_of(bridge, conversation.id):
+		transcript, folder = found
+		env, tell = bridge.core.pool.environment_of(transcript.stem), partial(bridge.link.tell, conversation.id)
+		options = conversation.choice.options(bridge.core.listener.config.model)
+		copy = partial(measure_copy, transcript.stem, folder_of(folder), env, tell, options)
+		threading.Thread(target=copy, daemon=True, name="context").start()
 
 
 def on_message(bridge: HubBridge, message: Asked) -> None:

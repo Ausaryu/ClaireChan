@@ -128,7 +128,7 @@ async def clear(hub: Hub, conversation: Conversation) -> None:
 	left: to_client.Fields = {"session": conversation.session}
 	conversation.session = str(uuid.uuid4())
 	hub.store.save(conversation)
-	hub.contexts.pop(conversation.id, None)
+	hub.store.forget_context(conversation.id)
 	number = hub.store.add_event(conversation.id, "cleared", left)
 	await hub.broadcast(to_client.frame(conversation.id, "cleared", {"id": number, "at": time.time()} | left))
 	await hub.broadcast(to_client.changed(conversation))
