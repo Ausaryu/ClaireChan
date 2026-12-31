@@ -61,11 +61,8 @@ class Voice:
 # Functions
 @pytest.fixture
 def voice(server: FakeDiscord, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Voice:
-	""" A voice channel of the fake server, and the connection the bot gets to it. """
-	server.rooms[LOUNGE] = server.room(LOUNGE, "lounge", VOICE_KIND) | {
-		"bitrate": 64000, "user_limit": 0, "permission_overwrites": [{"id": str(GUILD), "type": 0, "allow": str(SPEAK), "deny": "0"}],
-	}
-	server.said[LOUNGE] = []
+	""" The connection the bot gets to the voice channel of the fake server. """
+	open_lounge(server, monkeypatch, tmp_path)
 	fake = Voice()
 
 	async def join(_channel: discord.VoiceChannel, heard: Heard) -> Voice:
@@ -76,6 +73,15 @@ def voice(server: FakeDiscord, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) 
 		return fake
 
 	monkeypatch.setattr(receiving, "join", join)
+	return fake
+
+
+def open_lounge(server: FakeDiscord, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+	""" Gives the fake server a voice channel, whose recordings go to the fake Whisper. """
+	server.rooms[LOUNGE] = server.room(LOUNGE, "lounge", VOICE_KIND) | {
+		"bitrate": 64000, "user_limit": 0, "permission_overwrites": [{"id": str(GUILD), "type": 0, "allow": str(SPEAK), "deny": "0"}],
+	}
+	server.said[LOUNGE] = []
 	monkeypatch.setattr(recording, "TICK_S", 0.02)
 	monkeypatch.setattr(transcriber, "POLL_S", 0.02)
 	monkeypatch.setattr(delivering, "TRANSCRIBER", (sys.executable, str(FAKE_TRANSCRIBER)))
@@ -84,7 +90,6 @@ def voice(server: FakeDiscord, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) 
 	monkeypatch.setattr(delivering, "TRANSCRIPTIONS", tmp_path / "Transcriptions")
 	monkeypatch.setattr(voice_channel, "FOLDER", tmp_path / "voice")
 	monkeypatch.setattr(service, "MEETING_STATE", tmp_path / "meeting.json")
-	return fake
 
 
 def sound(seconds: float, level: int = 8192) -> bytes:
