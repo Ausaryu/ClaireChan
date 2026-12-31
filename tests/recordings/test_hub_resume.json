@@ -117,7 +117,7 @@
 		"hub client>hub prompt: {conversation: str, images: [], kind: str, text: str}",
 		"hub client>hub resume: {at: number, conversation: str, kind: str}",
 		"hub hub>client conversation: {account: str, account_picked: bool, autocompact: number, child: str, cwd: str, effort: str, id: str, kind: str, model: str, resume_at: number, reviewer: str, runner: str, session: str, title: str, top_at: number, updated: number}",
-		"hub hub>client hello: {accounts: {kind: str, names: [], preferred: str}, appearance: {}, busy: [], conversations: [{account: str, account_picked: bool, autocompact: number, child: str, cwd: str, effort: str, id: str, model: str, resume_at: number, reviewer: str, runner: str, session: str, title: str, top_at: number, updated: number}], kind: str, late: [], limits: {}, live: {}, machines: {}, matrix: null, protocol: number, queues: {}, renew: bool, runners: [], speech: bool, tables: [], voice: str, works: {}}",
+		"hub hub>client hello: {accounts: {kind: str, names: [], preferred: str}, appearance: {}, bot: {kind: str, rooms: {}}, busy: [], conversations: [{account: str, account_picked: bool, autocompact: number, child: str, cwd: str, effort: str, id: str, model: str, resume_at: number, reviewer: str, runner: str, session: str, title: str, top_at: number, updated: number}], kind: str, late: [], limits: {}, live: {}, machines: {}, matrix: null, protocol: number, queues: {}, renew: bool, runners: [], speech: bool, tables: [], voice: str, works: {}}",
 		"sqlite index agents_by_time: CREATE INDEX agents_by_time ON agents (at)",
 		"sqlite index events_by_conversation: CREATE INDEX events_by_conversation ON events (conversation, id)",
 		"sqlite index map_batches: CREATE INDEX map_batches ON map_changes (map, batch)",
@@ -153,7 +153,7 @@
 	"test_the_wait_for_a_limit_to_reset_ends[the box unchecked]": [
 		"hub client>hub resume: {at: number, conversation: str, kind: str}",
 		"hub hub>client conversation: {account: str, account_picked: bool, autocompact: number, child: str, cwd: str, effort: str, id: str, kind: str, model: str, resume_at: number, reviewer: str, runner: str, session: str, title: str, top_at: number, updated: number}",
-		"hub hub>client hello: {accounts: {kind: str, names: [], preferred: str}, appearance: {}, busy: [], conversations: [{account: str, account_picked: bool, autocompact: number, child: str, cwd: str, effort: str, id: str, model: str, resume_at: number, reviewer: str, runner: str, session: str, title: str, top_at: number, updated: number}], kind: str, late: [], limits: {}, live: {}, machines: {}, matrix: null, protocol: number, queues: {}, renew: bool, runners: [], speech: bool, tables: [], voice: str, works: {}}",
+		"hub hub>client hello: {accounts: {kind: str, names: [], preferred: str}, appearance: {}, bot: {kind: str, rooms: {}}, busy: [], conversations: [{account: str, account_picked: bool, autocompact: number, child: str, cwd: str, effort: str, id: str, model: str, resume_at: number, reviewer: str, runner: str, session: str, title: str, top_at: number, updated: number}], kind: str, late: [], limits: {}, live: {}, machines: {}, matrix: null, protocol: number, queues: {}, renew: bool, runners: [], speech: bool, tables: [], voice: str, works: {}}",
 		"sqlite index agents_by_time: CREATE INDEX agents_by_time ON agents (at)",
 		"sqlite index events_by_conversation: CREATE INDEX events_by_conversation ON events (conversation, id)",
 		"sqlite index map_batches: CREATE INDEX map_batches ON map_changes (map, batch)",

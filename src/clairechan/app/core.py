@@ -136,7 +136,7 @@ class Core(QObject):
 				self.permissions.answer(request, allowed=allowed, answers=answers)
 			case to_core.Meeting(ask=ask, on=on):
 				PEER.send(Reply(to=ask, text=MEETING.start_as_configured() if on else MEETING.stop()))
-			case to_core.Child() | to_core.ChildRefused() | to_core.AgentsLogged() | Taken() | Untaken():
+			case to_core.Child() | to_core.ChildRefused() | to_core.AgentsLogged() | to_core.BotActs() | Taken() | Untaken():
 				if self.hub:
 					sisters.on_face(self.hub, message)
 			case to_core.Free() | to_core.Recording():

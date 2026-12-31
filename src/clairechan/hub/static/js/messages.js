@@ -26,6 +26,7 @@ import { onWork, setWorks } from "./live/works.js";
 import { followTables, onTables } from "./tables/page.js";
 import { draw as drawMeetings, onMeeting, refresh as refreshMeetings } from "./meetings/page.js";
 import { refresh as refreshDiscord } from "./discord/page.js";
+import { setActs } from "./discord/acts.js";
 
 /** @param {Protocol.ToClient.Message} message */
 export function receive(message) {
@@ -72,6 +73,7 @@ export function receive(message) {
 			onLiveHello();
 			onTables(state.tables);
 			refreshMeetings();
+			setActs(message.bot.rooms);
 			refreshDiscord();
 			break;
 		case "conversation": {
@@ -163,6 +165,9 @@ export function receive(message) {
 			renderThread();
 			drawMeetings();
 			refreshDiscord();
+			break;
+		case "bot_acts":
+			setActs(message.rooms);
 			break;
 		case "event":
 			onEvent(message);

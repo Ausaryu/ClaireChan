@@ -108,7 +108,7 @@
 		"sqlite user_version: 21"
 	],
 	"test_a_phone_records_a_meeting_whose_voices_are_told_apart_and_whose_report_is_written": [
-		"hub hub>client hello: {accounts: {kind: str, names: [], preferred: str}, appearance: {}, busy: [], conversations: [], kind: str, late: [], limits: {}, live: {}, machines: {}, matrix: null, protocol: number, queues: {}, renew: bool, runners: [], speech: bool, tables: [], voice: str, works: {}}",
+		"hub hub>client hello: {accounts: {kind: str, names: [], preferred: str}, appearance: {}, bot: {kind: str, rooms: {}}, busy: [], conversations: [], kind: str, late: [], limits: {}, live: {}, machines: {}, matrix: null, protocol: number, queues: {}, renew: bool, runners: [], speech: bool, tables: [], voice: str, works: {}}",
 		"hub hub>client meeting: {entry: {id: str, length: number, lines: number, report: bool, revision: number, source: str, stage: str, started: number, title: str}, kind: str, meeting: str}",
 		"hub hub>meeting: {have: number}",
 		"hub meeting>hub: str",

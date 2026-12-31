@@ -240,6 +240,8 @@ The page's button with the Discord logo shows what [your Discord bot](configurat
 The conversations are on the left: the posts of the forums you added in the Discord menu of the PC, every other channel folded under **Hidden channels**, then the private messages. Hidden there only keeps the list short: anyone who opens the page can unfold it, and a search in all of them covers it.
 The conversation you pick is in the middle, and those who can read it are on the right with their status. A phone shows one at a time, the people behind a button.
 
+A dot beats on the button, from every page, while the bot works in a conversation, and beside each conversation it works in. A folded section shows it too. The one you read says what the bot does: it writes an answer, waits for your agreement on the PC, or transcribes the voice channel. The PC tells it as it changes, by the ids of the conversations alone, and nothing shows once the bot stops or the PC is away.
+
 - **It only reads.** Nothing is sent, edited or deleted from there.
 - **The PC keeps it all.** The hub asks it for each page and each file as you open them, and stores none. With the PC off, or the bot turned off, the page says so and shows nothing.
 - **Every paired device reads every channel the bot sees**, those reserved to a team included, with the names, pictures and status of their members. To leave one out, deny the bot *View Channel* there.

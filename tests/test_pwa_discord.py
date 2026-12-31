@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 
+import msgspec
 import pytest
 import stouputils as stp
 from fastapi import FastAPI
@@ -16,8 +17,10 @@ from clairechan.hub.server import Hub, create_app
 from clairechan.hub.store import Store
 from clairechan.hub_protocol import to_runner
 from clairechan.hub_protocol.discord import (
+	Act,
 	Answer,
 	Ask,
+	BotActs,
 	Browse,
 	Browsed,
 	Content,
@@ -338,4 +341,42 @@ def test_the_page_tells_a_pc_that_is_off_and_private_messages_that_are_hidden(
 		told = "document.getElementById('discord-told')?.textContent"
 		eventually(lambda: "The PC is off or away" in str(page.run(told)), "the page to tell that the PC is off")
 		assert shown(page)["texts"] == []
+
+
+@pytest.mark.parametrize("screen", ["phone", "pc"])
+def test_what_the_bot_does_shows_on_the_logo_beside_its_conversation_and_under_the_one_read(
+	chrome: Devtools, store: Store, app: FastAPI, pc: FakePc, screen: str,
+) -> None:
+	pc.forums = [HELP]
+	pc.private = True
+	hub: Hub = app.state.hub
+	hub.bot = BotActs({POST: "waits"})
+	marks = """(() => {
+		const logo = [...document.querySelectorAll('#open-discord, #views [data-view="discord"]')];
+		const dots = [...document.querySelectorAll(".discord-act")].map((dot) => dot.closest("button").dataset.room);
+		return [logo.map((each) => each.matches(".bot-works")), dots, document.getElementById("discord-doing").innerText];
+	})()"""
+
+	def tell(rooms: dict[str, Act]) -> None:
+		frame = msgspec.json.encode(BotActs(rooms)).decode()
+		page.run(f"window.__socket.dispatchEvent(new MessageEvent('message', {{ data: {json.dumps(frame)} }}))")
+
+	with on_hub(chrome, app, store, touch=screen == "phone") as page:
+		eventually(lambda: page.run(marks) == [[True, True], [], ""], "the logo, on another page than that of Discord")
+
+	with on_hub(chrome, app, store, touch=screen == "phone", path="discord") as page:
+		eventually(lambda: page.run(marks) == [[True, True], [POST], ""], "the post the bot works in")
+		click(page, "How do I start?")
+		eventually(lambda: page.run(marks) == [[True, True], [POST], "The bot waits for your agreement on the PC."], "what it does")
+		shown(page)
+
+		tell({ADA: "writes", GENERAL: "transcribes"})
+		assert page.run(marks) == [[True, True], [GENERAL, ADA], ""]
+		folded = "getComputedStyle(document.querySelector('.discord-hidden > summary small'), '::before').animationName"
+		dot = "getComputedStyle(document.querySelector('.discord-act')).animationName"
+		for motion, animation in (("no-preference", "blink"), ("reduce", "none")):
+			page.call("Emulation.setEmulatedMedia", {"features": [{"name": "prefers-reduced-motion", "value": motion}]})
+			assert [page.run(folded), page.run(dot)] == [animation] * 2, "a folded section tells it too"
+		tell({})
+		assert page.run(marks) == [[False, False], [], ""]
 

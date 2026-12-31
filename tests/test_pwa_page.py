@@ -42,7 +42,7 @@ const hello = {
 	kind: "hello", protocol: 1, runners: ["pc"], limits: {}, voice: "",
 	busy: [], speech: false, queues: {}, late: [], matrix: null,
 	accounts: { names: [], preferred: "", versions: { pc: { opus: "5.5", sonnet: "5.5", fable: "5.2", haiku: "5.5" } } },
-	appearance: { name: "Claire", face }, machines: { pc: "PC" },
+	appearance: { name: "Claire", face }, machines: { pc: "PC" }, bot: { rooms: {} },
 	conversations: [
 		{ id: "c1", title: "Missions", runner: "pc", account: "", updated: 2, cwd: "", session: "s1", child: "" },
 		{ id: "child-1", title: "Skills pack", runner: "pc", account: "", updated: 1, cwd: "work", session: "s2", child: "done" },

@@ -140,7 +140,14 @@ class Browsed(msgspec.Struct, frozen=True, tag_field="kind", tag="browsed"):
 	answer: Rooms | Page | Content | Members | Refused
 
 
+class BotActs(msgspec.Struct, frozen=True, tag_field="kind", tag="bot_acts"):
+	""" What the bot does now in each conversation where it works, by id, told by the PC at each change. """
+	rooms: dict[str, Act] = {}
+
+
 # Constants
+type Act = Literal["writes", "waits", "transcribes"]
+""" It writes an answer, waits for the user's agreement on the PC, or transcribes a voice channel. """
 type Ask = ListRooms | ReadRoom | OpenFile | ListMembers | OpenAvatar
 type Answer = Rooms | Page | Content | Members | Refused
 ANSWERS: msgspec.json.Decoder[Answer] = msgspec.json.Decoder(Rooms | Page | Content | Members | Refused)

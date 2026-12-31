@@ -16,6 +16,7 @@ from clairechan.face import actions
 from clairechan.face.actions.discord import delivering, receiving, recording, service
 from clairechan.face.actions.discord.receiving import Heard
 from clairechan.face.actions.discord.service import SERVICE
+from clairechan.link import PEER, to_core
 from clairechan.voice import transcriber, voice_channel
 from clairechan.voice.voice_channel import Recorder, Session
 
@@ -365,4 +366,21 @@ def test_a_message_with_too_many_names_counts_them() -> None:
 
 	assert told(1).endswith(r"#lounge · 42 s · speaker\_0")
 	assert told(300).endswith("· 300 speakers")
+
+
+def test_the_hub_is_told_of_a_transcription_until_its_text_is_posted(
+	server: FakeDiscord, voice: Voice, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+	told: list[object] = []
+	monkeypatch.setattr(PEER, "send", told.append)
+	start(server, voice, ADA)
+	voice.say(ADA, 0.5)
+	stop()
+	posted(server)
+
+	def acts() -> list[to_core.BotActs]:
+		return [message for message in told if isinstance(message, to_core.BotActs)]
+
+	eventually(lambda: len(acts()) == 2, "the end to be told")
+	assert acts() == [to_core.BotActs({str(LOUNGE): "transcribes"}), to_core.BotActs()]
 

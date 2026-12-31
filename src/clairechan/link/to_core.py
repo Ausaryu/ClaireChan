@@ -5,6 +5,7 @@ from typing import dataclass_transform
 import msgspec
 from stouputils.typing import JsonDict
 
+from clairechan.hub_protocol.discord import BotActs
 from clairechan.hub_protocol.receipts import Taken, Untaken
 from clairechan.hub_protocol.to_hub import Asked
 from clairechan.link import Reply
@@ -178,8 +179,8 @@ class RestartApp(ToCore, tag="restart_app"):
 # Constants
 Message = (
 	Hello | Tools | Type | ConfirmModel | RestartSession | Interrupt | OpenSession | Compact | Converse | Say | Hush | Volume | Asking
-	| Cancel | Verdict | Meeting | Recording | Child | ChildRefused | Taken | Untaken | AgentsLogged | Free | Quit | RestartApp
-	| SisterEnded
+	| Cancel | Verdict | Meeting | Recording | Child | ChildRefused | Taken | Untaken | AgentsLogged | BotActs | Free | Quit
+	| RestartApp | SisterEnded
 )
 """ Every message the core reads. """
 DECODER: msgspec.json.Decoder[Message | Reply] = msgspec.json.Decoder(Message | Reply)
