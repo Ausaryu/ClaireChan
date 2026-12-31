@@ -1,6 +1,7 @@
 """ What the conversation of a Discord post may do without the user: the judgment of each tool call, whatever the model was told. """
 # Imports
 import json
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -69,6 +70,22 @@ def test_a_turn_that_holds_the_words_of_another_asks_before_every_call_but_the_h
 def test_anyone_has_her_search_the_web_and_read_the_post_they_write_in(post: Post, tool: str, tool_input: JsonDict) -> None:
 	post.turn(owned=False)
 	assert post.call(tool, tool_input) is Ruling.FREE
+
+
+def test_the_report_of_a_sister_the_owner_had_her_start_is_read_without_asking(post: Post) -> None:
+	reports = Path(tempfile.gettempdir()) / "claire-reports" / "cats"
+	mine, other, outside = reports / "rapport.md", reports.parent / "dogs" / "rapport.md", Path("C:/shop/rapport.md")
+	sister = "mcp__clairechan__child_session"
+	post.turn(owned=False)
+	post.call(sister, {"brief": f"Write {other}"})
+	post.hook("Stop")
+	post.turn(owned=True)
+	post.call(sister, {"brief": f"Write {mine} then {outside}"})
+	post.hook("Stop")
+	post.turn(owned=False)
+	assert post.call("Read", {"file_path": str(mine)}) is Ruling.FREE
+	assert all(post.call("Read", {"file_path": str(path)}) is Ruling.ASK for path in (other, outside))
+	assert post.call("Write", {"file_path": str(mine)}) is Ruling.ASK
 
 
 def test_the_owner_alone_is_obeyed_until_their_turn_ends(post: Post) -> None:

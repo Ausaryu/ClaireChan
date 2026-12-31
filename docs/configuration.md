@@ -199,7 +199,7 @@ Her last message of a turn goes in the post, without a question: that is what th
 The turn stops being yours as soon as someone else writes or edits a message in the post, when she reads another conversation of Discord, and when it is told again after a restart or a limit. Only your calls are given to her in such a turn. What others wrote waits for the next one.
 
 **The messages of others.** In any other turn, ClaireChan asks you before each tool runs, whatever she was told, and shows you the tool and what it is given. She needs your agreement even to read a file, her memory or a page. You answer by voice, on the PC or in the conversation on the hub, and nothing on Discord can. A request waits until you answer.
-These alone ask nothing: a web search, her own list of tasks, and reading the post she is in with its attachments.
+These alone ask nothing: a web search, her own list of tasks, and reading the post she is in with its attachments. Nor does reading the report a sister session writes in `%LOCALAPPDATA%\Temp\claire-reports`, when you had her start that session.
 
 **In every turn**, yours included:
 

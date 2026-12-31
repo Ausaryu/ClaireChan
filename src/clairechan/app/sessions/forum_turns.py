@@ -6,7 +6,9 @@ Whatever is not known to come from the owner counts as not theirs: a prompt told
 the message of another session, the end of a task. Nothing here depends on what the model was told.
 """
 # Imports
+import os
 import re
+import tempfile
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import Enum, auto
@@ -14,7 +16,7 @@ from pathlib import Path
 from threading import Lock
 
 from clairechan.app.sessions.user_turns import EXPECTED, NO_WORDS
-from clairechan.claude_code import hooks, secret_files
+from clairechan.claude_code import REPORT_PATH, hooks, secret_files
 from clairechan.claude_code.joined import only_the_user_joined
 from clairechan.conversations.permission import QUESTION_TOOL
 from clairechan.hub_protocol.events import plain
@@ -25,6 +27,9 @@ READ: str = f"{PREFIX}read_channel"
 ATTACHMENT: str = f"{PREFIX}attachment"
 CHANNELS: str = f"{PREFIX}channels"
 CREATE_POST: str = f"{PREFIX}create_post"
+SISTER: str = "mcp__clairechan__child_session"
+REPORTS_FOLDER: Path = Path(tempfile.gettempdir()) / "claire-reports"
+""" Where a sister session writes its report: its mother of a post reads no other file without the user. """
 FREE: frozenset[str] = frozenset({
 	"WebSearch", "ToolSearch", "TodoWrite", "TaskCreate", "TaskUpdate", "TaskGet", "TaskList",
 })
@@ -57,6 +62,8 @@ class Turn:
 	""" The messages of the post whose files it may open. """
 	agents: set[str] = field(default_factory=set[str])
 	""" The agents that ran in a turn that was not the owner's, which may outlast it. """
+	reports: set[Path] = field(default_factory=set[Path])
+	""" The reports of the sister sessions the owner had it start. """
 
 
 class ForumTurns:
@@ -128,7 +135,9 @@ class ForumTurns:
 			owned = turn.owned and event.agent_id not in turn.agents
 			if event.agent_id and not owned:
 				turn.agents.add(event.agent_id)
-			inside = reads_post(turn, event.tool_name, event.tool_input)
+			if owned and event.tool_name == SISTER:
+				turn.reports |= reports_of(event.tool_input)
+			inside = reads_post(turn, event.tool_name, event.tool_input) or reads_report(turn, event.tool_name, event.tool_input)
 
 		owned = owned and only_the_user_joined(Path(event.transcript_path))
 		# What others wrote elsewhere enters the turn with it, the call itself being the owner's still
@@ -162,6 +171,17 @@ def reads_post(turn: Turn, tool: str, tool_input: Mapping[str, object]) -> bool:
 		found = CHANNEL.fullmatch(str(tool_input.get("channel")))
 		return found is not None and int(found[1]) == turn.post
 	return tool == ATTACHMENT and str(tool_input.get("message")) in {str(message) for message in turn.attached}
+
+
+def reports_of(tool_input: Mapping[str, object]) -> set[Path]:
+	""" The reports the brief of a sister session names in the folder of the reports. """
+	named = REPORT_PATH.findall(os.path.expandvars(str(tool_input.get("brief"))))
+	folder = REPORTS_FOLDER.resolve()
+	return {path for path in (Path(found).resolve() for found in named) if path.is_relative_to(folder)}
+
+
+def reads_report(turn: Turn, tool: str, tool_input: Mapping[str, object]) -> bool:
+	return tool == "Read" and Path(str(tool_input.get("file_path"))).resolve() in turn.reports
 
 
 def gives_words(tool: str, tool_input: Mapping[str, object]) -> bool:
