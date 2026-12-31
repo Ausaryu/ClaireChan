@@ -139,8 +139,19 @@ def test_the_gear_turns_the_allowlist_on_and_answers_a_request(server: FakeDisco
 	assert page.run(f"[...{CHOICES}.querySelectorAll('*')].every((each) => each.getBoundingClientRect().right <= innerWidth)")
 	press(page, "Allow")
 	eventually(lambda: service.kept.now.may_talk(ADA), "Ada on the allowlist")
-	press(page, "Remove")
+	in_gear(page, "Address book (1)")
+	press(page, "Remove from the allowlist")
 	eventually(lambda: not service.kept.now.may_talk(ADA), "Ada off the allowlist")
+	eventually(lambda: "Address book (" not in str(page.run(f"{CHOICES}.innerText")), "the address book without her")
+	service.kept.now.people[str(ADA)].note = "Likes engines"
+	press(page, "Ignore")
+	in_gear(page, "Address book (1)")
+	assert not service.kept.now.may_talk(ADA), "a note gives no right"
+	press(page, "Add to the allowlist")
+	eventually(lambda: service.kept.now.may_talk(ADA), "Ada on the allowlist again")
+	press(page, "Remove")
+	eventually(lambda: not service.kept.now.may_talk(ADA), "Ada off the allowlist again")
+	service.kept.now.people[str(ADA)].note = ""
 
 	page.run(f"{CHOICES}.querySelector('button[aria-label=\"Block someone (Blocklist)\"]').click()")
 	assert page.run("document.activeElement.id") == "discord-find"

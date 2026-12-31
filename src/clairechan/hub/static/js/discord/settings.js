@@ -20,7 +20,7 @@ const LENS = "M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13M15.5 15.5 20 20";
 const PLUS = "M12 5v14M5 12h14";
 /** Who is in each part of the settings @type {Record<string, (person: Known) => boolean>} */
 const LISTED = {
-	discordPeople: (each) => Boolean(each.nickname || each.note),
+	discordPeople: (each) => Boolean(each.nickname || each.note || LISTED.discordAllowlist(each)),
 	discordAllowlist: (each) => each.allowed && !each.blocked,
 	discordBlocklist: (each) => each.blocked,
 };
@@ -256,11 +256,11 @@ function drawRequests() {
 	return box;
 }
 
-// Who the user has a name or a note for. Being there gives no right: the two lists alone do
+// Who the user has a name or a note for, and who is on the allowlist. Being there gives no right: the two lists alone do
 function drawPeople() {
 	const noted = bot.people.filter(LISTED.discordPeople);
 	const box = fold("discordPeople", noted.length, "discordAddPerson");
-	box.append(note(t("discordPeopleHint")), ...drawPicker("discordPeople", (each) => !each.nickname && !each.note, described));
+	box.append(note(t("discordPeopleHint")), ...drawPicker("discordPeople", (each) => !LISTED.discordPeople(each), described));
 	box.append(...sift("discordPeople", noted).map((person) => {
 		const row = element("article", "discord-person");
 		row.append(drawPerson(person));
@@ -275,6 +275,9 @@ function drawPeople() {
 const described = (person) => [
 	["discordNickname", () => describe(person, "nickname")], ["discordNote", () => describe(person, "note")],
 	...(person.blocked ? [] : [/** @type {Button} */ (["discordWriteTo", () => write(person.id)])]),
+	...(person.blocked || !bot.allowlist ? [] : [/** @type {Button} */ (
+		[person.allowed ? "discordListOut" : "discordListIn", () => choose("allow", { user: person.id, on: !person.allowed })]
+	)]),
 ];
 
 /** @param {{ id: string, name: string, username: string, nickname: string }} person */
