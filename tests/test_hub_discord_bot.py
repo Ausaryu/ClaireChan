@@ -208,11 +208,17 @@ def test_each_post_of_a_plugged_forum_gets_a_conversation(server: FakeDiscord, s
 
 
 def test_a_session_that_writes_in_private_gets_the_answers_and_sends_no_secret(
-	server: FakeDiscord, store: Store, tmp_path: Path,
+	server: FakeDiscord, store: Store, tmp_path: Path, tmp_path_factory: pytest.TempPathFactory,
 ) -> None:
+	# The hub of a test keeps its data in `tmp_path`
+	elsewhere = tmp_path_factory.mktemp("elsewhere")
+
 	async def test(service: DiscordService) -> None:
 		made = store.create("Mine")
-		await tools.follow(service, made.id, to_hub.Tool(tool="mcp__maps__discord_send", input={"user": str(ADA), "text": "Hi"}))
+		step = to_hub.Tool(tool="mcp__maps__discord_send", input={"user": str(ADA), "text": "Hi"}, use="t1")
+		await tools.follow(service, "server", made.id, step)
+		assert not service.kept.now.links, "nothing is sent yet"
+		await tools.call(service, "discord_send", step.input, "server")
 		assert service.kept.now.links == {str(LETTERS): made.id}
 		await asyncio.to_thread(server.say, ADA, "An answer", LETTERS)
 		await until(lambda: len(prompts(service, LETTERS)) == 1, "the answer")
@@ -221,13 +227,25 @@ def test_a_session_that_writes_in_private_gets_the_answers_and_sends_no_secret(
 		secret.write_text("KEY=1")
 		plan.write_text("The plan")
 		(tmp_path / "innocent.txt").symlink_to(secret)
-		for path in (secret, tmp_path / "innocent.txt"):
+
+		token = service.kept.folder / "token"
+		token.write_text(TOKEN)
+		(elsewhere / "link.txt").symlink_to(token)
+		(elsewhere / "twin.txt").hardlink_to(token)
+
+		linked = (tmp_path / "innocent.txt", elsewhere / "link.txt", elsewhere / "twin.txt")
+		for path in (secret, token, service.kept.file, plan, *linked):
 			with pytest.raises(ValueError, match="passwords or keys"):
 				await tools.call(service, "discord_send", {"room": str(LETTERS), "text": "", "files": [str(path)]}, "server")
 		with pytest.raises(ValueError, match="runs on the server"):
 			await tools.call(service, "discord_send", {"room": str(LETTERS), "text": "", "files": [str(plan)]}, "pc")
-		await tools.call(service, "discord_send", {"room": str(LETTERS), "text": "", "files": [str(plan)]}, "server")
-		assert server.sent[-1].files == {"plan.txt": b"The plan"}
+
+		(received := service.kept.folder / "files" / "1").mkdir(parents=True)
+		for folder in (elsewhere, received):
+			(folder / "plan.txt").write_text("The plan")
+			asked: dict[str, object] = {"room": str(LETTERS), "text": "", "files": [str(folder / "plan.txt")]}
+			await tools.call(service, "discord_send", asked, "server")
+			assert server.sent[-1].files == {"plan.txt": b"The plan"}
 
 	on_server(store, tmp_path, test)
 

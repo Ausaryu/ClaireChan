@@ -11,16 +11,15 @@ import aiohttp
 import discord
 
 from clairechan.discord_bot import audience
-from clairechan.discord_bot.catching_up import Reader, may_read
+from clairechan.discord_bot.catching_up import may_read
 from clairechan.discord_bot.history import Channel, History, Message, Recipient
 from clairechan.discord_bot.refusals import RefusedError
+from clairechan.hub.discord.reader import ServerReader
 from clairechan.hub.discord.settings import Kept, Person
 from clairechan.hub_protocol.discord import Content, Members
 
 # Constants
 LOG: logging.Logger = logging.getLogger("clairechan.hub")
-STRANGER_MESSAGES: int = 50
-""" How many messages of someone who waits for the user's yes are kept. """
 FOUND: int = 20
 
 
@@ -43,7 +42,7 @@ class ServerBot(discord.Client):
 		self.history, self.kept, self.heard, self.told = history, kept, heard, told
 		self.online = False
 		self.reading: asyncio.Task[None] | None = None
-		self.reader = Reader(self, history, lambda room: heard(room.id))
+		self.reader = ServerReader(self, history, kept, lambda room: heard(room.id))
 
 	@override
 	async def close(self) -> None:
@@ -85,7 +84,15 @@ class ServerBot(discord.Client):
 		self.reader.keep([message])
 		if message.channel.id in self.reader.live:
 			self.history.read_to(message.channel.id, newest=message.id)
-		self.heard(message.channel.id)
+		if not self.catching_up(message.channel.id):
+			self.heard(message.channel.id)
+
+	def catching_up(self, room: int) -> bool:
+		""" Whether what was said in a channel before its last message is still to be read, which is heard with it then. """
+		if room in self.reader.live or (self.online and (not self.reading or self.reading.done())):
+			return False
+		known = self.history.channel(room)
+		return bool(known and (known.newest or known.complete))
 
 	async def on_raw_message_edit(self, payload: discord.RawMessageUpdateEvent) -> None:
 		self.reader.keep([payload.message])
@@ -112,6 +119,9 @@ class ServerBot(discord.Client):
 	async def on_thread_update(self, _before: discord.Thread, after: discord.Thread) -> None:
 		self.reader.know(after)
 
+	async def on_thread_remove(self, thread: discord.Thread) -> None:
+		thread.me = None
+
 	async def on_raw_thread_delete(self, payload: discord.RawThreadDeleteEvent) -> None:
 		self.history.forget_channel(payload.thread_id)
 		self.heard(payload.thread_id)
@@ -122,7 +132,7 @@ class ServerBot(discord.Client):
 		self.reading = asyncio.create_task(self.reader.read_all())
 
 	def keep_private(self, channel: discord.DMChannel, author: discord.User | discord.Member) -> bool:
-		""" Whether a private message is to be kept: not that of someone blocked, nor all those of a stranger who waits for a yes. """
+		""" Whether a private message is to be kept: not that of someone blocked, which keeps the others from the bots too. """
 		if self.user and author.id == self.user.id:
 			return self.history.channel(channel.id) is not None
 		people, key = self.kept.now.people, str(author.id)
@@ -134,9 +144,7 @@ class ServerBot(discord.Client):
 			self.kept.save()
 		self.history.allow(Recipient(author.id, author.name))
 		self.history.know(Channel(channel.id, "", 0, author.name, "dm", author.id))
-		if self.kept.now.may_talk(author.id):
-			return True
-		return len(self.history.latest(channel.id, STRANGER_MESSAGES, 0)) < STRANGER_MESSAGES
+		return True
 
 	# What the hub asks
 	async def person(self, user: int) -> Person:
@@ -193,9 +201,15 @@ class ServerBot(discord.Client):
 		return allowed.view_channel and writes
 
 	def readable(self, room: Channel) -> bool:
+		""" Whether the bot may still read a channel, a thread as the channel it belongs to, which alone is known once archived. """
+		if not room.guild_id:
+			return True
 		channel = self.get_channel(room.id)
-		channel = channel.parent if isinstance(channel, discord.Thread) else channel
-		return not room.guild_id or (isinstance(channel, discord.abc.GuildChannel) and may_read(channel))
+		holder = channel if isinstance(channel, discord.abc.GuildChannel) else self.get_channel(room.parent)
+		if not isinstance(holder, discord.abc.GuildChannel) or not may_read(holder):
+			return False
+		joined = isinstance(channel, discord.Thread) and channel.me is not None
+		return room.kind != "private_thread" or joined or holder.permissions_for(holder.guild.me).manage_threads
 
 	def roles(self, room: Channel) -> set[int]:
 		""" The roles of the bot in the server of a channel, but the one everybody has. """
