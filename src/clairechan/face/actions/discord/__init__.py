@@ -101,7 +101,7 @@ ACTIONS: list[Action] = [
 	Action(
 		name="discord_send_dm",
 		description=f"Sends a private Discord message from the user's bot to an allowed recipient. The user is asked first, "
-		f"unless they asked for it and trust this recipient. {LIMIT}",
+		f"unless it is to the user themselves, or they asked for it and trust this recipient. {LIMIT}",
 		run=sending.send_dm,
 		parameters={
 			"user": NAMED,

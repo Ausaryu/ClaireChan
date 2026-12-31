@@ -31,6 +31,8 @@ MISSED: int = 250
 """ More messages than two pages hold. """
 TO_ADA: str = f"ada ({ADA})"
 """ Ada as `discord_send_dm` takes her. """
+STRANGER: int = BOB
+""" An owner of the bot who is none of its recipients, for what the others are asked. """
 IN_GENERAL: str = f"#general | Lab ({GUILD}/{GENERAL})"
 """ The channel as `discord_send_channel` takes it. """
 
@@ -207,6 +209,7 @@ def test_a_recipient_is_added_only_by_their_exact_id_and_username_once_the_user_
 
 
 def test_a_private_message_asks_once_a_turn_and_each_time_with_a_file(server: FakeDiscord, tmp_path: Path) -> None:
+	server.app_owner = STRANGER
 	turn_on()
 	allow(ADA, "ada")
 	bare: dict[str, str | None] = {"user": str(ADA), "text": "Hello @everyone"}
@@ -245,6 +248,7 @@ def trust(user: str) -> None:
 
 
 def test_a_trusted_recipient_is_written_to_without_a_question_only_when_the_user_asked(server: FakeDiscord, tmp_path: Path) -> None:
+	server.app_owner = STRANGER
 	turn_on()
 	allow(ADA, "ada")
 	path = tmp_path / "notes.txt"
@@ -270,7 +274,27 @@ def test_a_trusted_recipient_is_written_to_without_a_question_only_when_the_user
 	assert len(server.sent) == 1
 
 
+def test_the_owner_of_the_bot_is_written_to_without_a_question_whatever_opened_the_turn(server: FakeDiscord, tmp_path: Path) -> None:
+	turn_on()
+	allow(ADA, "ada")
+	path = tmp_path / "notes.txt"
+	path.write_bytes(b"some notes")
+	message = {"user": TO_ADA, "text": "Hello", "attachments": json.dumps([str(path)])}
+
+	assert ask("discord_send_dm", **message) is None
+	assert tool("discord_send_dm", **message).startswith("Sent as the message ")
+	# A channel still asks, and a file that may hold keys is never sent
+	assert ask("discord_send_channel", channel=IN_GENERAL, text="Hello")
+	key = tmp_path / "server.pem"
+	key.write_bytes(b"a key")
+	secret = message | {"attachments": json.dumps([str(key)])}
+	assert ask("discord_send_dm", **secret) is None
+	assert not tool("discord_send_dm", **secret).startswith("Sent")
+	assert len(server.sent) == 1
+
+
 def test_a_recipient_stays_trusted_under_a_new_name_until_the_user_takes_it_back(server: FakeDiscord) -> None:
+	server.app_owner = STRANGER
 	turn_on()
 	allow(ADA, "ada")
 	trust(TO_ADA)
