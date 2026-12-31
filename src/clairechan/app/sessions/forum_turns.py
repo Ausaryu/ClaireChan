@@ -92,7 +92,7 @@ class ForumTurns:
 			return turn.owned if turn.running else bool(turn.expected) and all(owned for _text, owned in turn.expected)
 
 	def taint(self, conversation: str) -> None:
-		""" Someone else wrote in the post: neither the turn that runs nor those about to are the owner's any more. """
+		""" The words of someone else came in: neither the turn that runs nor those about to are the owner's any more. """
 		with self.lock:
 			if turn := self.turns.get(conversation):
 				turn.owned = False
@@ -131,8 +131,8 @@ class ForumTurns:
 			inside = reads_post(turn, event.tool_name, event.tool_input)
 
 		owned = owned and only_the_user_joined(Path(event.transcript_path))
-		# What others wrote elsewhere enters the turn with it, the call itself being the owner's still
-		if not inside and gives_words(event.tool_name, event.tool_input):
+		# What others wrote enters the turn with it, in its own post too, the call itself being the owner's still
+		if gives_words(event.tool_name, event.tool_input):
 			self.taint(conversation)
 		return ruling(event, owned=owned, inside=inside)
 

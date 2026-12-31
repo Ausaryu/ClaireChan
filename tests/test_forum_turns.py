@@ -4,11 +4,15 @@ import json
 from pathlib import Path
 
 import pytest
-from claude_hooks import event
+from claude_hooks import body, event, never_ask
 from stouputils.typing import JsonDict
+from test_notes import Server
 
 from clairechan.app.sessions.forum_turns import ForumTurns, Ruling
-from clairechan.app.sessions.hook_server import decision
+from clairechan.app.sessions.hook_server import decision, reply
+from clairechan.app.sessions.sister_notes import SisterNotes
+from clairechan.app.sessions.stream import StreamSession
+from clairechan.app.sessions.user_turns import UserTurns
 from clairechan.claude_code import hooks
 
 # Constants
@@ -75,8 +79,6 @@ def test_the_owner_alone_is_obeyed_until_their_turn_ends(post: Post) -> None:
 	assert post.call("Bash") is Ruling.ASK
 	post.turn(owned=True)
 	assert post.call("Bash") is Ruling.OWN
-	# What the post holds is known to be there before the owner calls, and stays data
-	assert post.call(READ, {"channel": str(POST)}) is Ruling.FREE and post.call("Bash") is Ruling.OWN
 	post.hook("Stop")
 	assert post.call("Bash") is Ruling.ASK
 	# The same words, which nobody gave the session
@@ -132,10 +134,26 @@ def test_what_joined_the_turn_without_a_hook_takes_its_right(post: Post) -> None
 	assert post.call("Bash") is Ruling.ASK
 
 
-def test_reading_discord_elsewhere_takes_the_right_of_the_turn(post: Post) -> None:
+@pytest.mark.parametrize(("tool", "tool_input", "ruling"), [
+	(READ, {"channel": "901"}, Ruling.OWN), (READ, {"channel": str(POST)}, Ruling.FREE),
+	("mcp__clairechan__discord_attachment", {"message": "77", "attachment": "1"}, Ruling.FREE),
+])
+def test_reading_what_others_wrote_takes_the_right_of_the_turn(post: Post, tool: str, tool_input: JsonDict, ruling: Ruling) -> None:
 	post.turn(owned=True)
 	assert post.call("mcp__clairechan__discord_channels") is Ruling.OWN and post.call("Bash") is Ruling.OWN
-	assert post.call(READ, {"channel": "901"}) is Ruling.OWN
+	assert post.call(tool, tool_input) is ruling
+	assert post.call("Bash") is Ruling.ASK
+	post.hook("Stop")
+	post.turn(owned=True)
+	assert post.call("Bash") is Ruling.OWN
+
+
+def test_the_end_of_a_sister_learned_with_the_prompt_of_the_owner_takes_its_right(post: Post) -> None:
+	notes = SisterNotes()
+	notes.add("c1", "Tests ended.")
+	post.turns.expect("c1", ASKED, owned=True)
+	prompt = body("UserPromptSubmit", prompt=ASKED, transcript_path=str(post.transcript))
+	assert b"Tests ended." in reply(Server().received, "c1", prompt, UserTurns(), never_ask, StreamSession, post.turns, notes)
 	assert post.call("Bash") is Ruling.ASK
 
 
