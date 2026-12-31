@@ -6,7 +6,7 @@
 		"hub hub>client accounts: {by_runner: {server: [str]}, kind: str, logins: {server: {Pro: str}}, missing: {server: [{email: str, engine: str, name: str}]}, names: [str], preferred: str}",
 		"hub hub>client accounts: {by_runner: {server: [str]}, kind: str, logins: {server: {Pro: str}}, names: [str], preferred: str}",
 		"hub hub>client accounts: {kind: str, names: [], preferred: str}",
-		"hub hub>client hello: {accounts: {kind: str, names: [], preferred: str}, appearance: {}, busy: [], conversations: [], kind: str, late: [], limits: {}, live: {}, machines: {}, matrix: null, overview: {choices: {}, kind: str}, protocol: number, queues: {}, renew: bool, runners: [], speech: bool, tables: [], voice: str, works: {}}",
+		"hub hub>client hello: {accounts: {kind: str, names: [], preferred: str}, appearance: {}, bot: {kind: str, rooms: {}}, busy: [], conversations: [], kind: str, late: [], limits: {}, live: {}, machines: {}, matrix: null, overview: {choices: {}, kind: str}, protocol: number, queues: {}, renew: bool, runners: [], speech: bool, tables: [], voice: str, works: {}}",
 		"hub hub>client runners: {kind: str, runners: []}",
 		"hub hub>client runners: {kind: str, runners: [str]}",
 		"hub hub>runner conversations: {conversations: [], kind: str}",

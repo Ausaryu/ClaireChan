@@ -1,0 +1,12 @@
+{
+	"test_a_recording_that_hears_no_more_ends_and_says_so[confused-transport]": [
+		"link bot_acts: {kind: str, rooms: {*: str}}",
+		"link bot_acts: {kind: str, rooms: {}}",
+		"link recording: {kind: str, on: bool}"
+	],
+	"test_a_recording_that_hears_no_more_ends_and_says_so[kicked-transport]": [
+		"link bot_acts: {kind: str, rooms: {*: str}}",
+		"link bot_acts: {kind: str, rooms: {}}",
+		"link recording: {kind: str, on: bool}"
+	]
+}

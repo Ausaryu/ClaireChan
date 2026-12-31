@@ -90,7 +90,7 @@ class Children(QObject):
 			model:   As `claude --model` takes it, empty for the default one.
 			effort:  As `claude --effort` takes it, empty for the default one.
 			context: Tokens the child fills before it compacts, 0 for `SISTER_COMPACT_WINDOW`.
-			wake:    Whether its end starts a turn of hers. The user is told it either way, and she learns it at her next turn.
+			wake:    Whether its end starts a turn of the conversation that started it, which otherwise learns it at its next one.
 			account: The Claude account it runs on, as `accounts.toml` names it, empty for the default login.
 		"""
 		login = next(
@@ -109,8 +109,8 @@ class Children(QObject):
 		told = (
 			tr("Its end wakes you with its report.", "Sa fin te réveillera avec son rapport.") if wake
 			else tr(
-				"The user is told its end, and their assistant at its next turn.",
-				"L'utilisateur est prévenu de sa fin, et son assistante à son prochain tour.",
+				"The user is told its end, and the conversation that started it at its next turn.",
+				"L'utilisateur est prévenu de sa fin, et la conversation qui l'a lancée à son prochain tour.",
 			)
 		)
 		return tr(

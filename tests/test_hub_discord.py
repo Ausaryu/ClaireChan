@@ -13,6 +13,7 @@ from clairechan.hub import discord as service
 from clairechan.hub.store import Store
 from clairechan.hub_protocol.discord import (
 	Answer,
+	BotActs,
 	Browse,
 	Browsed,
 	Content,
@@ -95,4 +96,18 @@ def test_a_pc_that_does_not_answer_is_told(
 	with runner(client, pc):
 		silent = client.get("/api/discord/rooms", headers={"Authorization": f"Bearer {phone}"})
 	assert (silent.status_code, silent.json()) == (504, {"error": "The PC did not answer."})
+
+
+def test_the_clients_see_what_the_bot_does_until_the_pc_leaves(store: Store, client: TestClient) -> None:
+	phone, pc, server = store.pair("phone", "client"), store.pair("pc", "runner"), store.pair("server", "runner")
+	address = f"/ws/client?token={phone}"
+	with client.websocket_connect(address) as page:
+		assert receive_until(page, "hello")["bot"]["rooms"] == {}
+		with runner(client, pc) as on_pc, runner(client, server) as on_server:
+			send(on_server, BotActs({"12": "writes"}))
+			send(on_pc, BotActs({"13": "waits"}))
+			assert receive_until(page, "bot_acts")["rooms"] == {"13": "waits"}, "the bot is on the PC alone"
+			with client.websocket_connect(address) as late:
+				assert receive_until(late, "hello")["bot"]["rooms"] == {"13": "waits"}
+		assert receive_until(page, "bot_acts")["rooms"] == {}
 

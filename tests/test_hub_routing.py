@@ -532,8 +532,8 @@ def test_the_model_and_effort_picked_for_a_conversation_reach_its_runner_but_nev
 		receive_until(user, "event", "said")
 		assert receive_until(user, "event")["event"]["kind"] == "reply"
 		sent = on_pc.receive_json()
-		# What the hub keeps of its copies is read on a thread, and told whenever it is
-		while sent["kind"] in ("conversation", "copies"):
+		# What the hub keeps of its copies and of the PC's transcriptions is read on a thread, and told whenever it is
+		while sent["kind"] in ("conversation", "copies", "transcripts"):
 			sent = on_pc.receive_json()
 		assert (sent["kind"], sent["model"], sent["effort"]) == ("prompt", "opus", "max")
 

@@ -6,6 +6,7 @@ import { t } from "../i18n.js";
 import { api, reason } from "../hub.js";
 import { showPage } from "../conversations.js";
 import { nameTab } from "../address.js";
+import { showActs } from "./acts.js";
 import { drawMessage } from "./message.js";
 import { watchFaces } from "./faces.js";
 import { showMembers } from "./members.js";
@@ -180,6 +181,7 @@ function draw() {
 	if (listing) drawRooms(listing, state.discord, showDiscord);
 	const nodes = words ? drawFound() : state.discord ? drawRoom() : [element("p", "live-note", listing?.rooms.length ? t("discordPick") : "")];
 	$("discord-body").replaceChildren(...nodes);
+	showActs();
 }
 
 function drawRoom() {

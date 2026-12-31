@@ -231,6 +231,7 @@ def test_a_request_nobody_answers_in_time_stays_refused_whoever_answers_after(he
 	assert to_face.PermissionExpired(request=number) in headless.peer.sent
 	phone(headless, to_runner.Verdict(conversation=headless.conversation.id, request="r1", allowed=True))
 	headless.core.on_message(to_core.Verdict(request=number, allowed=True))
+	eventually(lambda: not headless.session.busy, "the refused turn to end")
 	settle(headless, "hello")
 	assert answers(headless) == ["deny"]
 	refusal = next(row for row in headless.sent() if row["type"] == "control_response")

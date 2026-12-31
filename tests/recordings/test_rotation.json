@@ -15,7 +15,7 @@
 		"hub client>hub rotate: {kind: str, rotation: {at: number, next: str, on: bool}}",
 		"hub hub>client accounts: {by_runner: {server: [str]}, in_use: {server: str}, kind: str, names: [str], preferred: str, rotation: {at: number, next: str}}",
 		"hub hub>client accounts: {by_runner: {server: [str]}, in_use: {server: str}, kind: str, names: [str], preferred: str}",
-		"hub hub>client hello: {accounts: {kind: str, names: [], preferred: str}, appearance: {}, busy: [], conversations: [], kind: str, late: [], limits: {}, live: {}, machines: {}, matrix: null, overview: {choices: {}, kind: str}, protocol: number, queues: {}, renew: bool, runners: [], speech: bool, tables: [], voice: str, works: {}}",
+		"hub hub>client hello: {accounts: {kind: str, names: [], preferred: str}, appearance: {}, bot: {kind: str, rooms: {}}, busy: [], conversations: [], kind: str, late: [], limits: {}, live: {}, machines: {}, matrix: null, overview: {choices: {}, kind: str}, protocol: number, queues: {}, renew: bool, runners: [], speech: bool, tables: [], voice: str, works: {}}",
 		"hub hub>client runners: {kind: str, runners: [str]}",
 		"hub hub>runner conversations: {conversations: [], kind: str}",
 		"hub hub>runner copies: {held: {}, kind: str}",

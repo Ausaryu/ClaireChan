@@ -51,6 +51,11 @@ declare namespace Protocol {
 			why: "asked" | "failed" | "reply";
 			since: number;
 		}
+		/** What the bot does now in each conversation where it works, by id, told by the PC at each change. */
+		interface BotActs {
+			kind: "bot_acts";
+			rooms?: { [key: string]: "transcribes" | "waits" | "writes" };
+		}
 		/** A part of what fills a context. */
 		interface Category {
 			id: string;
@@ -177,6 +182,7 @@ declare namespace Protocol {
 			works: { [key: string]: Work };
 			tables: TableEntry[];
 			overview: Overview;
+			bot: BotActs;
 			renew?: boolean;
 		}
 		/** An idea of a map, its fields empty for the look the page gives it by default. */
@@ -480,7 +486,7 @@ declare namespace Protocol {
 			text: string;
 			more: boolean;
 		}
-		type Message = Hello | Changed | Deleted | Usage | Context | Voice | Located | Printed | Shown | Queue | Received | Runners | SignInStatus | Accounts | Machines | Matrix | Appearance | Takeover | Event | Writing | Maps | MapChanged | TableList | Working | Dismissed | Error | Overview | Alert | MeetingChanged;
+		type Message = Hello | Changed | Deleted | Usage | Context | Voice | Located | Printed | Shown | Queue | Received | Runners | SignInStatus | Accounts | Machines | Matrix | Appearance | Takeover | Event | Writing | Maps | MapChanged | TableList | Working | Dismissed | Error | Overview | Alert | MeetingChanged | BotActs;
 	}
 	namespace FromClient {
 		/** The user has the commands the running turn waits for go on in the background, and what waits for the turn go to it. */

@@ -74,7 +74,7 @@
 		"hub hub>client event/prompt: {conversation: str, event: {at: number, id: number, kind: str, text: str}, kind: str}",
 		"hub hub>client event/reply: {conversation: str, event: {at: number, id: number, kind: str, text: str}, kind: str}",
 		"hub hub>client event/tool: {conversation: str, event: {at: number, id: number, input: {who: str}, kind: str, tool: str}, kind: str}",
-		"hub hub>client hello: {accounts: {kind: str, names: [], preferred: str}, appearance: {}, busy: [], conversations: [], kind: str, late: [], limits: {}, live: {}, machines: {}, matrix: null, overview: {choices: {}, kind: str}, protocol: number, queues: {}, renew: bool, runners: [str], speech: bool, tables: [], voice: str, works: {}}",
+		"hub hub>client hello: {accounts: {kind: str, names: [], preferred: str}, appearance: {}, bot: {kind: str, rooms: {}}, busy: [], conversations: [], kind: str, late: [], limits: {}, live: {}, machines: {}, matrix: null, overview: {choices: {}, kind: str}, protocol: number, queues: {}, renew: bool, runners: [str], speech: bool, tables: [], voice: str, works: {}}",
 		"hub runner>hub child: {asked: null, conversation: str, cwd: str, effort: str, events: [{input: {who: str}, kind: str, tool: str}, {kind: str, text: str}], kind: str, model: str, session: str, start: number, state: str, title: str}",
 		"sqlite index agents_by_time: CREATE INDEX agents_by_time ON agents (at)",
 		"sqlite index events_by_conversation: CREATE INDEX events_by_conversation ON events (conversation, id)",
@@ -113,7 +113,7 @@
 	"test_a_plugin_learns_which_conversation_called_its_tool_and_stands_beside_it": [
 		"hub hub>client event/reply: {conversation: str, event: {at: number, id: number, kind: str, text: str}, kind: str}",
 		"hub hub>client event/tool: {conversation: str, event: {at: number, id: number, input: {who: str}, kind: str, tool: str}, kind: str}",
-		"hub hub>client hello: {accounts: {kind: str, names: [], preferred: str}, appearance: {}, busy: [], conversations: [{account: str, account_picked: bool, autocompact: number, child: str, cwd: str, effort: str, id: str, model: str, plugin: str, resume_at: number, reviewer: str, runner: str, session: str, title: str, top_at: number, updated: number}], kind: str, late: [], limits: {}, live: {}, machines: {}, matrix: null, overview: {choices: {}, kind: str}, protocol: number, queues: {}, renew: bool, runners: [str], speech: bool, tables: [], voice: str, works: {}}",
+		"hub hub>client hello: {accounts: {kind: str, names: [], preferred: str}, appearance: {}, bot: {kind: str, rooms: {}}, busy: [], conversations: [{account: str, account_picked: bool, autocompact: number, child: str, cwd: str, effort: str, id: str, model: str, plugin: str, resume_at: number, reviewer: str, runner: str, session: str, title: str, top_at: number, updated: number}], kind: str, late: [], limits: {}, live: {}, machines: {}, matrix: null, overview: {choices: {}, kind: str}, protocol: number, queues: {}, renew: bool, runners: [str], speech: bool, tables: [], voice: str, works: {}}",
 		"hub runner>hub event/reply: {conversation: str, event: {kind: str, text: str}, kind: str}",
 		"hub runner>hub event/tool: {conversation: str, event: {input: {who: str}, kind: str, tool: str}, kind: str}",
 		"sqlite index agents_by_time: CREATE INDEX agents_by_time ON agents (at)",

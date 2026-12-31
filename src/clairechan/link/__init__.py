@@ -45,6 +45,8 @@ class Link(QObject):
 	""" A message of the other end, decoded: one of the `Message` of the module this end reads, `to_core` for the core. """
 	outgoing = Signal(bytes)
 	""" A line to write, which brings it to the Qt thread, the only one that may use the socket. """
+	closed = Signal()
+	""" The other end went away. """
 
 	def __init__(self) -> None:
 		super().__init__()
@@ -68,6 +70,7 @@ class Link(QObject):
 		self.decode = decode
 		socket.readyRead.connect(self.read)
 		socket.disconnected.connect(self.fail_asked)
+		socket.disconnected.connect(self.closed)
 		for line in self.waiting:
 			socket.write(line)
 		self.waiting = []

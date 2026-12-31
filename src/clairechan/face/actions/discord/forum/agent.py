@@ -111,7 +111,8 @@ class Agent:
 			self.posts.keep(room.id, skipped)
 		elif calls or await self.calm(room.id):
 			if not (wait_s := self.posts.wait_s(guild.id, guild.hourly)):
-				await self.answer(room, guild, unread, calls)
+				with SERVICE.doing(room.id, "writes"):
+					await self.answer(room, guild, unread, calls)
 			elif calls:
 				LOG.info("The Discord server %s had its %s replies of the hour", guild.id, guild.hourly)
 				await asyncio.sleep(wait_s)
@@ -122,10 +123,9 @@ class Agent:
 		self.spoken[post].clear()
 		try:
 			async with asyncio.timeout(CALM_S):
-				await self.spoken[post].wait()
+				return not await self.spoken[post].wait()
 		except TimeoutError:
 			return True
-		return False
 
 	def calls(self, room: discord.Thread, message: Message) -> bool:
 		""" Whether a recent message speaks to her: it mentions her, one of her roles or everyone, or answers her. """
@@ -252,8 +252,7 @@ class Agent:
 		account = Pool.load().choose(guild.account, engines=("claude",))
 		async with self.turns:
 			return await isolated.answer(
-				self.told(room, means=means), given,
-				model=guild.model, effort=guild.effort, config=account.config, token=account.token,
+				self.told(room, means=means), given, model=guild.model, effort=guild.effort, config=account.config, token=account.token
 			)
 
 	async def say(

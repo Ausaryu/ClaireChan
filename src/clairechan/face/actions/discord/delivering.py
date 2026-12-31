@@ -21,6 +21,7 @@ import msgspec
 from clairechan.claude_code import PROBE_FLAGS
 from clairechan.config import TRANSCRIPTIONS, Config
 from clairechan.face.actions.discord.downloading import safe_name
+from clairechan.face.actions.discord.service import SERVICE
 from clairechan.i18n import tr
 from clairechan.voice import voice_channel
 from clairechan.voice.voice_channel import SESSION, Session
@@ -53,6 +54,12 @@ class Delivery:
 
 	async def deliver(self, folder: Path, ended: asyncio.Event) -> None:
 		""" Has a session transcribed, from now or once it `ended` as the config says, then posts its text. """
+		with SERVICE.doing(voice_channel.load(folder).channel_id, "transcribes"):
+			code = await self.transcribe(folder, ended)
+			await ended.wait()
+			await self.post(folder, done=code == 0)
+
+	async def transcribe(self, folder: Path, ended: asyncio.Event) -> int:
 		if Config.load().discord_transcribe_after:
 			await ended.wait()
 		async with self.transcribing:
@@ -62,13 +69,11 @@ class Delivery:
 					*TRANSCRIBER, str(folder), stdin=asyncio.subprocess.PIPE, stdout=log, stderr=log, creationflags=PROBE_FLAGS,
 				)
 			try:
-				code = await process.wait()
+				return await process.wait()
 			finally:
 				if process.returncode is None:
 					process.kill()
 					await process.wait()
-		await ended.wait()
-		await self.post(folder, done=code == 0)
 
 	async def post(self, folder: Path, *, done: bool) -> None:
 		""" Gives the user, then the channel, the text and drops the session, or says once that it failed and keeps it. """

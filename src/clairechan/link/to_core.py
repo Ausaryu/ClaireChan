@@ -5,6 +5,7 @@ from typing import dataclass_transform
 import msgspec
 from stouputils.typing import JsonDict
 
+from clairechan.hub_protocol.discord import BotActs
 from clairechan.hub_protocol.receipts import Taken, Untaken
 from clairechan.hub_protocol.to_hub import Asked
 from clairechan.link import Reply
@@ -50,6 +51,13 @@ class Type(ToCore, tag="type"):
 	""" A prompt for the conversation her voice talks to, written by the user or, with an `origin`, by the app. """
 	text: str
 	origin: str
+
+
+class SisterEnded(ToCore, tag="sister_ended"):
+	""" A Claude sister session ended: `text` is for the conversation `parent`, which started it, and `wake` starts a turn of it. """
+	parent: str
+	text: str
+	wake: bool
 
 
 class ConfirmModel(ToCore, tag="confirm_model"):
@@ -171,7 +179,8 @@ class RestartApp(ToCore, tag="restart_app"):
 # Constants
 Message = (
 	Hello | Tools | Type | ConfirmModel | RestartSession | Interrupt | OpenSession | Compact | Converse | Say | Hush | Volume | Asking
-	| Cancel | Verdict | Meeting | Recording | Child | ChildRefused | Taken | Untaken | AgentsLogged | Free | Quit | RestartApp
+	| Cancel | Verdict | Meeting | Recording | Child | ChildRefused | Taken | Untaken | AgentsLogged | BotActs | Free | Quit
+	| RestartApp | SisterEnded
 )
 """ Every message the core reads. """
 DECODER: msgspec.json.Decoder[Message | Reply] = msgspec.json.Decoder(Message | Reply)

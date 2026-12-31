@@ -1,18 +1,26 @@
-""" Start a Codex sister in the project chosen by the parent and return its report to that conversation. """
+""" Start a Codex sister in the project chosen by the parent, and return the end of any sister to the conversation that started it. """
+import logging
 import time
 import uuid
 from collections.abc import Mapping
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from PySide6.QtCore import QTimer
+
+from clairechan.app import spoken_conversations
 from clairechan.claude_code import Choice, is_claude
 from clairechan.conversations import usage_log
 from clairechan.conversations.registry import Conversation
 from clairechan.engines.engine import Told
 from clairechan.hub_protocol import to_hub
+from clairechan.link import to_core
 
 if TYPE_CHECKING:
 	from clairechan.app.core import Core
+
+LOG: logging.Logger = logging.getLogger("clairechan")
 
 
 class Sisters:
@@ -102,6 +110,22 @@ class Sisters:
 			detail = f", {count} tool calls, last: {last}" if last else ""
 			lines.append(f"{child.title} ({child.model}): {status}{age}{detail}")
 		return "\n".join(lines)
+
+	def tell_parent(self, ended: to_core.SisterEnded) -> None:
+		""" Gives the end of a Claude sister to the conversation that started it, and to no other when that one is gone.
+		A note waits for the hook of its next prompt. Codex has no such hook, so a ChatGPT conversation is woken instead. """
+		if not (parent := self.core.registry.get(ended.parent)):
+			LOG.info("The conversation %s is gone, the end of its sister session goes to no other", ended.parent)
+		elif ended.wake or self.core.pool.find(parent.account).engine == "codex":
+			spoken_conversations.tell(self.core, parent.id, ended.text)
+		else:
+			self.core.hooks.sister_notes.add(parent.id, ended.text)
+
+	def on_turn_end(self, conversation: Conversation, text: str) -> None:
+		if conversation.id in self.waiting_sisters:
+			self.finish_sister(conversation, text)
+		if conversation.id in self.reports:
+			QTimer.singleShot(0, partial(self.deliver_reports, conversation.id))
 
 	def finish_sister(self, child: Conversation, text: str) -> None:
 		# A message held during the turn is sent as it ends, and starts another one to report

@@ -19,6 +19,7 @@ from clairechan.face.actions.agents.ending import Ending
 from clairechan.face.actions.agents.service import describe_tool, log_usage
 from clairechan.face.permission.asker import Asker
 from clairechan.face.presence import Presence
+from clairechan.link import PEER, to_core
 from clairechan.paths import APP_DATA
 
 # Constants
@@ -173,9 +174,16 @@ class Turn(QObject):
 			self.dialog = request.tool
 
 	def on_sister_ended(self, ending: Ending) -> None:
-		""" A sister session ended: it starts a turn when she asked to be woken, else she learns it with her next one. """
+		""" A sister session ended: it starts a turn of the conversation that started it when it asked to be woken,
+		else it is learned with the next one. That of the dream, which no conversation started, wakes the one her voice talks to. """
 		LOG.info("Child session finished: %s", ending.name)
-		if ending.wake:
+		if ending.parent:
+			text = ending.wake_prompt if ending.wake else ending.note
+			if ending.wake:
+				# Her voice may talk to that conversation, whose turn then reaches the bubble
+				self.typed.append(text)
+			PEER.send(to_core.SisterEnded(ending.parent, text, ending.wake))
+		elif ending.dream:
 			self.queue(ending.wake_prompt, "child")
 		else:
 			self.note(ending.note)

@@ -26,6 +26,7 @@ from websockets.exceptions import ConnectionClosedError
 from clairechan.app.hub_link import link as link_module
 from clairechan.app.hub_link.bridge import HubBridge
 from clairechan.app.hub_link.link import HubLink
+from clairechan.app.hub_link.sisters import on_face
 from clairechan.app.permissions import OpenRequest, Permissions
 from clairechan.app.sessions import session as session_module
 from clairechan.app.sessions.cut import CutTurns
@@ -150,7 +151,10 @@ def bridge(app: QApplication, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
 	monkeypatch.setattr(agent_events, "HOME", tmp_path / "home")
 	monkeypatch.setattr(agent_events, "CAPTURES", tmp_path / "captures")
 	core = FakeCore(Registry(tmp_path / "conversations.json", tmp_path / "session_id"))
-	yield HubBridge(link, core), core, sent  # type: ignore[arg-type]
+	made = HubBridge(link, core)  # type: ignore[arg-type]
+	yield made, core, sent
+	# Kept alive by its cycles until the garbage collector runs, it would tell the link of a later test
+	PEER.closed.disconnect(made.bot.on_closed)
 
 
 def test_the_pc_answers_where_the_items_dropped_into_the_hubs_page_lie_without_the_qt_thread(
@@ -1034,4 +1038,20 @@ def test_the_pc_tells_the_hub_what_its_agents_used_as_it_connects_and_whenever_o
 def events_of(sent: list[JsonDict]) -> list[tuple[str, str]]:
 	""" The conversation and the kind of each event among the messages sent to the hub. """
 	return [(message["conversation"], message["event"]["kind"]) for message in sent if message["kind"] == "event"]
+
+
+def test_the_hub_is_told_again_what_the_bot_does_as_it_connects_and_nothing_once_her_face_is_gone(
+	bridge: tuple[HubBridge, FakeCore, list[JsonDict]],
+) -> None:
+	link_bridge, _core, sent = bridge
+
+	def acts() -> list[JsonDict]:
+		return [message.get("rooms", {}) for message in sent if message["kind"] == "bot_acts"]
+
+	on_face(link_bridge, to_core.BotActs({"13": "writes"}))
+	link_bridge.link.opened.emit()
+	assert acts() == [{"13": "writes"}] * 2
+	PEER.closed.emit()
+	link_bridge.link.opened.emit()
+	assert acts()[2:] == [{}, {}]
 

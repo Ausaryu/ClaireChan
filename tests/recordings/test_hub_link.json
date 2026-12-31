@@ -150,6 +150,17 @@
 		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}",
 		"file copy: {cut: [], cwd: str, runner: str, session: str, sizes: {*: number}, updated: number}"
 	],
+	"test_the_hub_is_told_again_what_the_bot_does_as_it_connects_and_nothing_once_her_face_is_gone": [
+		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}",
+		"hub runner>hub accounts: {kind: str, models: {openai: [str]}, names: [str]}",
+		"hub runner>hub agents: {agents: [], kind: str}",
+		"hub runner>hub appearance: {face: str, kind: str, name: str, skin: str}",
+		"hub runner>hub bot_acts: {kind: str, rooms: {*: str}}",
+		"hub runner>hub bot_acts: {kind: str, rooms: {}}",
+		"hub runner>hub focus: {conversation: str, kind: str}",
+		"hub runner>hub matrix: {kind: str, off: [], remote: [], revision: number, themes: []}",
+		"hub runner>hub taken: {kind: str}"
+	],
 	"test_the_hub_is_told_which_conversation_her_voice_talks_to": [
 		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}",
 		"hub runner>hub accounts: {kind: str, models: {openai: [str]}, names: [str]}",

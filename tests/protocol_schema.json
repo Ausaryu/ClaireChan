@@ -1298,6 +1298,32 @@
 				"title": "Awaiting",
 				"type": "object"
 			},
+			"BotActs": {
+				"description": "What the bot does now in each conversation where it works, by id, told by the PC at each change. ",
+				"properties": {
+					"kind": {
+						"enum": [
+							"bot_acts"
+						]
+					},
+					"rooms": {
+						"additionalProperties": {
+							"enum": [
+								"transcribes",
+								"waits",
+								"writes"
+							]
+						},
+						"default": {},
+						"type": "object"
+					}
+				},
+				"required": [
+					"kind"
+				],
+				"title": "BotActs",
+				"type": "object"
+			},
 			"Category": {
 				"description": "A part of what fills a context. ",
 				"properties": {
@@ -1731,6 +1757,9 @@
 					"appearance": {
 						"$ref": "#/$defs/Look"
 					},
+					"bot": {
+						"$ref": "#/$defs/BotActs"
+					},
 					"busy": {
 						"items": {
 							"type": "string"
@@ -1843,7 +1872,8 @@
 					"live",
 					"works",
 					"tables",
-					"overview"
+					"overview",
+					"bot"
 				],
 				"title": "Hello",
 				"type": "object"
@@ -3235,6 +3265,9 @@
 				},
 				{
 					"$ref": "#/$defs/MeetingChanged"
+				},
+				{
+					"$ref": "#/$defs/BotActs"
 				}
 			],
 			"discriminator": {
@@ -3242,6 +3275,7 @@
 					"accounts": "#/$defs/Accounts",
 					"alert": "#/$defs/Alert",
 					"appearance": "#/$defs/Appearance",
+					"bot_acts": "#/$defs/BotActs",
 					"context": "#/$defs/Context",
 					"conversation": "#/$defs/Changed",
 					"deleted": "#/$defs/Deleted",
@@ -3535,6 +3569,32 @@
 					"tool"
 				],
 				"title": "Asked",
+				"type": "object"
+			},
+			"BotActs": {
+				"description": "What the bot does now in each conversation where it works, by id, told by the PC at each change. ",
+				"properties": {
+					"kind": {
+						"enum": [
+							"bot_acts"
+						]
+					},
+					"rooms": {
+						"additionalProperties": {
+							"enum": [
+								"transcribes",
+								"waits",
+								"writes"
+							]
+						},
+						"default": {},
+						"type": "object"
+					}
+				},
+				"required": [
+					"kind"
+				],
+				"title": "BotActs",
 				"type": "object"
 			},
 			"Branched": {
@@ -5854,7 +5914,7 @@
 							"$ref": "#/$defs/Focus"
 						},
 						{
-							"$ref": "#/$defs/Tell"
+							"$ref": "#/$defs/BotActs"
 						},
 						{
 							"$ref": "#/$defs/McpAnswer"
@@ -5875,15 +5935,6 @@
 							"$ref": "#/$defs/Untaken"
 						},
 						{
-							"$ref": "#/$defs/Tokens"
-						},
-						{
-							"$ref": "#/$defs/OwnSessions"
-						},
-						{
-							"$ref": "#/$defs/SessionSteps"
-						},
-						{
 							"$ref": "#/$defs/Event"
 						},
 						{
@@ -5894,6 +5945,18 @@
 						},
 						{
 							"$ref": "#/$defs/Browsed"
+						},
+						{
+							"$ref": "#/$defs/Tell"
+						},
+						{
+							"$ref": "#/$defs/Tokens"
+						},
+						{
+							"$ref": "#/$defs/OwnSessions"
+						},
+						{
+							"$ref": "#/$defs/SessionSteps"
 						}
 					],
 					"discriminator": {
@@ -5902,6 +5965,7 @@
 							"adopt": "#/$defs/Adopt",
 							"agents": "#/$defs/Agents",
 							"appearance": "#/$defs/Appearance",
+							"bot_acts": "#/$defs/BotActs",
 							"branched": "#/$defs/Branched",
 							"browsed": "#/$defs/Browsed",
 							"child": "#/$defs/Child",

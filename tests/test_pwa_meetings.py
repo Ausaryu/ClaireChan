@@ -72,12 +72,14 @@ def shown(page: Gestures) -> JsonDict:
 
 def click(page: Gestures, text: str) -> None:
 	""" Presses the button of the page, or of the dialog over it, that reads `text`. """
-	page.press(f"""(() => {{
+	script = f"""(() => {{
 		const buttons = [...document.querySelectorAll("dialog[open] button, #meetings button")];
 		const found = buttons.find((each) => each.checkVisibility() && each.textContent.trim() === {json.dumps(text)});
-		found.scrollIntoView({{ block: "center" }});
+		found?.scrollIntoView({{ block: "center" }});
 		return found;
-	}})()""")
+	}})()"""
+	eventually(lambda: page.run(f"Boolean({script})"), f"the button {text}")
+	page.press(script)
 
 
 def reload_cut(page: Gestures) -> None:

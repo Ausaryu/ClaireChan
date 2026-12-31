@@ -9,7 +9,7 @@ from clairechan.conversations.permission import Detail
 from clairechan.conversations.usage_log import Agent
 from clairechan.hub_protocol.adopt import Adopt
 from clairechan.hub_protocol.branch import Branched
-from clairechan.hub_protocol.discord import Browsed
+from clairechan.hub_protocol.discord import BotActs, Browsed
 from clairechan.hub_protocol.logins import Accounts, SignInStatus
 from clairechan.hub_protocol.matrix_tree import Theme
 from clairechan.hub_protocol.overview import OwnSessions, SessionSteps
@@ -276,20 +276,17 @@ class Died(Happened, tag="died"):
 
 
 # Constants
-Message = (
-	SignInStatus | Adopt | Copy | Uncopy | Mirror | Child | Located | Mcp | Matrix | Appearance | Agents | Accounts | Focus | Tell
-)
-""" Every message of a runner but its events and the rest of `Frame`. The `copy` is the one the hub passes on to the PC as it is. """
 Events = (
 	Prompt | Session | Usage | Context | Limits | Waiting | Said | Tool | Result | Asked | Answered | Expired | Place
 	| Thought | Reply | Failed | Died
 )
 """ Every event an agent tells, which its runner passes on. """
 Frame = (
-	Message | McpAnswer | Tasks | VideoPiece | Transcribed | Taken | Untaken | Tokens | OwnSessions | SessionSteps | Event
-	| Branched | Printed | FromPc | Browsed
+	SignInStatus | Adopt | Copy | Uncopy | Mirror | Child | Located | Mcp | Matrix | Appearance | Agents | Accounts | Focus | BotActs
+	| McpAnswer | Tasks | VideoPiece | Transcribed | Taken | Untaken | Event | Branched | Printed | FromPc | Browsed
+	| Tell | Tokens | OwnSessions | SessionSteps
 )
-""" Everything a runner sends, the `mcp_answer` being the PC's to a call of another machine. """
+""" Everything a runner sends: the `copy` is passed on to the PC as it is, the `mcp_answer` is the PC's to another machine's call. """
 DECODER: msgspec.json.Decoder[Frame] = msgspec.json.Decoder(Frame)
 ENCODER: msgspec.json.Encoder = msgspec.json.Encoder()
 

@@ -4,6 +4,7 @@ import base64
 import binascii
 import hashlib
 import json
+import mimetypes
 import os
 import struct
 import time
@@ -44,6 +45,8 @@ FRESH: str = "private, no-cache"
 """ Asked again at each load, and kept by no proxy on the way: one that serves an old file beside a new one breaks the page. """
 ROUTES: dict[str, str] = {"index.html": "/", "manifest.webmanifest": "/manifest.webmanifest"}
 """ The files of `STATIC` the hub serves at the root, which the service worker keeps under that address. """
+# The registry of Windows may give these modules another type, with which a browser refuses them and the page never starts
+mimetypes.add_type("text/javascript", ".mjs")
 
 
 # Classes

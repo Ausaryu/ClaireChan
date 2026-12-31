@@ -10,6 +10,7 @@ import pytest
 import test_discord_forum
 from fake_discord import ADA, BOB, BOT, FakeDiscord
 from PySide6.QtWidgets import QMessageBox, QSystemTrayIcon
+from test_discord import turn_off
 from test_discord_forum import CALL, Claude, answered, enter, read
 from waiting import eventually
 
@@ -20,6 +21,7 @@ from clairechan.face.actions.discord.forum.settings import Mode
 from clairechan.face.actions.discord.history import Message
 from clairechan.face.actions.discord.service import SERVICE
 from clairechan.face.tray.discord_requests import RequestWindow
+from clairechan.link import PEER, to_core
 
 # Constants
 server = test_discord_forum.server
@@ -227,4 +229,35 @@ def test_a_request_that_waits_no_more_takes_its_window_away() -> None:
 	window.drop(request)
 	eventually(lambda: not window.isVisible(), "the window to go")
 	assert not answers
+
+
+def test_the_hub_is_told_what_the_bot_does_in_a_post_and_nothing_once_it_stops(
+	server: FakeDiscord, claude: Claude, post: int, pc: Asked, picture: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+	told: list[object] = []
+	monkeypatch.setattr(PEER, "send", told.append)
+	let_act()
+
+	def acts() -> list[str]:
+		""" What it did since the last look, by the post alone. """
+		rooms = [message.rooms for message in told if isinstance(message, to_core.BotActs)]
+		told.clear()
+		assert all(set(room) <= {str(post)} for room in rooms)
+		return [room.get(str(post), "") for room in rooms]
+
+	claude.answers("On it.", f"Here.\n[file] {picture}", f"Here.\n[file] {picture}")
+	server.say(ADA, f"{CALL} Study the cat", post)
+	answered(server, 1)
+	assert acts() == ["writes", ""]
+
+	pc.answer = True
+	server.say(BOB, f"{CALL} Send the cat", post)
+	answered(server, 2)
+	assert acts() == ["writes", "waits", "writes", ""]
+
+	pc.answer = None
+	server.say(BOB, f"{CALL} Send it again", post)
+	eventually(lambda: len(pc.requests) == 2, "the request")
+	turn_off()
+	assert acts()[-1] == ""
 

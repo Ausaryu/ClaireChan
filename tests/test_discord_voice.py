@@ -16,6 +16,7 @@ from clairechan.face import actions
 from clairechan.face.actions.discord import delivering, receiving, recording, service
 from clairechan.face.actions.discord.receiving import Heard
 from clairechan.face.actions.discord.service import SERVICE
+from clairechan.link import PEER, to_core
 from clairechan.voice import transcriber, voice_channel
 from clairechan.voice.voice_channel import Recorder, Session
 
@@ -61,11 +62,8 @@ class Voice:
 # Functions
 @pytest.fixture
 def voice(server: FakeDiscord, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Voice:
-	""" A voice channel of the fake server, and the connection the bot gets to it. """
-	server.rooms[LOUNGE] = server.room(LOUNGE, "lounge", VOICE_KIND) | {
-		"bitrate": 64000, "user_limit": 0, "permission_overwrites": [{"id": str(GUILD), "type": 0, "allow": str(SPEAK), "deny": "0"}],
-	}
-	server.said[LOUNGE] = []
+	""" The connection the bot gets to the voice channel of the fake server. """
+	open_lounge(server, monkeypatch, tmp_path)
 	fake = Voice()
 
 	async def join(_channel: discord.VoiceChannel, heard: Heard) -> Voice:
@@ -76,13 +74,23 @@ def voice(server: FakeDiscord, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) 
 		return fake
 
 	monkeypatch.setattr(receiving, "join", join)
+	return fake
+
+
+def open_lounge(server: FakeDiscord, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+	""" Gives the fake server a voice channel, whose recordings go to the fake Whisper. """
+	server.rooms[LOUNGE] = server.room(LOUNGE, "lounge", VOICE_KIND) | {
+		"bitrate": 64000, "user_limit": 0, "permission_overwrites": [{"id": str(GUILD), "type": 0, "allow": str(SPEAK), "deny": "0"}],
+	}
+	server.said[LOUNGE] = []
 	monkeypatch.setattr(recording, "TICK_S", 0.02)
 	monkeypatch.setattr(transcriber, "POLL_S", 0.02)
 	monkeypatch.setattr(delivering, "TRANSCRIBER", (sys.executable, str(FAKE_TRANSCRIBER)))
+	# The debug allocator of the development mode stops CTranslate2's Python at its exit, as in `test_changes.py`
+	monkeypatch.setenv("PYTHONDEVMODE", "")
 	monkeypatch.setattr(delivering, "TRANSCRIPTIONS", tmp_path / "Transcriptions")
 	monkeypatch.setattr(voice_channel, "FOLDER", tmp_path / "voice")
 	monkeypatch.setattr(service, "MEETING_STATE", tmp_path / "meeting.json")
-	return fake
 
 
 def sound(seconds: float, level: int = 8192) -> bytes:
@@ -358,4 +366,21 @@ def test_a_message_with_too_many_names_counts_them() -> None:
 
 	assert told(1).endswith(r"#lounge · 42 s · speaker\_0")
 	assert told(300).endswith("· 300 speakers")
+
+
+def test_the_hub_is_told_of_a_transcription_until_its_text_is_posted(
+	server: FakeDiscord, voice: Voice, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+	told: list[object] = []
+	monkeypatch.setattr(PEER, "send", told.append)
+	start(server, voice, ADA)
+	voice.say(ADA, 0.5)
+	stop()
+	posted(server)
+
+	def acts() -> list[to_core.BotActs]:
+		return [message for message in told if isinstance(message, to_core.BotActs)]
+
+	eventually(lambda: len(acts()) == 2, "the end to be told")
+	assert acts() == [to_core.BotActs({str(LOUNGE): "transcribes"}), to_core.BotActs()]
 

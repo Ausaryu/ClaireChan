@@ -78,7 +78,7 @@ const hello = {
 	kind: "hello", protocol: location.search.startsWith("?outdated") && loads === 1 ? 2 : 1,
 	runners: ["pc"], limits: {}, voice: "", busy: [], speech: false, queues: {}, late: [], matrix: null,
 	accounts: { names: [], preferred: "", versions: { pc: { opus: "5.5", sonnet: "5.5", fable: "5.2", haiku: "5.5" } } },
-	appearance: { name: "Claire", face: "" }, machines: { pc: "PC" },
+	appearance: { name: "Claire", face: "" }, machines: { pc: "PC" }, bot: { rooms: {} },
 	conversations: [{ id: "c1", title: "Missions", runner: "pc", account: "", updated: 2, cwd: "", session: "s1", child: "" }],
 };
 window.WebSocket = class {
@@ -146,10 +146,11 @@ Object.defineProperty(navigator, "mediaDevices", { value: { getUserMedia: async 
 CHROME: tuple[str, ...] = (
 	"--headless=new", "--disable-gpu", "--no-sandbox", "--no-first-run", "--disable-background-networking", "--lang=en-US",
 	"--disable-component-update", "--disable-extensions", "--disable-default-apps", "--disable-sync", "--disable-breakpad",
-	"--disable-features=SpareRendererForSitePerProcess,Translate,MediaRouter,OptimizationHints",
+	"--disable-features=SpareRendererForSitePerProcess,Translate,MediaRouter,OptimizationHints", "--window-size=1024,768",
 )
-""" How the tests start Chrome: headless, in English, without the services of its own, which slow every start and wake its updater,
-nor the processes it keeps ready for pages to come, half of those the tests started. """
+""" How the tests start Chrome: headless, in English, in a window as wide on every screen, which sets how the page lays itself out,
+without the services of its own, which slow every start and wake its updater, nor the processes it keeps ready for pages to come,
+half of those the tests started. """
 COLOR: JsonDict = {
 	"header": "Color", "question": "Which color?", "multiSelect": False,
 	"options": [{"label": "Red", "description": "Warm"}, {"label": "Blue", "description": ""}],

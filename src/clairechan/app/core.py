@@ -104,6 +104,8 @@ class Core(QObject):
 				self.take_tools(offer, live=True)
 			case to_core.Type(text=text, origin=origin):
 				self.type(text, origin)
+			case to_core.SisterEnded() as ended:
+				self.sisters.tell_parent(ended)
 			case to_core.ConfirmModel(conversation=conversation_id, model=model):
 				desktop.confirm_model(self, conversation_id, model)
 			case to_core.RestartSession():
@@ -134,7 +136,7 @@ class Core(QObject):
 				self.permissions.answer(request, allowed=allowed, answers=answers)
 			case to_core.Meeting(ask=ask, on=on):
 				PEER.send(Reply(to=ask, text=MEETING.start_as_configured() if on else MEETING.stop()))
-			case to_core.Child() | to_core.ChildRefused() | to_core.AgentsLogged() | Taken() | Untaken():
+			case to_core.Child() | to_core.ChildRefused() | to_core.AgentsLogged() | to_core.BotActs() | Taken() | Untaken():
 				if self.hub:
 					sisters.on_face(self.hub, message)
 			case to_core.Free() | to_core.Recording():
@@ -254,10 +256,7 @@ class Core(QObject):
 			PEER.send(to_face.Hook(event=event))
 		if isinstance(event, claude_hooks.TurnEnd):
 			self.on_turn_end(session, event, focused=focused, remote=remote)
-			if conversation_id in self.sisters.waiting_sisters:
-				self.sisters.finish_sister(conversation, event.text)
-			if conversation_id in self.sisters.reports:
-				QTimer.singleShot(0, partial(self.sisters.deliver_reports, conversation_id))
+			self.sisters.on_turn_end(conversation, event.text)
 
 	def on_turn_end(self, session: Session, event: claude_hooks.TurnEnd, *, focused: bool, remote: bool) -> None:
 		self.permissions.forget(session)

@@ -9,7 +9,7 @@ from PySide6.QtCore import QObject, Signal
 from stouputils.typing import JsonDict
 
 from clairechan.app import loop
-from clairechan.app.hub_link import machine, shell_tasks, sisters, waking
+from clairechan.app.hub_link import discord, machine, shell_tasks, sisters, waking
 from clairechan.app.hub_link.link import MACHINE, HubLink
 from clairechan.app.hub_link.prompts import follow, on_choice, receipts, stop, take_prompt, took_sent, unqueue
 from clairechan.app.permissions import Permissions
@@ -88,7 +88,7 @@ class HubBridge(QObject):
 		""" Each child session with all of its steps, by its conversation's id. """
 		self.machine = machine.Machine(self)
 		""" The PC's terminals, tokens and accounts, followed as a runner follows those of its machine. """
-		self.teller = sisters.Teller(link.send, core.pool)
+		self.teller, self.bot = sisters.Teller(link.send, core.pool), discord.BotTeller(link)
 		link.received.connect(self.on_message)
 		link.opened.connect(self.adopt_all)
 

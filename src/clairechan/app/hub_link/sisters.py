@@ -25,7 +25,7 @@ type Asked = (
 	| to_runner.Verdict
 )
 """ What the hub asks of a sister session, as of any conversation. """
-type Told = to_core.Child | to_core.ChildRefused | to_core.AgentsLogged | Taken | Untaken
+type Told = to_core.Child | to_core.ChildRefused | to_core.AgentsLogged | to_core.BotActs | Taken | Untaken
 
 
 # Classes
@@ -130,7 +130,7 @@ def type_into(bridge: HubBridge, child_id: str, message: to_runner.ChildPrompt) 
 
 
 def on_face(bridge: HubBridge, message: Told) -> None:
-	""" Tells the hub what her face says of the sister sessions and of her agents. """
+	""" Tells the hub what her face says of the sister sessions, of her agents and of the Discord bot. """
 	match message:
 		case to_core.Child():
 			bridge.on_child(message)
@@ -140,6 +140,8 @@ def on_face(bridge: HubBridge, message: Told) -> None:
 			bridge.link.send(message)
 		case to_core.AgentsLogged():
 			bridge.tell_agent_usage()
+		case to_core.BotActs():
+			bridge.bot.tell(message)
 		case _:
 			assert_never(message)
 

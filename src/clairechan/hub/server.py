@@ -93,8 +93,9 @@ class Hub:
 		""" The accounts each connected runner's new conversations may go to, by runner. """
 		self.preferred, self.rotation = accounts.read_preferred(self), accounts.read_rotation(self)
 		""" The account the user picked for new conversations, empty for each runner's first. """
-		self.voice = ""
-		""" The conversation the PC's voice talks to, which its push to talk goes to, while the PC is connected. """
+		self.voice, self.bot = "", to_hub.BotActs()
+		""" The conversation the PC's voice talks to, which its push to talk goes to, and what its Discord bot does now,
+		both as the PC tells them while it is connected. """
 		self.busy: dict[str, str] = {}
 		""" The runner that runs each conversation's turn, between a prompt and its reply, even once it went elsewhere. """
 		self.ended: set[str] = set()
@@ -235,7 +236,7 @@ class Hub:
 	def hello(self) -> to_client.Hello:
 		return to_client.Hello(
 			conversations=[conversation.public() for conversation in self.store.conversations()], runners=sorted(self.runners),
-			limits=self.limits, voice=self.voice, busy=sorted(self.busy), machines=self.machine_names(),
+			limits=self.limits, voice=self.voice, busy=sorted(self.busy), machines=self.machine_names(), bot=self.bot,
 			queues={
 				conversation: queue for conversation in sorted({prompt.conversation for prompt in self.store.prompts()})
 				if (queue := queues.queue_of(self, conversation))

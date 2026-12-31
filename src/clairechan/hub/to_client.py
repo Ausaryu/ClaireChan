@@ -102,6 +102,8 @@ class Hello(ToClient, tag="hello"):
 	""" The round tables, which the `tables` messages go on telling. """
 	overview: Overview
 	""" What the `overview` messages go on telling. """
+	bot: to_hub.BotActs
+	""" What the Discord bot does, which the `bot_acts` messages go on telling. """
 	renew: bool | msgspec.UnsetType = msgspec.UNSET
 
 
@@ -241,7 +243,7 @@ Message = (
 	Hello | Changed | to_runner.Deleted | Usage | Context | Voice | to_hub.Located | shell_asks.Printed | shell_asks.Shown
 	| Queue | Received | Runners | to_hub.SignInStatus
 	| Accounts | Machines | Matrix | Appearance | Takeover | Event | Writing | Maps | MapChanged | TableList | Working | Dismissed
-	| Error | Overview | Alert | MeetingChanged
+	| Error | Overview | Alert | MeetingChanged | to_hub.BotActs
 )
 """ Every message of the hub to a client. """
 type Fields = dict[str, object]

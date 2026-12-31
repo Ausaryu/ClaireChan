@@ -97,8 +97,6 @@ def test_the_drawer_asks_for_the_commands_again_only_once_their_number_changes(c
 		MOCK + "hello.live = { c1: { tokens: 1, tasks: 1 } };")
 	with opened(chrome, server) as page:
 		loaded(page, f"http://127.0.0.1:{server.server_port}/?perf#conversation=c1")
-		eventually(lambda: page.run(f"{SECTION}.length === 1"), "the head of the section")
-		page.run("document.getElementById('menu').click()")
 		eventually(lambda: page.run(f"{SECTION}.length === 2"), "the running command")
 
 		tell(page, {"kind": "event", "conversation": "c1", "event": {"kind": "live", "tokens": 9, "tasks": 1}})

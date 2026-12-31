@@ -17,6 +17,10 @@ SISTER: re.Pattern[str] = re.compile(
 	re.DOTALL,
 )
 """ The prompt `session_prompt` writes, which older histories hold with the word sister. """
+STARTER: re.Pattern[str] = re.compile(
+	r"\bid (\S+)(?:: give this id to `tell_assistant` to write to it\.| : donne cet id à `tell_assistant` pour lui écrire\.)\s*\Z",
+)
+""" The end of a brief, as `started_by` writes it. """
 
 
 # Classes
@@ -40,6 +44,15 @@ def started_by(name: str, conversation: str) -> str:
 		f'\n\nThe conversation that started you is "{name}", id {conversation}: give this id to `tell_assistant` to write to it.',
 		f"\n\nLa conversation qui t'a lancée est « {name} », id {conversation} : donne cet id à `tell_assistant` pour lui écrire.",
 	)
+
+
+def starter_of(brief: str) -> str:
+	""" The id of the conversation that started a sister session, read at the end of its brief, empty when none did.
+
+	>>> starter_of("Fix the bug." + started_by("Id 5: give", "c-1")), starter_of(started_by("A", "c-1") + " Go on."), starter_of("")
+	('c-1', '', '')
+	"""
+	return found[1] if (found := STARTER.search(brief)) else ""
 
 
 def received(prompt: str) -> list[peers.Received]:
