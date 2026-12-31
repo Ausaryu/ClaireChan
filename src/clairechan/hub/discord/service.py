@@ -72,6 +72,9 @@ class DiscordService:
 			task.cancel()
 			await asyncio.wait([task])
 		self.serving = self.bot = None
+		if self.history:
+			self.history.close()
+			self.history = None
 
 	async def turn(self, *, on: bool) -> None:
 		""" Has the bot run here, or leaves it to the PC. """

@@ -1,9 +1,10 @@
-""" The Discord bot that runs beside the hub, on a fake Discord: who reaches Claire, what the user chooses, what the sessions may do. """
+""" The Discord bot that runs beside the hub, on a fake Discord: who reaches Claire, and what the user and the sessions may do. """
 # Imports
 import asyncio
 import json
 import time
 from collections.abc import Awaitable, Callable, Iterator
+from functools import partial
 from pathlib import Path
 
 import pytest
@@ -100,7 +101,10 @@ def test_the_allowlist_keeps_a_stranger_out_until_the_user_allows_them(server: F
 		await asyncio.to_thread(server.say, ADA, "Let me in", LETTERS)
 		await until(lambda: bool(choices.state(service).requests), "the request")
 		assert not service.kept.now.unread and not store.conversations()
-		for name, arguments in (("discord_send", {"user": str(ADA), "text": "Hi"}), ("discord_read", {"room": str(LETTERS)})):
+		refused: tuple[tuple[str, dict[str, object]], ...] = (
+			("discord_send", {"user": str(ADA), "text": "Hi"}), ("discord_read", {"room": str(LETTERS)}),
+		)
+		for name, arguments in refused:
 			with pytest.raises(ValueError, match="allowlist"):
 				await tools.call(service, name, arguments, "server")
 		assert "Let me in" not in await tools.call(service, "discord_read", {"words": "let"}, "server")
@@ -115,7 +119,7 @@ def test_the_allowlist_keeps_a_stranger_out_until_the_user_allows_them(server: F
 		await choices.make(service, choices.Block(user=str(ADA)))
 		await asyncio.to_thread(server.say, ADA, "Again", LETTERS)
 		await asyncio.to_thread(server.say, BOB, "A public word", GENERAL)
-		await until(lambda: "public" in service.seen().latest(GENERAL, 1)[-1].text if service.seen().latest(GENERAL, 1) else False, "Bob")
+		await until(lambda: any("public" in message.text for message in service.seen().latest(GENERAL, 1)), "Bob's message")
 		assert service.seen().dm(ADA) is None and not choices.state(service).requests
 
 	on_server(store, tmp_path, test)
@@ -124,6 +128,7 @@ def test_the_allowlist_keeps_a_stranger_out_until_the_user_allows_them(server: F
 def test_a_plugged_channel_gives_what_is_said_to_the_bot_by_who_may(server: FakeDiscord, store: Store, tmp_path: Path) -> None:
 	async def test(service: DiscordService) -> None:
 		await asyncio.to_thread(server.say, ADA, f"<@{BOT}> before", GENERAL)
+		await until(lambda: bool(service.seen().latest(GENERAL, 1)) and not service.tasks, "Ada's first message")
 		await choices.make(service, choices.Allowlist(on=True))
 		await choices.make(service, choices.Allow(user=str(ADA)))
 		await choices.make(service, choices.PlugIn(room=str(GENERAL)))
@@ -145,7 +150,7 @@ def test_a_plugged_channel_gives_what_is_said_to_the_bot_by_who_may(server: Fake
 def test_each_post_of_a_plugged_forum_gets_a_conversation(server: FakeDiscord, store: Store, tmp_path: Path) -> None:
 	async def test(service: DiscordService) -> None:
 		await choices.make(service, choices.PlugIn(room=str(FORUM)))
-		posts = [await asyncio.to_thread(lambda name=name: server.start_thread(name, archived=False)) for name in ("One", "Two")]
+		posts = [await asyncio.to_thread(partial(server.start_thread, name, archived=False)) for name in ("One", "Two")]
 		for post in posts:
 			await asyncio.to_thread(server.say, ADA, f"<@{BOT}> a question", post)
 		await until(lambda: all(str(post) in service.kept.now.links for post in posts), "the conversations")

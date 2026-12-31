@@ -99,11 +99,11 @@ def add_discord(app: FastAPI, authorize: Callable[[HTTPConnection, str], Device 
 	async def choice(request: Request) -> Response:
 		if not authorize(request, "client"):
 			return JSONResponse({"error": "unauthorized"}, status_code=401)
-		chosen = await security.decoded(request, CHOICE_BYTES, choices.Choice)
+		chosen = await security.decoded(request, CHOICE_BYTES, choices.Chosen)
 		if isinstance(chosen, Response):
 			return chosen
 		try:
-			done = await choices.make(hub.discord, chosen)
+			done = await choices.make(hub.discord, chosen.choice)
 		except (RefusedError, KeyError, ValueError) as error:
 			reason = "Nobody has this id." if isinstance(error, KeyError) else str(error)
 			return JSONResponse({"error": reason}, status_code=409, headers=PRIVATE)

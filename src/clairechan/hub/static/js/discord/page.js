@@ -128,8 +128,10 @@ function ask() {
 
 async function list() {
 	try {
-		await readBot();
-		if (reachable()) listing = await (await api("/api/discord/rooms")).json();
+		// Both at once but on a first visit with the PC away, when only the first tells whether the bot can be asked
+		const rooms = reachable() ? api("/api/discord/rooms") : null;
+		await Promise.all([readBot(), rooms]);
+		if (rooms || reachable()) listing = await (await (rooms || api("/api/discord/rooms"))).json();
 	} catch (failure) {
 		error = reason(failure);
 	}

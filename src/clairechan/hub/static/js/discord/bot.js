@@ -33,7 +33,7 @@ export const writes = () => Boolean(bot?.where === "server" && bot.online);
  * @returns {Promise<{ room: string, conversation: string }>}
  */
 export async function choose(type, fields = {}) {
-	const body = JSON.stringify({ type, ...fields });
+	const body = JSON.stringify({ choice: { type, ...fields } });
 	const done = await (await api("/api/discord/choice", { method: "POST", headers: { "Content-Type": "application/json" }, body })).json();
 	await readBot();
 	return done;

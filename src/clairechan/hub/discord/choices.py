@@ -136,6 +136,11 @@ class Read(msgspec.Struct, frozen=True, tag="read"):
 type Choice = Where | Allowlist | Allow | Block | Ignore | Describe | Send | Open | Entrust | PlugIn | Read
 
 
+class Chosen(msgspec.Struct, frozen=True):
+	""" The body of a request of the page. """
+	choice: Choice
+
+
 class Done(msgspec.Struct, frozen=True):
 	room: str = ""
 	""" The channel to show next, if any. """

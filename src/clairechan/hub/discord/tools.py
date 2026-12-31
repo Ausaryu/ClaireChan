@@ -43,7 +43,7 @@ class DiscordPeople(msgspec.Struct, frozen=True):
 
 class DiscordRead(msgspec.Struct, frozen=True):
 	""" Reads the last messages of a Discord channel or private conversation, oldest first, or those holding `words`. """
-	room: str
+	room: str = ""
 	""" Its id, empty with `words` to search everywhere. """
 	count: int = 30
 	before: str = ""
@@ -196,7 +196,7 @@ async def addressed(service: DiscordService, room: str, user: str) -> Channel:
 
 def people(service: DiscordService, words: str) -> list[dict[str, object]]:
 	settings = service.kept.now
-	kept = {
+	kept: dict[str, dict[str, object]] = {
 		user: {"id": user, "name": person.shown, "username": person.username, "note": person.note}
 		for user, person in settings.people.items()
 		if settings.may_talk(int(user)) and words.casefold() in f"{person.shown}\n{person.name}\n{person.username}\n{user}".casefold()
