@@ -77,7 +77,7 @@ function draw() {
 	if (failed) nodes.unshift(note(failed, "alert"));
 	if (server) {
 		if (bot.requests.length) nodes.push(drawRequests());
-		nodes.push(drawAllowlist(), drawBlocklist(), drawPeople());
+		nodes.push(drawPeople(), drawAllowlist(), drawBlocklist());
 	}
 	const place = $("discord-settings").scrollTop;
 	root.replaceChildren(...nodes);
