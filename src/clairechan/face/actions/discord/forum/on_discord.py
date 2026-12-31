@@ -8,9 +8,9 @@ from enum import Enum
 import aiohttp
 import discord
 
+from clairechan.discord_bot.refusals import RefusedError
 from clairechan.face.actions.discord.forum import settings
 from clairechan.face.actions.discord.forum.wording import pieces
-from clairechan.face.actions.discord.service import RefusedError
 from clairechan.i18n import tr
 
 # Constants

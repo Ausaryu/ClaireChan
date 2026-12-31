@@ -12,7 +12,8 @@ from test_discord import allow, server, turn_off, turn_on
 from waiting import eventually
 
 from clairechan.app.hub_link import discord as relay
-from clairechan.face.actions.discord import audience, browsing
+from clairechan.discord_bot import audience, pages
+from clairechan.face.actions.discord import browsing
 from clairechan.face.actions.discord.forum import settings
 from clairechan.face.actions.discord.service import SERVICE
 from clairechan.hub_protocol import to_hub
@@ -52,7 +53,7 @@ def texts(asked: ReadRoom, *, private: bool = False) -> list[str]:
 def test_the_hub_lists_the_channels_and_reads_and_searches_them_page_by_page(
 	server: FakeDiscord, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-	monkeypatch.setattr(browsing, "COUNT", 2)
+	monkeypatch.setattr(pages, "COUNT", 2)
 	said = [server.say(ADA, text) for text in ("The first plan", "Lunch?", "Éclair for all", "The last plan")]
 	turn_on()
 	eventually(lambda: texts(ReadRoom(GENERAL)) == ["Éclair for all", "The last plan"], "the history")

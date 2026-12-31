@@ -4,7 +4,7 @@ from collections.abc import Sequence
 
 import discord
 
-from clairechan.face.actions.discord.history import Message
+from clairechan.discord_bot.history import Message
 
 
 # Functions

@@ -10,6 +10,7 @@ import { post } from "./outbox.js";
 import { compact } from "./usage.js";
 import { notice } from "./thread.js";
 import { hideShell, placeShell } from "./shell.js";
+import { hideDiscord, placeBesides } from "./discord/beside.js";
 
 // Context: what fills the open conversation's context, beside it while its panel is open, asked again of its session as it opens
 
@@ -18,7 +19,8 @@ export const ROOMY = window.matchMedia("(min-width: 1101px)");
 export const contextOpen = () => Boolean(state.current) && (state.contextChoice[state.current] ?? ROOMY.matches);
 
 export function placeContext() {
-	const shown = !placeShell() && contextOpen();
+	const shell = placeShell();
+	const shown = !placeBesides(shell) && !shell && contextOpen();
 	$("context").hidden = !shown || Boolean(state.page);
 	$("toggle-context").setAttribute("aria-pressed", String(shown));
 }
@@ -37,7 +39,7 @@ export function renderGauge() {
 // Opens or closes the open conversation's panel, which each conversation remembers on this device
 export function toggleContext() {
 	if (!state.current) return;
-	state.contextChoice[state.current] = hideShell() || !contextOpen();
+	state.contextChoice[state.current] = [hideShell(), hideDiscord()].includes(true) || !contextOpen();
 	save(CONTEXT_KEY, JSON.stringify(state.contextChoice));
 	placeContext();
 	if (contextOpen()) refreshContext();

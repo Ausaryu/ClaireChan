@@ -97,6 +97,8 @@ const saved = {};
 const save = (key, value) => { saved[key] = value; };
 const CONTEXT_KEY = "claire.context-choice";
 const ROOMY = { matches: true };
+const placeBesides = () => false;
+const hideDiscord = () => false;
 let asked = 0;
 const placeShell = () => false;
 const hideShell = () => false;

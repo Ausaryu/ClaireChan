@@ -1296,6 +1296,28 @@
 				"title": "Deleted",
 				"type": "object"
 			},
+			"DiscordChanged": {
+				"description": "What the hub tells the page once something of the bot it runs changed, which the page then asks again. ",
+				"properties": {
+					"kind": {
+						"enum": [
+							"discord_changed"
+						]
+					},
+					"links": {
+						"additionalProperties": {
+							"type": "string"
+						},
+						"type": "object"
+					}
+				},
+				"required": [
+					"kind",
+					"links"
+				],
+				"title": "DiscordChanged",
+				"type": "object"
+			},
 			"Dismissed": {
 				"description": "The user took a conversation out of the live view. ",
 				"properties": {
@@ -2869,6 +2891,9 @@
 				},
 				{
 					"$ref": "#/$defs/BotActs"
+				},
+				{
+					"$ref": "#/$defs/DiscordChanged"
 				}
 			],
 			"discriminator": {
@@ -2879,6 +2904,7 @@
 					"context": "#/$defs/Context",
 					"conversation": "#/$defs/Changed",
 					"deleted": "#/$defs/Deleted",
+					"discord_changed": "#/$defs/DiscordChanged",
 					"dismissed": "#/$defs/Dismissed",
 					"error": "#/$defs/Error",
 					"event": "#/$defs/Event",

@@ -514,6 +514,7 @@ discord-voice = [
     { name = "pynacl" },
 ]
 hub = [
+    { name = "discord-py" },
     { name = "fastapi" },
     { name = "numpy" },
     { name = "pyte" },
@@ -569,6 +570,7 @@ discord-voice = [
     { name = "pynacl", specifier = ">=1.6.2" },
 ]
 hub = [
+    { name = "discord-py", specifier = ">=2.7.1" },
     { name = "fastapi" },
     { name = "numpy" },
     { name = "pyte", specifier = ">=0.8.2" },

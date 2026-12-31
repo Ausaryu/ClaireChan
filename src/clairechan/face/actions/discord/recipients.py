@@ -1,7 +1,8 @@
 """ Whom the bot may write to in private: the recipients the user allows, trusts and removes. """
 # Imports
+from clairechan.discord_bot.refusals import RefusedError
 from clairechan.face.actions.discord.sending import Arguments, addressee, allowed, approve, number, refusing
-from clairechan.face.actions.discord.service import SERVICE, RefusedError
+from clairechan.face.actions.discord.service import SERVICE
 from clairechan.i18n import tr
 
 

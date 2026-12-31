@@ -5,9 +5,11 @@ import time
 from datetime import UTC, datetime
 from pathlib import Path
 
-from clairechan.face.actions.discord.history import FOLDER, Attached, Message
+from clairechan.discord_bot.history import FOLDER, Attached, Message
+from clairechan.discord_bot.pages import EPOCH_MS
+from clairechan.discord_bot.refusals import RefusedError
 from clairechan.face.actions.discord.sending import Arguments, address, allowed, named, number, refusing
-from clairechan.face.actions.discord.service import SERVICE, RefusedError
+from clairechan.face.actions.discord.service import SERVICE
 from clairechan.face.actions.report import Answer, Picture
 from clairechan.i18n import tr
 
@@ -21,8 +23,6 @@ COUNT_MAX: int = 100
 WAIT_S: int = 50
 WAIT_MAX_S: int = 80
 """ Within the 90 s a tool call has. """
-EPOCH_MS: int = 1_420_070_400_000
-""" The start of 2015, which the ids of Discord count their milliseconds from. """
 ATTACHMENTS: Path = FOLDER / "attachments"
 """ Where a picture is written for the session to be shown it. """
 PICTURES: dict[str, str] = {"image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/webp": "webp"}

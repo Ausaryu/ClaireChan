@@ -4,8 +4,8 @@ from typing import Literal
 
 import discord
 
-from clairechan.face.actions.discord.history import Channel, Recipient
-from clairechan.face.actions.discord.service import RefusedError
+from clairechan.discord_bot.history import Channel, Recipient
+from clairechan.discord_bot.refusals import RefusedError
 from clairechan.hub_protocol.discord import Content, Group, Member, Members
 from clairechan.i18n import tr
 
@@ -18,7 +18,7 @@ AVATAR_PX: int = 64
 # Functions
 async def of_channel(client: discord.Client, room: Channel) -> Members:
 	""" Who can view a channel of a server, by the role they are shown under, then those online, then the others. """
-	groups: dict[tuple[int, Literal["role", "online", "offline"], str], list[Member]] = {}
+	groups: dict[tuple[int, Literal["role", "online", "offline", "members"], str], list[Member]] = {}
 	for member in await readers(client, room.id):
 		told = Member(str(member.id), member.display_name, bot=member.bot, status=status(client, member))
 		hoisted = max((role for role in member.roles if role.hoist), default=None)
@@ -28,7 +28,7 @@ async def of_channel(client: discord.Client, room: Channel) -> Members:
 			# The highest role first, before those without one
 			group = (-hoisted.position, "role", hoisted.name)
 		else:
-			group = (1, "online", "")
+			group = (1, "online" if client.intents.presences else "members", "")
 		groups.setdefault(group, []).append(told)
 
 	left, shown = SHOWN, list[Group]()
@@ -70,8 +70,11 @@ def of_private(client: discord.Client, recipient: Recipient) -> Members:
 
 
 def status(client: discord.Client, member: discord.Member) -> str:
+	""" How someone is connected, empty for a bot Discord does not tell it. """
 	# Discord does not tell a bot its own
-	return "online" if client.user and member.id == client.user.id else member.status.name
+	if client.user and member.id == client.user.id:
+		return "online"
+	return member.status.name if client.intents.presences else ""
 
 
 def shared(client: discord.Client, user: int) -> discord.Member | None:

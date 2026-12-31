@@ -88,6 +88,11 @@ declare namespace Protocol {
 			kind: "deleted";
 			conversation: string;
 		}
+		/** What the hub tells the page once something of the bot it runs changed, which the page then asks again. */
+		interface DiscordChanged {
+			kind: "discord_changed";
+			links: { [key: string]: string };
+		}
 		/** The user took a conversation out of the live view. */
 		interface Dismissed {
 			kind: "dismissed";
@@ -429,7 +434,7 @@ declare namespace Protocol {
 			text: string;
 			more: boolean;
 		}
-		type Message = Hello | Changed | Deleted | Usage | Context | Voice | Located | Queue | Received | Runners | SignInStatus | Accounts | Machines | Matrix | Appearance | Takeover | Event | Writing | Maps | MapChanged | TableList | Working | Dismissed | Printed | Shown | Error | MeetingChanged | BotActs;
+		type Message = Hello | Changed | Deleted | Usage | Context | Voice | Located | Queue | Received | Runners | SignInStatus | Accounts | Machines | Matrix | Appearance | Takeover | Event | Writing | Maps | MapChanged | TableList | Working | Dismissed | Printed | Shown | Error | MeetingChanged | BotActs | DiscordChanged;
 	}
 	namespace FromClient {
 		/** The user has the commands the running turn waits for go on in the background, and what waits for the turn go to it. */

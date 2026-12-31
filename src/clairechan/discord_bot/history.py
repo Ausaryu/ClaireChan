@@ -12,8 +12,8 @@ from threading import Condition
 
 import msgspec
 
-from clairechan.face.permission.questions import folded
 from clairechan.paths import APP_DATA
+from clairechan.phrases import folded
 
 # Constants
 FOLDER: Path = APP_DATA / "discord"
@@ -208,6 +208,16 @@ class History:
 	def latest(self, channel: int, count: int, before: int = 0) -> list[Message]:
 		""" The last messages of a channel, or the last ones before the message `before`, oldest first. """
 		return self.messages_where("channel = ? AND (? = 0 OR id < ?)", [channel, before, before], count)
+
+	def following(self, channel: int, after: int, count: int) -> list[Message]:
+		""" The first messages of a channel after the message `after`, oldest first. """
+		return self.messages_where(
+			"id IN (SELECT id FROM messages WHERE channel = ? AND id > ? ORDER BY id LIMIT ?)", [channel, after, count], count,
+		)
+
+	def written_by(self, author: int, channel: int, after: int, count: int) -> list[Message]:
+		""" The last messages someone wrote in a channel after the message `after`, oldest first. """
+		return self.messages_where("author = ? AND channel = ? AND id > ?", [author, channel, after], count)
 
 	def search(self, words: str, author: str, channel: int, before: int, count: int) -> list[Message]:
 		""" The last messages holding `words`, whatever their case and accents, oldest first.

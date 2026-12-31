@@ -9,9 +9,9 @@ from test_discord import turn_off, turn_on
 from test_discord_forum import CALL, Core, answered, enter, read
 from waiting import eventually
 
+from clairechan.discord_bot.history import Message
 from clairechan.face.actions.discord.forum import rights
 from clairechan.face.actions.discord.forum.settings import Mode
-from clairechan.face.actions.discord.history import Message
 from clairechan.face.actions.discord.service import SERVICE
 from clairechan.link import to_face
 
