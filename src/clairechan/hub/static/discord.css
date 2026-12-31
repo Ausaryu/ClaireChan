@@ -135,6 +135,22 @@ svg.discord-logo { fill: currentColor; stroke: none; }
 dialog.discord-settings { width: min(640px, calc(100vw - 24px)); max-height: min(86dvh, 900px); overflow: hidden auto; text-align: left; }
 .discord-settings h2 { margin: 0 0 12px; font: 700 1.3rem/1.2 var(--display); }
 .discord-settings section { padding: 14px 0; border-top: 1px solid var(--line); }
+.discord-fold { border-top: 1px solid var(--line); }
+.discord-fold[open] { padding-bottom: 14px; }
+.discord-fold > summary { display: flex; align-items: center; gap: 10px; min-height: 52px; cursor: pointer; list-style: none; }
+.discord-fold > summary::-webkit-details-marker { display: none; }
+.discord-fold > summary h3 { flex: 1; margin: 0; }
+.discord-fold > summary small { color: var(--muted); }
+.discord-fold > summary .icon { flex: none; width: 36px; padding: 0; background: none; }
+.discord-fold > summary .icon:is(:hover, [aria-pressed="true"]) { background: var(--accent-soft); color: var(--accent-strong); }
+.discord-fold > summary .icon + .icon { margin-left: -6px; }
+#discord-sift { margin-bottom: 10px; }
+.discord-picker { margin: 4px 0 10px; padding: 10px 12px; border-radius: 12px; background: var(--raised); }
+#discord-choices { padding-bottom: 14px; }
+@media (pointer: coarse) { .discord-fold > summary .icon { width: 44px; height: 44px; } }
+@media (max-width: 480px) { .discord-fold > summary { gap: 4px; } .discord-fold > summary h3 { white-space: nowrap; } .discord-fold > summary .icon { width: 40px; } }
+.discord-fold > summary::after { content: ""; flex: none; width: 8px; height: 8px; margin: 0 4px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); }
+.discord-fold[open] > summary::after { transform: translateY(2px) rotate(225deg); }
 .discord-settings h3 { margin: 0 0 8px; font: 700 1rem/1.3 var(--display); }
 .discord-settings p { margin: 0 0 8px; text-wrap: pretty; }
 .discord-where { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-bottom: 8px; }
@@ -147,7 +163,6 @@ dialog.discord-settings { width: min(640px, calc(100vw - 24px)); max-height: min
 .discord-who-line small { color: var(--muted); }
 .discord-settings .discord-note { margin: 6px 0 0 46px; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
 .discord-buttons { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0 46px; }
-.discord-buttons.discord-add { margin: 6px 0; }
 .discord-listed { display: flex; align-items: center; gap: 10px; }
 .discord-listed .discord-who-line { flex: 1; }
 .discord-listed .discord-buttons { flex: none; margin: 0; }
