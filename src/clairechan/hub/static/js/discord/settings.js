@@ -8,13 +8,18 @@ import { bot, choose, readBot } from "./bot.js";
 import { drawFace, watchFaces } from "./faces.js";
 import { drawMessage } from "./message.js";
 
-// What the gear of the Discord page opens: where the bot runs, the allowlist, the people with what the user calls them and notes
-// of them, and the requests of those who wrote without being on the list. Claire has no tool for any of it but the notes
+// What the gear of the Discord page opens: where the bot runs, the requests of those who wrote without being allowed,
+// who may talk to Claire, who never may, and apart from these rights, what the user calls people and notes of them.
+// Claire has no tool for any of it but the notes
 
 /** @typedef {import("./bot.js").Known} Known */
 
 const SEARCH_MS = 300;
+/** @type {Known} */
+const NOBODY = { id: "", name: "", username: "", nickname: "", note: "", allowed: false, blocked: false, room: "" };
 let failed = "";
+/** The part of the settings where the user looks for someone to add, none when empty */
+let picking = "";
 let words = "";
 let found = [];
 let wait = 0;
@@ -34,8 +39,8 @@ export function wireSettings(open, changed) {
 	};
 	redraw = changed;
 	$("discord-gear").onclick = async () => {
-		failed = words = "";
-		found = [];
+		failed = "";
+		pick("");
 		dialog.showModal();
 		await attempt(readBot);
 	};
@@ -108,7 +113,7 @@ function drawWhere(server) {
 }
 
 function drawAllowlist() {
-	const box = section("discordAllowlist");
+	const box = section("discordAllowlist", bot.allowlist ? bot.people.filter((each) => each.allowed && !each.blocked).length : 0);
 	const label = element("label", "toggle", t("discordAllowlistOn"));
 	const check = element("input");
 	check.type = "checkbox";
@@ -117,23 +122,78 @@ function drawAllowlist() {
 	check.onchange = () => attempt(() => choose("allowlist", { on: check.checked }));
 	label.append(check);
 	box.append(label, note(t(bot.allowlist ? "discordAllowlistHint" : "discordAllowlistOff")));
+	if (!bot.allowlist) return box;
+	const allowed = bot.people.filter((each) => each.allowed && !each.blocked);
+	if (!allowed.length) box.append(note(t("discordNoAllowed")));
+	box.append(...allowed.map((person) => drawListed(person, "discordDisallow", () => choose("allow", { user: person.id, on: false }))));
+	box.append(...drawPicker("allow", "discordAllowSomeone", (each) => !each.allowed && !each.blocked, (person) => [["discordAllow", () => choose("allow", { user: person.id })]]));
 	return box;
 }
 
 function drawBlocklist() {
 	const blocked = bot.people.filter((each) => each.blocked);
 	const box = section("discordBlocklist", blocked.length);
-	const add = buttons(["discordBlockId", async () => {
-		const id = (await ask(t("discordBlockIdAsk"), ""))?.trim();
-		if (id) await choose("block", { user: id });
-	}]);
-	add.classList.add("discord-add");
-	box.append(note(t("discordBlocklistHint")), add, ...blocked.map((person) => {
-		const row = element("article", "discord-person discord-blocked");
-		row.append(drawPerson(person), buttons(["discordUnblock", () => choose("block", { user: person.id, on: false })]));
-		return row;
-	}));
+	box.append(note(t("discordBlocklistHint")), ...blocked.map((person) => drawListed(person, "discordUnblock", () => choose("block", { user: person.id, on: false }))));
+	box.append(...drawPicker("block", "discordBlockSomeone", (each) => !each.blocked, (person) => [["discordBlock", () => block(person)]]));
 	return box;
+}
+
+/**
+ * Someone of a list, with the one button that takes them off it
+ * @param {Known} person
+ * @param {string} word
+ * @param {() => Promise<unknown>} act
+ */
+function drawListed(person, word, act) {
+	const row = element("article", "discord-person discord-listed");
+	row.append(drawPerson(person), buttons([word, act]));
+	return row;
+}
+
+/**
+ * What adds someone to a part of the settings: a button, which opens a search among the people known and those of the servers
+ * @param {string} part
+ * @param {string} word
+ * @param {(person: Known) => boolean} wanted who the part lacks
+ * @param {(person: Known) => Button[]} acts
+ */
+function drawPicker(part, word, wanted, acts) {
+	const open = picking === part;
+	const toggle = buttons([open ? "cancel" : word, async () => pick(open ? "" : part)]);
+	toggle.classList.add("discord-add");
+	if (!open) return [toggle];
+	const field = element("input");
+	field.id = "discord-find";
+	field.type = "search";
+	field.maxLength = 100;
+	field.value = words;
+	field.placeholder = t("discordFind");
+	field.setAttribute("aria-label", t("discordFind"));
+	field.oninput = () => {
+		words = field.value;
+		clearTimeout(wait);
+		wait = setTimeout(() => attempt(find), SEARCH_MS);
+	};
+	const typed = words.trim().toLowerCase();
+	const known = new Map(bot.people.map((each) => [each.id, each]));
+	const kept = bot.people.filter((each) => `${each.nickname}\n${each.name}\n${each.username}\n${each.id}`.toLowerCase().includes(typed));
+	const others = found.filter(({ id }) => !known.has(id)).map((each) => ({ ...NOBODY, ...each }));
+	// Someone may be blocked before they share a server with the bot
+	const absent = part === "block" && /^\d{17,19}$/.test(typed) && !kept.length && !others.length;
+	const shown = absent ? [{ ...NOBODY, id: typed, name: typed }] : [...kept, ...others].filter(wanted);
+	return [toggle, field, ...shown.map((person) => {
+		const row = element("article", "discord-person discord-listed");
+		row.append(drawPerson(person), buttons(...acts(person)));
+		return row;
+	}), ...(shown.length ? [] : [note(t(typed ? "discordNobody" : "discordTypeName"))])];
+}
+
+/** @param {string} part */
+function pick(part) {
+	picking = part;
+	words = "";
+	found = [];
+	if (part) setTimeout(() => document.getElementById("discord-find")?.focus());
 }
 
 // A stranger wrote these: no picture nor file of theirs loads by itself
@@ -159,55 +219,31 @@ function drawRequests() {
 	return box;
 }
 
+// Who the user has a name or a note for. Being there gives no right: the two lists alone do
 function drawPeople() {
-	const box = section("discordPeople");
-	const field = element("input");
-	field.id = "discord-find";
-	field.type = "search";
-	field.maxLength = 100;
-	field.value = words;
-	field.placeholder = t("discordFind");
-	field.setAttribute("aria-label", t("discordFind"));
-	field.oninput = () => {
-		words = field.value;
-		clearTimeout(wait);
-		wait = setTimeout(() => attempt(find), SEARCH_MS);
-	};
-	const known = new Set(bot.people.map(({ id }) => id));
-	const wanted = words.trim().toLowerCase();
-	const shown = bot.people.filter((each) => !each.blocked && `${each.nickname}\n${each.name}\n${each.username}\n${each.id}`.toLowerCase().includes(wanted));
-	box.append(note(t("discordPeopleHint")), field, ...shown.map(drawKnown));
-	box.append(...found.filter(({ id }) => !known.has(id)).map((each) => {
+	const noted = bot.people.filter((each) => each.nickname || each.note);
+	const box = section("discordPeople", noted.length);
+	box.append(note(t("discordPeopleHint")), ...noted.map((person) => {
 		const row = element("article", "discord-person");
-		row.append(drawPerson({ ...each, nickname: "" }), buttons(
-			...(bot.allowlist ? [/** @type {Button} */ (["discordAllow", () => choose("allow", { user: each.id })])] : []),
-			["discordWriteTo", () => write(each.id)], ["discordNote", () => describe({ ...each, nickname: "", note: "" }, "note")],
-			["discordBlock", () => block({ ...each, nickname: "" })],
-		));
+		row.append(drawPerson(person));
+		if (person.note) row.append(element("p", "discord-note", person.note));
+		row.append(buttons(...described(person)));
 		return row;
-	}));
-	if (!shown.length && !found.length) box.append(note(t(wanted ? "discordNobody" : "discordNoPeople")));
+	}), ...drawPicker("describe", "discordAddPerson", (each) => !each.nickname && !each.note, described));
 	return box;
 }
 
-/** @param {Known} person */
-function drawKnown(person) {
-	const row = element("article", "discord-person");
-	row.append(drawPerson(person));
-	if (person.note) row.append(element("p", "discord-note", person.note));
-	row.append(buttons(
-		...(bot.allowlist ? [/** @type {Button} */ ([person.allowed ? "discordDisallow" : "discordAllow", () => choose("allow", { user: person.id, on: !person.allowed })])] : []),
-		["discordWriteTo", () => write(person.id)], ["discordNickname", () => describe(person, "nickname")],
-		["discordNote", () => describe(person, "note")], ["discordBlock", () => block(person)],
-	));
-	return row;
-}
+/** @param {Known} person @returns {Button[]} */
+const described = (person) => [
+	["discordNickname", () => describe(person, "nickname")], ["discordNote", () => describe(person, "note")],
+	...(person.blocked ? [] : [/** @type {Button} */ (["discordWriteTo", () => write(person.id)])]),
+];
 
 /** @param {{ id: string, name: string, username: string, nickname: string }} person */
 function drawPerson({ id, name, username, nickname }) {
 	const line = element("div", "discord-who-line");
 	const told = element("span");
-	told.append(element("strong", "", nickname || name), " ", element("small", "", nickname ? `${name} · @${username}` : `@${username}`));
+	told.append(element("strong", "", nickname || name), " ", element("small", "", [nickname && name, username && `@${username}`].filter(Boolean).join(" · ")));
 	line.append(drawFace(id, nickname || name), told);
 	return line;
 }
