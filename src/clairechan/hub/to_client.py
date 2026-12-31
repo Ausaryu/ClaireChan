@@ -248,6 +248,8 @@ class Error(ToClient, tag="error"):
 
 class DiscordChanged(ToClient, tag="discord_changed"):
 	""" Something the page shows of the Discord bot of the hub changed, which it then asks again. """
+	links: dict[str, str]
+	""" The conversation of Claire each Discord conversation is given to. """
 
 
 # Constants

@@ -70,6 +70,56 @@ def test_the_user_writes_as_the_bot_and_plugs_a_channel(server: FakeDiscord, bot
 	assert (shown(page)["wide"], shown(page)["errors"]) == ([], [])
 
 
+def test_a_conversation_given_a_channel_shows_it_beside(server: FakeDiscord, bot: tuple[Gestures, DiscordService]) -> None:
+	page, service = bot
+	phone = page.run("innerWidth < 600")
+	server.say(ADA, "Before Claire")
+	click(page, "#general")
+	press(page, "Give to Claire")
+	eventually(lambda: page.run("Boolean(document.querySelector('.discord-pick-new'))"), "the choice")
+	page.run("document.querySelector('.discord-pick-new').click()")
+	eventually(lambda: str(GENERAL) in service.kept.now.links, "the conversation")
+	panel, toggle = "document.getElementById('discord-beside')", "document.getElementById('beside-discord')"
+	eventually(lambda: page.run(f"!{toggle}.hidden"), "its button")
+	if phone:
+		assert page.run(f"{panel}.hidden"), "it would cover the conversation"
+		page.run(f"{toggle}.click()")
+	elif page.run("innerWidth <= 1100"):
+		page.run(f"{panel}.hidden && {toggle}.click()")
+	eventually(lambda: "Before Claire" in str(page.run(f"{panel}.innerText")), "what was said")
+	server.say(ADA, "While she works")
+	eventually(lambda: "While she works" in str(page.run(f"{panel}.innerText")), "what is said since")
+
+	eventually(lambda: page.run(f"{panel}.querySelector('textarea').offsetHeight < 60"), "a field of one line once the panel is open")
+	page.run(f"{panel}.querySelector('textarea').focus()")
+	page.type("From beside")
+	page.run(f"{panel}.querySelector('form').requestSubmit()")
+	eventually(lambda: "From beside" in str(page.run(f"{panel}.querySelector('.discord-beside-body').innerText")), "the answer")
+	assert [sent.body["content"] for sent in server.sent] == ["From beside"]
+	page.run(f"{toggle}.click()")
+	assert page.run(f"{panel}.hidden")
+	assert page.run("window.__errors") == []
+
+
+def test_a_channel_is_linked_to_a_conversation_the_user_has(store: Store, bot: tuple[Gestures, DiscordService]) -> None:
+	page, service = bot
+	store.create("Something else")
+	mine = store.create("Garden plans")
+	page.run("location.reload()")
+	eventually(lambda: page.run("window.__socket?.readyState === 1 && document.readyState === 'complete'"), "the hub again")
+	click(page, "#general")
+	press(page, "Give to Claire")
+	rows = "[...document.querySelectorAll('.discord-pick-list button')]"
+	eventually(lambda: page.run(f"{rows}.length") == 2, "both conversations")
+	page.run("document.querySelector('.discord-pick input').focus()")
+	page.type("garden")
+	eventually(lambda: page.run(f"{rows}.map((each) => each.querySelector('span').textContent)") == ["Garden plans"], "her pick")
+	page.run(f"{rows}[0].click()")
+	eventually(lambda: service.kept.now.links == {str(GENERAL): mine.id}, "the link")
+	assert str(GENERAL) in service.kept.now.plugs
+	eventually(lambda: page.run("location.pathname") == f"/c/{mine.id}", "the conversation")
+
+
 def test_the_gear_turns_the_allowlist_on_and_answers_a_request(server: FakeDiscord, bot: tuple[Gestures, DiscordService]) -> None:
 	page, service = bot
 	page.press("document.getElementById('discord-gear')")

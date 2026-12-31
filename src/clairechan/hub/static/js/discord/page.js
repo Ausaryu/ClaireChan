@@ -7,13 +7,12 @@ import { api, reason } from "../hub.js";
 import { showPage } from "../conversations.js";
 import { nameTab } from "../address.js";
 import { showActs } from "./acts.js";
-import { drawMessage } from "./message.js";
-import { watchFaces } from "./faces.js";
+import { drawAmong } from "./message.js";
 import { showMembers } from "./members.js";
 import { bot, choose, reachable, readBot } from "./bot.js";
 import { showPlug } from "./plug.js";
 import { showSettings, wireSettings } from "./settings.js";
-import { showWrite, wireWrite } from "./write.js";
+import { writer } from "./write.js";
 import { byNewest, drawRooms, drawRow, label, threadsOf } from "./rooms.js";
 
 // The Discord page: the conversations the user's bot sees, the messages of one or those a search found, and who reads it.
@@ -22,8 +21,6 @@ import { byNewest, drawRooms, drawRow, label, threadsOf } from "./rooms.js";
 /** @typedef {import("./message.js").Message} Message */
 
 const PAGE = 50;
-/** The messages one person writes within this time of one another go under one name */
-const TOGETHER_S = 420;
 /** How wide the page is, in pixels, for the messages to stand beside the conversations, and the members beside both */
 const PAIR = 620;
 const WIDE = 900;
@@ -46,6 +43,7 @@ let asks = 0;
 let peopled = null;
 /** @type {Map<string, HTMLElement>} The messages drawn, by all they show, so that a picture opened in one stays there */
 let drawn = new Map();
+let showWrite = (/** @type {string} */ _room) => {};
 
 export function wireDiscord() {
 	$("open-discord").onclick = () => showDiscord();
@@ -61,7 +59,7 @@ export function wireDiscord() {
 		FIELD.blur();
 	};
 	wireSettings(showDiscord, draw);
-	wireWrite((failure = "") => {
+	showWrite = writer(/** @type {HTMLFormElement} */ ($("discord-write")), $("discord"), (failure = "") => {
 		error = failure;
 		if (failure) draw();
 		else refresh();
@@ -198,7 +196,7 @@ function draw() {
 		error = failure;
 		draw();
 	});
-	showWrite(reading);
+	showWrite(reading ? state.discord : "");
 	showSettings();
 	if (reading && bot?.unread[state.discord] && !document.hidden) choose("read", { room: state.discord }).catch(() => {});
 	const nodes = words ? drawFound() : state.discord ? drawRoom() : [element("p", "live-note", listing?.rooms.length ? t("discordPick") : "")];
@@ -248,19 +246,7 @@ function drawFound() {
  * @param {Message} message
  * @param {Message} [previous] the one shown just above it
  */
-function drawOne(message, previous) {
-	const people = new Map(messages.map(({ author, name }) => [author, name]));
-	const rooms = new Map(listing?.rooms.map(({ id, name }) => [id, name]));
-	const answered = message.quoted || messages.find(({ id }) => id === message.reply_to);
-	const follows = previous?.author === message.author && message.at - previous.at < TOGETHER_S && message.reply_to === "0";
-	const fresh = drawMessage(message, { people, rooms }, answered, follows);
-	fresh.classList.toggle("aimed", message.id === aimed);
-	const key = fresh.outerHTML;
-	const node = drawn.get(key) || fresh;
-	drawn.set(key, node);
-	if (node === fresh && listing?.members) watchFaces(node);
-	return node;
-}
+const drawOne = (message, previous) => drawAmong(drawn, { messages, listing }, message, previous, message.id === aimed);
 
 /**
  * @param {string} word

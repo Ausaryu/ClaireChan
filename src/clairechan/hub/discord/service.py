@@ -124,7 +124,7 @@ class DiscordService:
 
 	async def changed(self) -> None:
 		""" Has the pages ask again what they show of Discord. """
-		await self.hub.broadcast(to_client.DiscordChanged())
+		await self.hub.broadcast(to_client.DiscordChanged(self.kept.now.links))
 
 	def soon(self, job: Awaitable[None]) -> None:
 		async def done() -> None:
@@ -206,16 +206,31 @@ class DiscordService:
 
 	async def entrust(self, room: Channel) -> str:
 		""" Gives a channel to a new conversation, and its id. """
-		settings = self.kept.now
-		title = settings.shown(room.parent, room.name) if not room.guild_id else f"#{room.name}"
-		person = settings.people.get(str(room.parent)) if not room.guild_id else None
-		prompt = msgspec.json.encode({
-			"rules": RULES, "room": str(room.id), "place": title, "note": person.note if person else "",
-			"asked": "The user gives you this Discord conversation. Read it with discord_read, then sum it up here.",
-		}).decode()
-		conversation = await self.converse(f"Discord · {title}", prompt)
+		conversation = await self.converse(f"Discord · {self.title(room)}", self.given(room))
 		self.link(room.id, conversation)
 		return conversation
+
+	async def attach(self, room: Channel, conversation: str) -> None:
+		""" Gives a channel, or every post of a forum, to a conversation the user already has. """
+		if not await self.give(conversation, self.given(room)):
+			raise RefusedError("This conversation is gone.")
+		if room.guild_id:
+			self.plug(room)
+		self.link(room.id, conversation)
+
+	def title(self, room: Channel) -> str:
+		return f"#{room.name}" if room.guild_id else self.kept.now.shown(room.parent, room.name)
+
+	def given(self, room: Channel) -> str:
+		""" What a conversation is told as the user gives it a channel. """
+		person = self.kept.now.people.get(str(room.parent)) if not room.guild_id else None
+		asked = (
+			"The user gives you this Discord forum: what is said to the bot in its posts comes here." if room.kind == "forum"
+			else "The user gives you this Discord conversation. Read it with discord_read, then sum it up here."
+		)
+		return msgspec.json.encode({
+			"rules": RULES, "room": str(room.id), "place": self.title(room), "note": person.note if person else "", "asked": asked,
+		}).decode()
 
 	async def converse(self, title: str, prompt: str) -> str:
 		""" Starts a conversation of the user, on the server when it has a runner, as the bot there answers while the PC is off. """

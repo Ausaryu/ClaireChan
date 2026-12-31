@@ -27,6 +27,7 @@ import { showLive, wireLive } from "./live/page.js";
 import { showTables, wireTables } from "./tables/page.js";
 import { showMeetings, wireMeetings } from "./meetings/page.js";
 import { showDiscord, wireDiscord } from "./discord/page.js";
+import { wireBesides } from "./discord/beside.js";
 import { wireBack } from "./back.js";
 
 const UPDATE_CHECK_MS = 5 * 60 * 1000;
@@ -173,6 +174,7 @@ function wire() {
 	wireTables();
 	wireMeetings();
 	wireDiscord();
+	wireBesides();
 	wireBack();
 	for (const button of $("views").querySelectorAll("button")) button.onclick = VIEWS[button.dataset.view];
 	addEventListener("popstate", showAddress);
