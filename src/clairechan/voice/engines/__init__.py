@@ -14,9 +14,9 @@ BUILT_IN: dict[str, str] = {
 	"aivisspeech": "clairechan.voice.engines.aivisspeech:AivisSpeech",
 	"voicevox": "clairechan.voice.engines.aivisspeech:Voicevox",
 }
-if sys.platform == "win32":
-	BUILT_IN |= dict.fromkeys(("windows", "sapi"), "clairechan.voice.engines.windows:WindowsVoice")
 """ The engines ClaireChan ships, by name, each as `module:class`. """
+if sys.platform == "win32":
+	BUILT_IN.update(dict.fromkeys(("windows", "sapi"), "clairechan.voice.engines.windows:WindowsVoice"))
 ENTRY_GROUP: str = "clairechan.voices"
 """ Entry points of packages that add an engine: the name of each is the one `voice_engine` takes. """
 

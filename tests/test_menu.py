@@ -1,5 +1,6 @@
 """ Where the tray menu opens, what a click on it does, and how it closes. """
 # Imports
+import sys
 from dataclasses import replace
 from pathlib import Path
 
@@ -145,15 +146,23 @@ def test_a_shortcut_of_more_keys_than_the_relay_reads_is_refused_and_asked_for_a
 	menu.record_keys()
 	held.clear()
 	menu.record_keys()
-	assert menu.recording is picker and menu.too_many
+	assert menu.recording is picker and menu.refused
 	assert shortcuts == [] and picker.keys == (0x82,)
 
-	held[:] = range(0x41, 0x41 + KEYS_PER_SLOT)
+	if sys.platform != "win32":
+		held[:] = (0x41, 0x42)
+		menu.record_keys()
+		held.clear()
+		menu.record_keys()
+		assert menu.recording is picker and menu.refused and shortcuts == []
+
+	held[:] = most = (0x10, 0x11, 0x12, 0x41)
+	assert len(most) == KEYS_PER_SLOT
 	menu.record_keys()
 	held.clear()
 	menu.record_keys()
-	assert menu.recording is None and not menu.too_many
-	assert shortcuts == [tuple(range(0x41, 0x41 + KEYS_PER_SLOT))]
+	assert menu.recording is None and not menu.refused
+	assert shortcuts == [most]
 
 
 @pytest.mark.parametrize("hovered", [False, True])

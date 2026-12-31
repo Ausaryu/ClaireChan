@@ -164,10 +164,11 @@ def quit_when_told(app: QCoreApplication) -> None:
 	for end in (woken, waker):
 		end.settimeout(0)
 	signal.set_wakeup_fd(waker.fileno())
-	signal.signal(signal.SIGTERM, lambda _signal, _frame: app.quit())
+	# Python runs the handler as the notifier's own begins, which `quit` would leave without its socket
+	signal.signal(signal.SIGTERM, lambda _signal, _frame: QTimer.singleShot(0, app.quit))
 	notifier = QSocketNotifier(woken.fileno(), QSocketNotifier.Type.Read, app)
 	notifier.activated.connect(lambda: woken.recv(64))
-	app.aboutToQuit.connect(lambda: (signal.set_wakeup_fd(-1), waker.close(), woken.close()))
+	app.aboutToQuit.connect(lambda: (signal.set_wakeup_fd(-1), notifier.setEnabled(False), waker.close(), woken.close()))
 
 
 def run() -> None:
@@ -238,7 +239,7 @@ def run() -> None:
 	listener.answered.connect(tell_answered)
 	listener.replied.connect(tell_replied)
 	listener.ears_broken.connect(tell_ears_broken)
-	for close in (core.close, voice.end, face.close, MEETING.close, listener.corrector.close):
+	for close in (core.close, voice.end, face.close, MEETING.close, listener.corrector.close, muting.end):
 		app.aboutToQuit.connect(close)
 
 	watcher = QFileSystemWatcher([str(USER_CONFIG)])

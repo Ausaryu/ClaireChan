@@ -44,7 +44,8 @@ FREE: frozenset[str] = frozenset({
 CHANNEL: re.Pattern[str] = re.compile(r"(?:.+ \((?:[0-9]+/)?)?([0-9]+)\)?")
 """ A channel as the tools take it: its id, alone or after its name. """
 ROOT: str = r"[A-Za-z]:[\\/]" if sys.platform == "win32" else "/"
-NAMED: re.Pattern[str] = re.compile(rf"`({ROOT}[^`\n]+)`|(?<![\w`:/.])({ROOT}[^\s`\"'<>|*?]+)")
+ALONE: str = "" if sys.platform == "win32" else r"(?<![\w`:/.])"
+NAMED: re.Pattern[str] = re.compile(rf"`({ROOT}[^`\n]+)`|{ALONE}({ROOT}[^\s`\"'<>|*?]+)")
 """ A path a report names, between backquotes when it holds spaces. """
 
 

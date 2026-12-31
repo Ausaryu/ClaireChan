@@ -9,6 +9,7 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 from jeepney import DBusAddress
+from stouputils.typing import is_generic_instance
 
 from clairechan.linux.bus import ask
 
@@ -26,8 +27,8 @@ def shown() -> list[Path]:
 	""" The folders a drag starts from: those the file manager shows, where it tells, then the desktop and the downloads. """
 	told = ask(PROPERTIES, "Get", "ss", MANAGER.interface, "OpenLocations")
 	places = told[0] if told else None
-	opened = places[1] if isinstance(places, tuple) else []
-	folders = [each for uri in opened if (each := local(str(uri)))] if isinstance(opened, list) else []
+	opened = places[1] if is_generic_instance(places, tuple[str, list[str]]) else []
+	folders = [each for uri in opened if (each := local(uri))]
 	return list(dict.fromkeys([*folders, *(user_folder(name) for name in ("DESKTOP", "DOWNLOAD")), Path.home()]))
 
 

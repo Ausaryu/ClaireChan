@@ -18,6 +18,10 @@ POLL_S: float = 0.02
 ANSWER_S: float = 3.0
 NAMES: tuple[str, ...] = ("application.name", "application.process.binary")
 """ What names the application a stream belongs to: Discord calls its own "WEBRTC VoiceEngine", and its program Discord. """
+MUTED: list[int] = []
+""" The streams she muted, given back their sound once the keys are let go or the app quits. """
+LOCK: threading.Lock = threading.Lock()
+ENDED: threading.Event = threading.Event()
 
 
 # Classes
@@ -39,34 +43,50 @@ def follow(holding: threading.Event, wanted: Callable[[], tuple[str, ...]]) -> N
 	""" Mutes what the applications `wanted` names record while `holding` is set, for as long as the app runs. """
 	while True:
 		holding.wait()
-		muted = mute(wanted())
+		mute(wanted())
 		while holding.is_set():
 			time.sleep(POLL_S)
-		unmute(muted)
+		unmute()
 
 
-def mute(applications: tuple[str, ...]) -> list[int]:
-	""" Mutes what these applications record, and gives the streams it muted: one the user muted already stays theirs. """
+def end() -> None:
+	""" Gives the applications their microphone back as the app quits, which may be while the keys are held. """
+	ENDED.set()
+	unmute()
+
+
+def mute(applications: tuple[str, ...]) -> None:
+	""" Mutes what these applications record and notes it in `MUTED`: a stream the user muted already stays theirs. """
 	if not applications:
-		return []
-	try:
-		recording = msgspec.json.decode(pactl("-f", "json", "list", "source-outputs"), type=list[Recording])
-		found = [stream.index for stream in recording if not stream.mute and belongs(stream.properties, applications)]
-		for index in found:
-			pactl("set-source-output-mute", str(index), "1")
-	except (OSError, subprocess.SubprocessError, msgspec.MsgspecError) as error:
-		LOG.warning("Could not mute %s: %s", ", ".join(applications), error)
-		return []
-	return found
-
-
-def unmute(streams: list[int]) -> None:
-	for index in streams:
+		return
+	with LOCK:
 		try:
-			pactl("set-source-output-mute", str(index), "0")
-		except (OSError, subprocess.SubprocessError) as error:
-			# The call ended meanwhile
-			LOG.info("Could not unmute the stream %d: %s", index, error)
+			recording = msgspec.json.decode(pactl("-f", "json", "list", "source-outputs"), type=list[Recording])
+			for stream in recording:
+				if not stream.mute and belongs(stream.properties, applications) and not ENDED.is_set():
+					# Noted first, as one that timed out may be muted all the same
+					MUTED.append(stream.index)
+					pactl("set-source-output-mute", str(stream.index), "1")
+		except (OSError, subprocess.SubprocessError, msgspec.MsgspecError) as error:
+			LOG.warning("Could not mute %s: %s", ", ".join(applications), error)
+
+
+def unmute() -> None:
+	""" Gives back the streams of `MUTED`. One whose answer did not come is tried twice,
+	then again at the next release or as the app quits. """
+	with LOCK:
+		for index in [*MUTED, *MUTED]:
+			if index not in MUTED:
+				continue
+			try:
+				pactl("set-source-output-mute", str(index), "0")
+			except subprocess.CalledProcessError as error:
+				# The call ended meanwhile
+				LOG.info("The stream %d is gone: %s", index, error)
+			except (OSError, subprocess.SubprocessError) as error:
+				LOG.warning("Could not unmute the stream %d: %s", index, error)
+				continue
+			MUTED.remove(index)
 
 
 def belongs(properties: Mapping[str, str], applications: tuple[str, ...]) -> bool:

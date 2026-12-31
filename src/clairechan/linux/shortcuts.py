@@ -11,6 +11,7 @@ from functools import cache
 
 from jeepney import DBusAddress, DBusErrorResponse, HeaderFields, MatchRule, Message, MessageType, message_bus
 from jeepney.io.blocking import DBusConnection
+from stouputils.typing import is_generic_instance
 
 from clairechan.i18n import tr
 from clairechan.linux import keys as key_codes
@@ -62,6 +63,8 @@ class Shortcuts:
 					self.watch(connection, asked)
 			except (OSError, TimeoutError, DBusErrorResponse) as error:
 				LOG.warning("The desktop does not hold her shortcuts: %s", error)
+				# Nothing tells their release any more
+				self.active = set()
 				time.sleep(RETRY_S)
 			self.active = set()
 
@@ -144,7 +147,7 @@ def answered(
 		OSError: The user refused, or closed the dialog.
 	"""
 	*before, options = values
-	assert isinstance(options, dict)
+	assert is_generic_instance(options, dict[str, tuple[str, object]])
 	(request,) = call(connection, portal, method, signature, *before, options | {"handle_token": ("s", secrets.token_hex(8))})
 	deadline = time.monotonic() + wait_s
 	while (left := deadline - time.monotonic()) > 0:

@@ -60,7 +60,7 @@ ACTIONS: list[Action] = [
 ]
 if sys.platform == "win32":
 	# Wayland draws a window for no other program, and AT-SPI scrolls no page
-	ACTIONS += [
+	ACTIONS.extend([
 		Action(
 			name="look_window",
 			description="Shows you a window as a picture, even behind others, when read_window does not tell enough.",
@@ -97,5 +97,5 @@ if sys.platform == "win32":
 			parameters={"address": Parameter("The whole address, starting with https://.", required=True)},
 			threaded=True,
 		),
-	]
+	])
 

@@ -11,7 +11,7 @@ from typing import Self
 import msgspec
 from PySide6.QtCore import QStandardPaths
 
-from clairechan.config_file import BUBBLE_HEIGHTS, BUBBLE_WIDTHS, Settings, bounded, migrate, with_key
+from clairechan.config_file import BUBBLE_HEIGHTS, BUBBLE_WIDTHS, Settings, bounded, migrate, parse_glossary, with_key
 from clairechan.modules import characters
 from clairechan.paths import APP_DATA, user_variable
 
@@ -271,16 +271,6 @@ class Config:
 			minecraft_install=file.minecraft_install.strip(),
 			minecraft_packs=file.minecraft_packs,
 		)
-
-
-def parse_glossary(lines: list[str]) -> dict[str, tuple[str, ...]]:
-	""" The terms of the glossary, each with the ways Whisper misheard it, listed after a colon.
-
-	>>> parse_glossary(["Kubernetes: Cubernetis, Kubernetis", "WireGuard", " "])
-	{'Kubernetes': ('Cubernetis', 'Kubernetis'), 'WireGuard': ()}
-	"""
-	terms = (line.partition(":") for line in lines if line.strip())
-	return {term.strip(): tuple(heard for heard in map(str.strip, mistakes.split(",")) if heard) for term, _, mistakes in terms}
 
 
 def save_setting(key: str, value: str, path: Path = USER_CONFIG) -> None:

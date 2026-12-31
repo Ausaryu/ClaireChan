@@ -7,6 +7,7 @@ A keyboard that is open to them already, by a rule of another program, is asked 
 import fcntl
 import logging
 import os
+import sys
 import threading
 import time
 from functools import cache
@@ -46,6 +47,7 @@ class Mice:
 			return frozenset(code for name in list(self.opened) for code in self.read(name))
 
 	def read(self, name: str) -> list[int]:
+		assert sys.platform != "win32"
 		state = bytearray(STATE_BYTES)
 		try:
 			fcntl.ioctl(self.opened[name], READ_STATE, state)
@@ -56,6 +58,7 @@ class Mice:
 		return [code for code in READ if state[code // 8] >> code % 8 & 1]
 
 	def scan(self) -> None:
+		assert sys.platform != "win32"
 		self.scanned_at = time.monotonic()
 		closed = False
 		for device in DEVICES.glob("event*"):

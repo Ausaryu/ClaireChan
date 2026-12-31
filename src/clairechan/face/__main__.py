@@ -34,12 +34,10 @@ from clairechan.face.actions.tools import content, listed, remote
 from clairechan.face.assistant import Assistant
 from clairechan.face.windows import Windows
 from clairechan.link import PEER, Reply, to_core, to_face
+from clairechan.linux import icons
 from clairechan.modules import skins
 from clairechan.paths import APP_DATA
 from clairechan.voice import mixer
-
-if sys.platform != "win32":
-	from clairechan.linux import icons
 
 # Constants
 LOG: logging.Logger = logging.getLogger("clairechan")
@@ -61,8 +59,7 @@ def run(core: str) -> None:
 	app.setApplicationName("Claire")  # the name of her icon in the tray
 	garbage.collect_on_qt_thread()
 	app.setQuitOnLastWindowClosed(False)
-	if sys.platform != "win32":
-		icons.use_fonts()
+	icons.use_fonts()
 	socket = QLocalSocket()
 	socket.connectToServer(core)
 	if not socket.waitForConnected(CONNECT_MS):

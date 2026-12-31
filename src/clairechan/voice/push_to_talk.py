@@ -133,6 +133,14 @@ def keys_down() -> tuple[int, ...]:
 	return tuple(key for key in PICKABLE if ctypes.windll.user32.GetAsyncKeyState(key) & DOWN)
 
 
+def holdable(keys: tuple[int, ...]) -> bool:
+	""" Whether the system can tell a shortcut is held: Linux takes one key besides the modifiers, or none beside buttons. """
+	if sys.platform == "win32":
+		return True
+	others = tuple(key for key in keys if key not in MOUSE_BUTTONS)
+	return not others or bool(linux_keys.trigger(others))
+
+
 def relayed_keys(keys: tuple[int, ...], slot: int) -> set[int]:
 	""" The keys the relay saw down, after asking it for these in the slot's places. """
 	memory = requests()

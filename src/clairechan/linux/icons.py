@@ -1,5 +1,6 @@
 """ The icons of her menu on Linux, whose desktop has them as files in place of the characters of Windows' icon font. """
 # Imports
+import sys
 from functools import cache
 
 from PySide6.QtCore import QRectF, QSize, Qt
@@ -29,6 +30,8 @@ NAMES: dict[str, str] = {
 # Functions
 def use_fonts() -> None:
 	""" Has the font of the desktop stand in for Windows' own. """
+	if sys.platform == "win32":
+		return
 	QFont.insertSubstitution("Segoe UI", QFontDatabase.systemFont(QFontDatabase.SystemFont.GeneralFont).family())
 
 

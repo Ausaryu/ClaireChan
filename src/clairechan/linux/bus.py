@@ -2,7 +2,7 @@
 # Imports
 import contextlib
 import logging
-from collections.abc import Iterator
+from collections.abc import Generator
 
 from jeepney import DBusAddress, DBusErrorResponse, MessageType, new_method_call
 from jeepney.io.blocking import DBusConnection, open_dbus_connection
@@ -16,7 +16,7 @@ type Variant = tuple[str, object]
 
 # Functions
 @contextlib.contextmanager
-def session_bus() -> Iterator[DBusConnection]:
+def session_bus() -> Generator[DBusConnection]:
 	connection = open_dbus_connection("SESSION")
 	try:
 		yield connection

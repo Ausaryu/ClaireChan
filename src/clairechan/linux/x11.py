@@ -1,7 +1,6 @@
 """ What X tells of the keyboard and of the window in front, XWayland's being the desktop's own for the windows that go through it. """
 # Imports
 import ctypes
-import ctypes.util
 import threading
 from functools import cache
 
@@ -14,7 +13,7 @@ XKB_CORE_KEYBOARD: int = 0x100
 ANY_TYPE: int = 0
 LOCK: threading.Lock = threading.Lock()
 """ A connection to X is used by a thread at a time. """
-IGNORE_ERRORS = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p)(lambda _display, _error: 0)
+IGNORE_ERRORS = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p)(lambda *_: 0)
 """ Xlib ends the process on an error otherwise, such as a window that closed while it was looked at. """
 
 
@@ -57,6 +56,8 @@ def display() -> int | None:
 
 def group() -> int:
 	""" The layout in use among those of the keyboard. """
+	if display() is None:
+		return 0
 	state = KeyboardState()
 	with LOCK:
 		libraries()[0].XkbGetState(display(), XKB_CORE_KEYBOARD, ctypes.byref(state))

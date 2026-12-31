@@ -23,6 +23,8 @@ ACTIONS: list[Action] = [
 		r"(?: (?:de |of )?(?:l' ?écran|screen|monitor)(?: (?P<screen>[1-3]|un|deux|trois|one|two|three))?)?",
 		run=lambda arguments: screenshot(SCREENS[(arguments.get("screen") or "1").lower()]),
 		parameters={"screen": Parameter("Screen number from 1, 1 by default.", kind="integer")},
+		# The desktop of Linux may ask the user first
+		threaded=sys.platform != "win32",
 		child=True,
 	),
 	Action(
@@ -58,7 +60,8 @@ def screenshot(screen: int) -> Answer:
 		plural = "s" * (len(screens) > 1)
 		return tr(f"I only see {len(screens)} screen{plural}.", f"Je ne vois que {len(screens)} écran{plural}.")
 	SCREENSHOTS.mkdir(parents=True, exist_ok=True)
-	path = SCREENSHOTS / f"Capture {datetime.now():%Y-%m-%d %H-%M-%S}.png"
+	# On Linux, two of them may be taken at the same time
+	path = SCREENSHOTS / f"Capture {datetime.now():{'%Y-%m-%d %H-%M-%S' if sys.platform == 'win32' else '%Y-%m-%d %H-%M-%S-%f'}}.png"
 	if sys.platform != "win32":
 		from clairechan.linux import screens as portal
 		if not portal.capture(screens[screen - 1], path):

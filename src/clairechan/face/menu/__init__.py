@@ -56,7 +56,7 @@ from clairechan.face.menu.painting import (
 	slider_track,
 )
 from clairechan.face.menu.rows import Checklist, Choice, Entry, KeyPicker, Listed, Row, Slider, Submenu, Switch
-from clairechan.voice.push_to_talk import KEYS_PER_SLOT, POLL_S, keys_down, shortcut_name
+from clairechan.voice.push_to_talk import KEYS_PER_SLOT, POLL_S, holdable, keys_down, shortcut_name
 
 # Constants
 WIDTH: float = 270.0
@@ -147,8 +147,8 @@ class Menu(QWidget):
 		self.recording: KeyPicker | None = None
 		self.recorded: set[int] = set()
 		""" Every key held since the recording started, whatever the window with the focus. """
-		self.too_many = False
-		""" Whether the keys last released were more than a shortcut may hold, which the recording row tells. """
+		self.refused = ""
+		""" Why the keys last released make no shortcut, which the recording row tells. """
 		self.listen = QTimer(self, interval=round(POLL_S * 1000))
 		self.listen.timeout.connect(self.record_keys)
 
@@ -297,9 +297,9 @@ class Menu(QWidget):
 		if not self.recording or not self.recorded:
 			return
 		keys = tuple(sorted(self.recorded))
-		if len(keys) > KEYS_PER_SLOT:
+		if len(keys) > KEYS_PER_SLOT or (keys not in (ESCAPE, *ERASERS) and not holdable(keys)):
 			self.recorded = set()
-			self.too_many = True
+			self.refused = f"At most {KEYS_PER_SLOT} keys..." if len(keys) > KEYS_PER_SLOT else "One key besides Ctrl, Shift, Alt..."
 			self.update()
 			return
 		if keys != ESCAPE:
@@ -309,7 +309,7 @@ class Menu(QWidget):
 
 	def stop_recording(self) -> None:
 		self.recording = None
-		self.too_many = False
+		self.refused = ""
 		self.listen.stop()
 		self.update()
 
@@ -557,7 +557,7 @@ class Menu(QWidget):
 			case KeyPicker():
 				painter.setPen(ACCENT if row is self.recording else MUTED)
 				painter.setFont(QFont("Segoe UI", 9))
-				asked = f"At most {KEYS_PER_SLOT} keys..." if self.too_many else "Press the keys..."
+				asked = self.refused or "Press the keys..."
 				shown = asked if row is self.recording else shortcut_name(row.keys) or "None"
 				painter.drawText(rect.adjusted(0, 0, -8, 0), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight, shown)
 			case Choice():

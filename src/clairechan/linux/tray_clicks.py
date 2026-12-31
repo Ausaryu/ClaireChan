@@ -29,10 +29,7 @@ def follow() -> None:
 				message = connection.receive()
 				header = message.header
 				if header.message_type is MessageType.method_call and header.fields.get(HeaderFields.member) == "Activate":
-					body: tuple[object, ...] = message.body
-					match body:
-						case (int() as x, int() as y):
-							LAST[:] = [(x, y)]
+					LAST[:] = [(message.body[0], message.body[1])]
 	except Exception as error:  # noqa: BLE001 # her menu then opens at the end of the panel
 		LOG.warning("The clicks on her tray icon are not followed: %r", error)
 

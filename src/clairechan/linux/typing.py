@@ -7,6 +7,7 @@ import fcntl
 import logging
 import os
 import struct
+import sys
 import threading
 import time
 import unicodedata
@@ -47,6 +48,7 @@ def keyboard() -> int:
 	Raises:
 		OSError: The user may not make one.
 	"""
+	assert sys.platform != "win32"
 	device = os.open(DEVICE, os.O_WRONLY | os.O_NONBLOCK)
 	fcntl.ioctl(device, SET_EVENT, KEY)
 	for code in range(1, 249):
@@ -72,7 +74,13 @@ def strike(stroke: Stroke) -> None:
 
 
 def layout() -> dict[int, Stroke]:
-	""" The key that gives each keysym, with the fewest held. """
+	""" The key that gives each keysym, with the fewest held.
+
+	Raises:
+		OSError: No X server tells the layout, not even XWayland.
+	"""
+	if x11.display() is None:
+		raise OSError("no X display tells the layout of the keyboard")
 	group, found = x11.group(), dict[int, Stroke]()
 	table = {code: x11.keysyms(code, group) for code in range(x11.FIRST_KEYCODE, x11.KEYCODES)}
 	for level, held in enumerate(BY_LEVEL):
@@ -108,14 +116,19 @@ def write(text: str) -> bool:
 			for stroke in strokes(text, layout()):
 				strike(stroke)
 		except OSError as error:
-			LOG.warning("Nothing typed, as %s does not take keys from her: %s", DEVICE, error)
+			LOG.warning("Nothing typed: %s", error)
 			return False
 	return True
 
 
 def press(*keys: int) -> bool:
 	""" Presses keys together, given by their virtual key codes, and says whether it could. """
-	known = {symbol: stroke[0] for symbol, stroke in layout().items()}
+	try:
+		known = {symbol: stroke[0] for symbol, stroke in layout().items()}
+	except OSError as error:
+		LOG.warning("No key pressed: %s", error)
+		return False
+
 	symbol = x11.libraries()[1].xkb_keysym_from_name
 	names = [key_codes.SIDES[key][0] if key in key_codes.SIDES else key_codes.NAMED.get(key, "") for key in keys]
 	codes = [known.get(int(symbol(name.encode(), 0))) for name in names]

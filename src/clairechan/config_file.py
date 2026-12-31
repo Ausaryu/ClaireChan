@@ -131,6 +131,16 @@ def migrate(path: Path) -> None:
 	path.write_text("".join(lines), encoding="utf-8")
 
 
+def parse_glossary(lines: list[str]) -> dict[str, tuple[str, ...]]:
+	""" The terms of the glossary, each with the ways Whisper misheard it, listed after a colon.
+
+	>>> parse_glossary(["Kubernetes: Cubernetis, Kubernetis", "WireGuard", " "])
+	{'Kubernetes': ('Cubernetis', 'Kubernetis'), 'WireGuard': ()}
+	"""
+	terms = (line.partition(":") for line in lines if line.strip())
+	return {term.strip(): tuple(heard for heard in map(str.strip, mistakes.split(",")) if heard) for term, _, mistakes in terms}
+
+
 def former_default(line: str) -> bool:
 	""" Whether a line of the config sets a key to the default it had before characters, which the character now gives.
 

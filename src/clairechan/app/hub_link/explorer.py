@@ -77,8 +77,9 @@ def locate_shown(items: list[Dropped]) -> list[str]:
 
 
 def searched(item: Dropped) -> str:
-	""" Where an item is on Linux, whose file managers do not tell what they show: the home folder is looked through. """
-	if sys.platform == "win32":
+	""" Where an item is on Linux, whose file managers do not tell what they show: the home folder is looked through for a file. """
+	# Nothing but its name tells a folder from another one
+	if sys.platform == "win32" or item.folder:
 		return ""
 	from clairechan.linux import files
 	found = (files.searched(lambda path: matches(path, item), root) for root in files.roots())

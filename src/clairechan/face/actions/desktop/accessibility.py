@@ -3,11 +3,12 @@
 import contextlib
 import functools
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator, Iterator
 from dataclasses import dataclass
 
 from jeepney import DBusAddress, DBusErrorResponse
 from jeepney.io.blocking import DBusConnection, open_dbus_connection
+from stouputils.typing import is_generic_instance
 
 from clairechan.face.actions.desktop import approval
 from clairechan.face.actions.desktop.approval import ELEMENTS, NUMBERS, RefusedError, allowed
@@ -48,7 +49,7 @@ class Element(approval.Element):
 
 # Functions
 @contextlib.contextmanager
-def accessible_bus() -> Iterator[DBusConnection]:
+def accessible_bus() -> Generator[DBusConnection]:
 	told = ask(DBusAddress("/org/a11y/bus", "org.a11y.Bus", "org.a11y.Bus"), "GetAddress")
 	if not told:
 		raise RefusedError(tr("This desktop tells nothing of its windows.", "Ce bureau ne dit rien de ses fenêtres."))
@@ -83,7 +84,7 @@ def children(connection: DBusConnection, node: Node) -> list[Node]:
 		found = on(connection, node, "GetChildren")
 	except (TimeoutError, DBusErrorResponse):
 		return []
-	return [(str(name), str(path)) for name, path in found] if isinstance(found, list) else []
+	return found if is_generic_instance(found, list[Node]) else []
 
 
 def name_of(connection: DBusConnection, node: Node) -> str:
@@ -91,7 +92,7 @@ def name_of(connection: DBusConnection, node: Node) -> str:
 		told = on(connection, node, "Get", "org.freedesktop.DBus.Properties", "ss", ACCESSIBLE, "Name")
 	except (TimeoutError, DBusErrorResponse):
 		return ""
-	return str(told[1]).strip()[:MAX_TEXT] if isinstance(told, tuple) else ""
+	return str(told[1]).strip()[:MAX_TEXT] if is_generic_instance(told, tuple[str, object]) else ""
 
 
 def windows(connection: DBusConnection) -> Iterator[tuple[str, Node, str]]:
@@ -188,7 +189,7 @@ def on_screen(connection: DBusConnection, node: Node) -> Iterator[Node]:
 			state = on(connection, each, "GetState")
 		except (TimeoutError, DBusErrorResponse):
 			continue
-		if isinstance(state, list) and state and int(state[0]) & SHOWING:
+		if is_generic_instance(state, list[int]) and state and state[0] & SHOWING:
 			yield each
 			waiting += children(connection, each)[::-1]
 

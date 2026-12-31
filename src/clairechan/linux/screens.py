@@ -21,6 +21,8 @@ WAIT_S: float = 25.0
 # Functions
 def capture(screen: QScreen, path: Path) -> bool:
 	""" Saves what a screen shows, and says whether the desktop let her. """
+	# Read first, as a screen may be unplugged while the user is asked
+	place, places = screen.geometry(), [each.geometry() for each in QGuiApplication.screens()]
 	try:
 		with session_bus() as connection:
 			call(connection, message_bus, "AddMatch", "s", MatchRule(type="signal", sender=DESKTOP).serialise())
@@ -33,8 +35,8 @@ def capture(screen: QScreen, path: Path) -> bool:
 	taken = local(str(told["uri"][1]))
 	if taken is None:
 		return False
-	part = placed(screen.geometry(), [each.geometry() for each in QGuiApplication.screens()], QImage(str(taken)))
-	if len(QGuiApplication.screens()) == 1:
+	part = placed(place, places, QImage(str(taken)))
+	if len(places) == 1:
 		shutil.move(taken, path)
 		return True
 	taken.unlink(missing_ok=True)

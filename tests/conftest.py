@@ -42,9 +42,7 @@ if sys.argv == ["-c"]:
 	sys.argv.append("pytest")
 pytest_plugins: list[str] = ["pc_app"] if find_spec("faster_whisper") else []
 """ The fixtures of the PC app, whose packages a machine that only runs a hub or a runner lacks: it runs the other tests. """
-WINDOWS_ONLY: tuple[str, ...] = ("test_desktop.py", "test_hidden_apps.py", "test_push_to_talk.py", "test_minecraft.py")
-""" UI Automation, hidden desktops and the relay of the keys, which only Windows has. """
-collect_ignore_glob: list[str] = ["fake_*.py", *(() if sys.platform == "win32" else WINDOWS_ONLY)]
+collect_ignore_glob: list[str] = ["fake_*.py"]
 """ The fakes of the tests, which hold no doctest: those started as programs read their arguments as they load. """
 
 

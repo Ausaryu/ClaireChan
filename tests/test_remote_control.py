@@ -401,7 +401,10 @@ def test_a_real_pseudo_terminal_runs_the_session_through_cmd_and_takes_what_is_t
 	finally:
 		session.close()
 	# Its sockets closed with it, not left to the garbage collector: pywinpty forgets its descriptor once it closed them
-	eventually(lambda: session.pty.closed if sys.platform != "win32" else session.pty.fd == -1, "the terminal's sockets to be closed")
+	eventually(
+		lambda: session.pty.closed if sys.platform != "win32" else getattr(session.pty, "fd", None) == -1,
+		"the terminal's sockets to be closed",
+	)
 
 
 @pytest.mark.parametrize("wait_s", [0.2])
