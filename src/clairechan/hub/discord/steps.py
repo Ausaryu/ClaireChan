@@ -42,7 +42,7 @@ class Steps:
 		return 0, ""
 
 	def called(self, machine: str, tool: str, asked: dict[str, object], room: int) -> tuple[int, str]:
-		return self.paired(Half(key_of(machine, tool, asked), time.time(), room=room))
+		return self.paired(Half(key_of(machine, tool, shortened(asked)), time.time(), room=room))
 
 	def told(
 		self, machine: str, tool: str, asked: dict[str, object], conversation: str, use: str | msgspec.UnsetType,
@@ -56,12 +56,10 @@ class Steps:
 
 # Functions
 def key_of(machine: str, tool: str, asked: dict[str, object]) -> str:
-	""" What a call and its step share, the step having its long values cut.
+	""" What a call and its step share, once the long values of the call are cut as those of the step already are.
 
-	>>> long = {"user": "2", "text": "x" * 400}
-	>>> key_of("pc", "discord_send", long) == key_of("pc", "discord_send", shortened(long))
-	True
+	>>> key_of("pc", "discord_send", {"user": "2", "text": "Hi", "files": []})
+	'["pc","discord_send","","2","Hi"]'
 	"""
-	cut = shortened({name: asked.get(name, "") for name in ("room", "user", "text")})
-	return msgspec.json.encode([machine, tool, cut]).decode()
+	return msgspec.json.encode([machine, tool, *(asked.get(name, "") for name in ("room", "user", "text"))]).decode()
 

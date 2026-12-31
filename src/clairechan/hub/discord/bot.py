@@ -42,6 +42,8 @@ class ServerBot(discord.Client):
 		self.history, self.kept, self.heard, self.told = history, kept, heard, told
 		self.online = False
 		self.reading: asyncio.Task[None] | None = None
+		self.held: set[int] = set()
+		""" The channels where something was said while what came before was still to be read. """
 		self.reader = ServerReader(self, history, kept, lambda room: heard(room.id))
 
 	@override
@@ -84,7 +86,9 @@ class ServerBot(discord.Client):
 		self.reader.keep([message])
 		if message.channel.id in self.reader.live:
 			self.history.read_to(message.channel.id, newest=message.id)
-		if not self.catching_up(message.channel.id):
+		if self.catching_up(message.channel.id):
+			self.held.add(message.channel.id)
+		else:
 			self.heard(message.channel.id)
 
 	def catching_up(self, room: int) -> bool:
@@ -129,7 +133,14 @@ class ServerBot(discord.Client):
 	def read_again(self) -> None:
 		if self.reading:
 			self.reading.cancel()
-		self.reading = asyncio.create_task(self.reader.read_all())
+		self.reading = asyncio.create_task(self.catch_up())
+
+	async def catch_up(self) -> None:
+		await self.reader.read_all()
+		# Those whose news Discord refused are not heard by the reader
+		held, self.held = self.held, set[int]()
+		for room in held:
+			self.heard(room)
 
 	def keep_private(self, channel: discord.DMChannel, author: discord.User | discord.Member) -> bool:
 		""" Whether a private message is to be kept: not that of someone blocked, which keeps the others from the bots too. """
