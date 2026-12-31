@@ -255,8 +255,8 @@ def result_of(event: PostToolUse | PostToolUseFailure) -> Result | None:
 			return Result(use, failed=bool(refused), text=refused, images=images) if images or refused else None
 
 
-def tool_decision(decision: Literal["ask", "deny"], reason: str, tool_input: dict[str, object] | None = None) -> bytes:
-	""" The reply to a `PreToolUse` hook that has Claude Code ask the user before the tool runs, or refuse it.
+def tool_decision(decision: Literal["allow", "ask", "deny"], reason: str, tool_input: dict[str, object] | None = None) -> bytes:
+	""" The reply to a `PreToolUse` hook that has Claude Code run the tool, ask the user before it does, or refuse it.
 	The model reads the reason of a refusal. The user reads that of a question only among the `tool_input` they are shown.
 
 	>>> json.loads(tool_decision("ask", "Sends mail.", {"to": "Ana"}))["hookSpecificOutput"]["updatedInput"]
@@ -264,7 +264,7 @@ def tool_decision(decision: Literal["ask", "deny"], reason: str, tool_input: dic
 	"""
 	output: dict[str, object] = {"hookEventName": "PreToolUse", "permissionDecision": decision, "permissionDecisionReason": reason}
 	if tool_input is not None:
-		output["updatedInput"] = {"reason": reason, **tool_input}
+		output["updatedInput"] = ({"reason": reason} if reason else {}) | tool_input
 	return json.dumps({"hookSpecificOutput": output}).encode()
 
 

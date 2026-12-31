@@ -60,6 +60,9 @@ class Conversation:
 	""" The text of the last prompts the hub sent it, by their id, empty once answered. """
 	parent: str = ""
 	""" The conversation that started this sister, whose tools stay restricted to the child role. """
+	post: int = 0
+	owed: str = ""
+	""" The post of a Discord forum it answers in, 0 for any other conversation, and the prompt whose reply that post waits for. """
 	peers: bool = False
 	""" Whether it exchanges messages with other sessions, which it only receives while its session runs. """
 	named: str = ""
@@ -161,11 +164,15 @@ class Registry:
 		current = self.current()
 		return current if current.blank else self.add()
 
-	def adopt(self, conversation_id: str, title: str = "", session: str = "", cwd: str = "", account: str = "") -> Conversation:
+	def adopt(
+		self, conversation_id: str, title: str = "", session: str = "", cwd: str = "", account: str = "", post: int = 0,
+	) -> Conversation:
 		""" A conversation the hub sent from another device, kept under its id, without taking her voice from the current one. """
 		if conversation := self.get(conversation_id):
 			return conversation
-		conversation = Conversation(conversation_id, title.strip(), session, account or DEFAULT, updated=time.time(), cwd=cwd)
+		conversation = Conversation(
+			conversation_id, title.strip(), session, account or DEFAULT, updated=time.time(), cwd=cwd, post=post,
+		)
 		self.conversations.insert(0, conversation)
 		self.save()
 		return conversation
@@ -186,10 +193,7 @@ class Registry:
 		if self.focused != conversation_id:
 			self.save()
 			return False
-		if self.conversations:
-			self.focus(self.conversations[0])
-		else:
-			self.add()
+		self.focus(next((each for each in self.conversations if not each.post), None) or self.add())
 		return True
 
 	def focus(self, conversation: Conversation) -> None:
@@ -264,7 +268,7 @@ def full_listing(registry: Registry, others: list[str]) -> str:
 
 
 def name(conversation: Conversation) -> str:
-	return conversation.title or tr("New conversation", "Nouvelle conversation")
+	return (conversation.title or tr("New conversation", "Nouvelle conversation")) + (" (Discord)" if conversation.post else "")
 
 
 def names_by_session() -> dict[str, str]:

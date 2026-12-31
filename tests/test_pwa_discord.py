@@ -54,6 +54,7 @@ MARKDOWN: str = "\n".join((
 	"# Rules", "**bold** *slanted* ~~gone~~ `<@7>` <@7> <https://example.org/a_b>", "- one", "- two", "",
 	"```js", ">>> <@7>", "```", ">>> first", "second",
 ))
+WAITS: str = "The bot waits for your agreement, in the conversation of this post."
 FIRST: int = 1_440_000_000_000_000_000
 GENERAL, HELP, POST, HACKED, ADA = "11", "12", "13", "14", "15"
 SHOWN: str = """({
@@ -367,7 +368,7 @@ def test_what_the_bot_does_shows_on_the_logo_beside_its_conversation_and_under_t
 	with on_hub(chrome, app, store, touch=screen == "phone", path="discord") as page:
 		eventually(lambda: page.run(marks) == [[True, True], [POST], ""], "the post the bot works in")
 		click(page, "How do I start?")
-		eventually(lambda: page.run(marks) == [[True, True], [POST], "The bot waits for your agreement on the PC."], "what it does")
+		eventually(lambda: page.run(marks) == [[True, True], [POST], WAITS], "what it does")
 		shown(page)
 
 		tell({ADA: "writes", GENERAL: "transcribes"})

@@ -1,35 +1,28 @@
 """ When she answers in a post of a forum, and what becomes of her answer.
 
-Each post is followed by one task, which gives the whole post to a session of its own at each turn.
-`claude_code/isolated.py` keeps that session away from this PC. In a server where the user has her act, a turn that is theirs alone
-runs in `claude_code/acting.py` instead, and `orders.py` asks them what others want. All of it runs on the loop of the bot.
+Each post is followed by one task, which gives what is new there to the conversation of the post, which the core holds
+(`app/sessions/forum_posts.py`), and waits for its reply. What that conversation may do is not decided here, but by
+`app/sessions/forum_turns.py`, which this module tells whose words it gives. All of it runs on the loop of the bot.
 """
 # Imports
 import asyncio
-import json
 import logging
 import re
-from collections.abc import Sequence
-from functools import partial
 
 import aiohttp
 import discord
 import msgspec
 
-from clairechan.claude_code import acting, isolated, stream
-from clairechan.config import Config
-from clairechan.conversations.accounts import Pool
-from clairechan.conversations.permission import mask_text
+from clairechan.conversations.public_text import public
 from clairechan.face.actions.discord.catching_up import Reader
-from clairechan.face.actions.discord.forum import links, on_discord, orders, settings, wording
+from clairechan.face.actions.discord.forum import links, on_discord, rights, settings, wording
 from clairechan.face.actions.discord.forum.on_discord import Stage
 from clairechan.face.actions.discord.forum.posts import Post, Posts
 from clairechan.face.actions.discord.forum.settings import Guild, Mode
 from clairechan.face.actions.discord.forum.wording import Kind
 from clairechan.face.actions.discord.history import History, Message
-from clairechan.face.actions.discord.sent_files import read_files
-from clairechan.face.actions.discord.service import SERVICE, RefusedError
-from clairechan.i18n import tr
+from clairechan.face.actions.discord.service import SERVICE
+from clairechan.link import PEER, to_core, to_face
 
 # Constants
 LOG: logging.Logger = logging.getLogger("clairechan")
@@ -39,14 +32,9 @@ CALLED_S: float = 24 * 3600.0
 """ How old a message that calls her may be for her to answer it. """
 BOT_TURNS: int = 3
 """ Her turns in a row while only bots write. """
-AT_ONCE: int = 2
-""" The sessions that run together. """
-TOLD_CHARS: int = 200
-""" The most of an action a notification shows, the log having it whole. """
+TITLE_CHARS: int = 80
 READ: int = 1000
 """ The most messages of a post taken from the history. """
-type Files = list[tuple[str, bytes]]
-""" The names and the contents of the files of an answer. """
 CALL: re.Pattern[str] = re.compile(r"<@(?P<role>&?)!?(?P<id>\d+)>|@(?:everyone|here)\b")
 
 
@@ -62,8 +50,10 @@ class Agent:
 		""" Set when someone writes in one of them. """
 		self.live: set[int] = set()
 		""" Those of them where someone wrote while the bot was there, as she never enters by herself a talk she missed. """
-		self.turns = asyncio.Semaphore(AT_ONCE)
-		self.desk = orders.Desk()
+		self.answers: dict[int, asyncio.Future[bool]] = {}
+		""" The posts whose conversation runs a turn, each told whether it said something once it ends. """
+		self.owner = 0
+		""" The owner of this PC on Discord, 0 until a call has her ask who it is. """
 
 	def close(self) -> None:
 		for task in self.following.values():
@@ -75,9 +65,21 @@ class Agent:
 			return
 		if live:
 			self.live.add(room.id)
+		else:
+			self.taint(room.id)
 		self.spoken.setdefault(room.id, asyncio.Event()).set()
 		if room.id not in self.following:
 			self.following[room.id] = asyncio.create_task(self.follow(room))
+
+	def written(self, post: int, author: int) -> None:
+		""" Someone wrote or changed a message in a channel: a running turn of the owner is theirs no more when it is not them. """
+		me = self.reader.client.user
+		if author != self.owner and not (me and author == me.id):
+			self.taint(post)
+
+	def taint(self, post: int) -> None:
+		if post in self.posts.kept.posts:
+			PEER.send(to_core.ForumTaint(post=post))
 
 	async def follow(self, room: discord.Thread) -> None:
 		""" Takes turns in a post until all of it is read. """
@@ -139,33 +141,21 @@ class Agent:
 		)
 
 	async def answer(self, room: discord.Thread, guild: Guild, unread: list[Message], calls: list[Message]) -> None:
-		""" One turn of the session of a post, whose failure leaves the messages read rather than trying without end. """
+		""" One turn of the conversation of a post, until its reply is posted.
+		Its failure leaves the messages read rather than trying without end. """
 		place = self.posts.count(guild.id)
-		post = self.posts.post(room.id)
 		said = False
 		try:
 			await self.reader.read_past(room)
-			latest = self.history.latest(room.id, READ)
-			summary = self.history.message(post.summary)
+			self.owner = await rights.owner(self.reader.client) if calls else self.owner
 			pages = await links.opened(self.linked(calls or unread))
-			messages = [message for message in latest if not summary or message.id >= summary.id]
-			turns = post.turns + 1 if all(message.bot for message in latest if message.id >= unread[0].id) else 0
-			post = Post(latest[-1].id, turns, summary.id if summary else 0)
-			if guild.acts and orders.is_from(await self.owner(calls), room.guild.me.id, calls, latest):
-				text, files = await self.for_owner(room, guild, calls, wording.prompt(room.name, messages, pages))
-			else:
-				text, files = await self.for_others(room, guild, calls, messages, pages)
-			found = wording.read(text)
-			self.posts.keep(room.id, post)
-			# The user may have taken the forum away meanwhile
-			if found.kind is not Kind.SILENCE and (found.text or files) and settings.of_forum(room.parent_id):
-				said = True
-				closing = any(not message.bot for message in calls)
-				await self.say(room, post, found, (calls or unread)[-1].id, files, closing=closing)
-		except (discord.HTTPException, aiohttp.ClientError, OSError, ValueError, isolated.NotIsolatedError) as error:
+			said = await self.give(room, guild, unread, calls, pages)
+		except (discord.HTTPException, aiohttp.ClientError, OSError, ValueError) as error:
 			LOG.warning("No answer in the Discord post %s: %r", room.id, error)
+			post = self.posts.post(room.id)
 			self.posts.keep(room.id, msgspec.structs.replace(post, read=max(post.read, unread[-1].id)))
 		finally:
+			self.answers.pop(room.id, None)
 			if not said:
 				self.posts.uncount(guild.id, place)
 
@@ -174,97 +164,69 @@ class Agent:
 		answered = [self.history.message(message.reply_to) for message in messages]
 		return links.written_in(message.text for message in [*answered, *messages] if message)
 
-	async def owner(self, calls: list[Message]) -> int:
-		return await orders.owner(self.reader.client) if calls else 0
+	def give(
+		self, room: discord.Thread, guild: Guild, unread: list[Message], calls: list[Message], pages: list[dict[str, str]],
+	) -> asyncio.Future[bool]:
+		""" Gives the conversation of a post what is new there, and returns what tells whether it said something.
+		It waits for nothing, so that nobody writes between what decides whose turn it is and the turn. """
+		before, latest, me = self.posts.post(room.id), self.history.latest(room.id, READ), room.guild.me
+		owned = rights.is_from(self.owner, me.id, calls, latest)
+		you = {
+			"name": me.display_name, "id": str(me.id), "roles": [str(role.id) for role in me.roles if not role.is_default()],
+			"server": str(room.guild.id), "post": str(room.id),
+		}
+		if owned:
+			text = wording.owner_prompt(you, calls)
+		else:
+			new = [message for message in latest if message.id > before.given and message.author != me.id]
+			text = wording.prompt(you, room.parent.name if room.parent else "", room.name, new or unread, pages)
 
-	async def for_owner(self, room: discord.Thread, guild: Guild, calls: list[Message], given: str) -> tuple[str, Files]:
-		""" The answer of a session that acts on this PC, whose prompt holds the words of the owner alone. """
-		account = Pool.load().choose(guild.account, engines=("claude",))
-		async with self.turns:
-			answer = await acting.answer(
-				self.told(room, given=wording.OWNER_GIVEN, means=wording.OWNER_MEANS), wording.owner_prompt(calls), given,
-				partial(self.used, room), model=guild.model, effort=guild.effort, config=account.config, token=account.token,
-			)
-		text, asked = orders.taken(answer)
-		text = mask_text(wording.without_addresses(text, given))
+		self.posts.keep(room.id, Post(
+			read=latest[-1].id, turns=before.turns + 1 if all(message.bot for message in latest if message.id >= unread[0].id) else 0,
+			# What others wrote before a turn of the owner is still to give
+			given=before.given if owned else latest[-1].id,
+			asked=(calls or unread)[-1].id, closing=any(not message.bot for message in calls),
+		))
+		PEER.send(to_core.ForumTurn(
+			post=room.id, title=room.name[:TITLE_CHARS], text=text, owned=owned,
+			attached=tuple(message.id for message in latest if message.attachments),
+			account=guild.account, model=guild.model, effort=guild.effort,
+		))
+		self.answers[room.id] = asyncio.get_running_loop().create_future()
+		return self.answers[room.id]
+
+	async def on_answer(self, answer: to_face.ForumAnswer) -> None:
+		""" Posts the reply of the conversation of a post, asked by this agent or before her face started again. """
+		said = False
 		try:
-			return text, await self.files(room, [order.what for order in asked if order.kind == orders.FILE])
-		except RefusedError as error:
-			return f"{text}\n\n{error}".strip(), []
+			said = not answer.failed and await self.say(answer.post, answer.text)
+		except (discord.HTTPException, aiohttp.ClientError, OSError) as error:
+			LOG.warning("No answer in the Discord post %s: %r", answer.post, error)
+		finally:
+			waiting = self.answers.get(answer.post)
+			if waiting and not waiting.done():
+				waiting.set_result(said)
 
-	async def for_others(
-		self, room: discord.Thread, guild: Guild, calls: list[Message], messages: list[Message], pages: list[dict[str, str]],
-	) -> tuple[str, Files]:
-		""" The answer of a session without a tool, after what it asks of this PC was allowed there and done. """
-		given = wording.prompt(room.name, messages, pages)
-		callers = [message for message in calls if not message.bot] if guild.acts else []
-		means = f"{wording.MEANS}\n{wording.ASKING}" if callers else wording.MEANS
-		answer = wording.without_addresses(await self.ask(room, guild, given, means), given)
-		text, asked = orders.taken(answer) if callers else (answer, [])
-		if not asked:
-			return text, []
+	async def say(self, number: int, text: str) -> bool:
+		""" Posts a reply without anything that names this PC, and says whether there was one to post.
+		It closes the post when the session says so and a human called her, never on the word of a bot. """
+		post, found = self.posts.post(number), wording.read(text)
+		client = self.reader.client
+		room = client.get_channel(number) or await client.fetch_channel(number)
+		# The user may have taken the forum away meanwhile
+		if not isinstance(room, discord.Thread) or not settings.of_forum(room.parent_id):
+			return False
+		given = "\n".join(message.text for message in self.history.latest(number, READ) if message.author != room.guild.me.id)
+		public_text = public(wording.without_addresses(found.text, given), given)
+		if found.kind is Kind.SILENCE or not public_text or not post.asked:
+			return False
 
-		order = asked[0]
-		refused = tr("The owner of this PC did not allow it.", "Le propriétaire de ce PC ne l'a pas autorisé.")
-		if not await self.desk.agreed(room, callers, order) or not settings.acts(room.parent_id):
-			LOG.info("Refused to the Discord post %s: %s", room.id, mask_text(order.what))
-			return refused, []
-		if order.kind == orders.FILE:
-			try:
-				return text, await self.files(room, [order.what])
-			except RefusedError as error:
-				# Its reason would tell whether the file is there
-				LOG.info("Not sent to the Discord post %s: %s", room.id, error)
-				return refused, []
-		self.acted(room, "PowerShell", order.what)
-		done = {"command": order.what, "output": await orders.run(order.what)}
-		answer = await self.ask(room, guild, wording.prompt(room.name, messages, pages, done), means)
-		return mask_text(orders.taken(wording.without_addresses(answer, given))[0]), []
-
-	async def files(self, room: discord.Thread, paths: list[str]) -> Files:
-		""" The files to post, none of which may hold a secret.
-
-		Raises:
-			RefusedError: One may, or cannot be read.
-		"""
-		found = await asyncio.to_thread(read_files, paths)
-		for path in paths:
-			self.acted(room, orders.FILE, path)
-		return found
-
-	def used(self, room: discord.Thread, call: stream.Used) -> None:
-		self.acted(room, call.tool, json.dumps(call.input, ensure_ascii=False))
-
-	def acted(self, room: discord.Thread, tool: str, given: str) -> None:
-		""" Notes what is done on this PC for a post, and tells the user there. """
-		done = f"{tool}: {mask_text(given)}"
-		LOG.info("Done for the Discord post %s: %s", room.id, done)
-		SERVICE.acted.emit(tr(f"Claire, for the post {room.name}", f"Claire, pour le post {room.name}"), done[:TOLD_CHARS])
-
-	def told(self, room: discord.Thread, *, given: str = wording.GIVEN, means: str = wording.MEANS) -> str:
-		me = room.guild.me
-		roles = [role.id for role in me.roles if not role.is_default()]
-		return wording.system_prompt(
-			Config.load().name, me.display_name, me.id, roles, settings.local_prompt(), given=given, means=means,
-		)
-
-	async def ask(self, room: discord.Thread, guild: Guild, given: str, means: str) -> str:
-		account = Pool.load().choose(guild.account, engines=("claude",))
-		async with self.turns:
-			return await isolated.answer(
-				self.told(room, means=means), given, model=guild.model, effort=guild.effort, config=account.config, token=account.token
-			)
-
-	async def say(
-		self, room: discord.Thread, post: Post, answer: wording.Answer, to: int, files: Sequence[tuple[str, bytes]], *, closing: bool,
-	) -> None:
-		""" Posts an answer. It closes the post when the session says so and a human called her, never on the word of a bot. """
-		sent = await on_discord.reply(room, answer.text, to, files)
+		sent = await on_discord.reply(room, public_text, post.asked)
 		self.reader.keep(sent)
-		if closing and answer.kind is not Kind.ANSWER:
-			self.posts.keep(room.id, msgspec.structs.replace(post, summary=sent[0].id))
+		if post.closing and found.kind is not Kind.ANSWER:
 			await on_discord.pin(sent[0])
-			await on_discord.tag(room, Stage.DECIDED if answer.kind is Kind.DECIDED else Stage.DROPPED)
+			await on_discord.tag(room, Stage.DECIDED if found.kind is Kind.DECIDED else Stage.DROPPED)
 		else:
 			await on_discord.tag(room, Stage.IN_PROGRESS)
+		return True
 

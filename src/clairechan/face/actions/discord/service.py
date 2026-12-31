@@ -21,7 +21,7 @@ from clairechan.claude_code import DISCORD_TOKEN
 from clairechan.face.actions.discord.history import FILE, History
 from clairechan.hub_protocol.discord import Act, BotActs
 from clairechan.i18n import tr
-from clairechan.link import PEER, to_core
+from clairechan.link import PEER, to_core, to_face
 from clairechan.paths import MEETING_STATE, user_variable
 
 if TYPE_CHECKING:
@@ -60,12 +60,6 @@ class Service(QObject):
 	""" The bot was turned on or off, and its tools with it. """
 	told = Signal(object)
 	""" The bot's new `State`, from its loop. """
-	asked = Signal(object)
-	""" A `Request` of a forum that waits for the user, from its loop. """
-	dropped = Signal(object)
-	""" That request waits no more. """
-	acted = Signal(str, str)
-	""" Where she acted on this PC for a forum, and what she did, from its loop. """
 	recorded = Signal(str)
 	""" The voice channel the bot starts to record, empty once it left it, from its loop. """
 
@@ -81,6 +75,8 @@ class Service(QObject):
 		""" What the bot saw, opened by its loop the first time it runs. """
 		self.acts: list[tuple[int, Act]] = []
 		""" What the bot does and in which conversation, the last begun last, which only its loop touches. """
+		self.answers: list[to_face.ForumAnswer] = []
+		""" The replies of the conversations of the posts, until the bot is there to post them, which only its loop touches. """
 		self.bot: Bot | None = None
 		""" The bot signing in or connected, which only the loop touches, as it does `serving`. """
 		self.serving: asyncio.Task[None] | None = None
@@ -108,6 +104,25 @@ class Service(QObject):
 		finally:
 			self.acts.remove((room, act))
 			self.tell_acts()
+
+	def on_forum(self, message: to_face.ForumAnswer | to_face.ForumWaits) -> None:
+		""" Takes what the core tells of the posts, on the loop of the bot. Nobody waits for it while the bot never ran. """
+		if self.loop:
+			asyncio.run_coroutine_threadsafe(self.take(message), self.loop)
+
+	async def take(self, message: to_face.ForumAnswer | to_face.ForumWaits) -> None:
+		match message:
+			case to_face.ForumAnswer():
+				self.answers.append(message)
+				await self.deliver()
+			case to_face.ForumWaits(posts=posts):
+				waiting: list[tuple[int, Act]] = [(post, "waits") for post in posts]
+				self.acts = [*(each for each in self.acts if each[1] != "waits"), *waiting]
+				self.tell_acts()
+
+	async def deliver(self) -> None:
+		while self.answers and self.bot and self.bot.online:
+			await self.bot.agent.on_answer(self.answers.pop(0))
 
 	def tell_acts(self) -> None:
 		PEER.send(BotActs({str(room): act for room, act in self.acts}))

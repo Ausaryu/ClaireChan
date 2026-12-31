@@ -21,7 +21,7 @@ from clairechan.face.actions.discord.forum import on_discord, settings
 from clairechan.face.actions.discord.forum.agent import Agent
 from clairechan.face.actions.discord.history import Channel, History, Message, Recipient
 from clairechan.face.actions.discord.recording import Transcriptions
-from clairechan.face.actions.discord.service import RefusedError, State, unanswered
+from clairechan.face.actions.discord.service import SERVICE, RefusedError, State, unanswered
 from clairechan.hub_protocol.discord import Content, Members
 from clairechan.i18n import tr
 
@@ -119,6 +119,7 @@ class Bot(discord.Client):
 		self.online = True
 		self.read_again()
 		self.transcriptions.resume()
+		await SERVICE.deliver()
 
 	async def on_resumed(self) -> None:
 		self.online = True
@@ -143,10 +144,12 @@ class Bot(discord.Client):
 		self.reader.keep([message])
 		if message.channel.id in self.reader.live:
 			self.history.read_to(message.channel.id, newest=message.id)
+		self.agent.written(message.channel.id, message.author.id)
 		self.agent.heard(message.channel, live=True)
 
 	async def on_raw_message_edit(self, payload: discord.RawMessageUpdateEvent) -> None:
 		self.reader.keep([payload.message])
+		self.agent.written(payload.channel_id, payload.message.author.id)
 
 	async def on_raw_message_delete(self, payload: discord.RawMessageDeleteEvent) -> None:
 		self.reader.forget({payload.message_id})

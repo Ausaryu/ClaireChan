@@ -19,6 +19,8 @@ MEETING_STATE: Path = APP_DATA / "meeting.json"
 """ There while the core transcribes a meeting of the PC. """
 CAPTURES: Path = APP_DATA / "captures"
 """ Where she draws the windows she looks at, a folder the session reads without asking. """
+FORUM_PROMPT: Path = APP_DATA / "discord" / "forum_prompt.txt"
+""" What the user adds to what the conversations of the Discord posts are told. """
 
 
 # Functions

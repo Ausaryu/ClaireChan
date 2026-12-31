@@ -51,6 +51,8 @@ class Listed(msgspec.Struct, frozen=True):
 	""" Whether the user picked its account by hand, which it then leaves only once that account refuses a turn. """
 	top_at: float = 0.0
 	""" When the user pinned it to the top of the list, 0 unless they did. """
+	post: str | msgspec.UnsetType = msgspec.UNSET
+	""" The post of a Discord forum it answers in, which it only does on the PC. """
 
 
 class Picture(msgspec.Struct, frozen=True, omit_defaults=True):

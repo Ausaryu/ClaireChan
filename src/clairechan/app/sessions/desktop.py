@@ -2,9 +2,11 @@
 import logging
 import time
 import uuid
+from functools import partial
 from typing import TYPE_CHECKING
 
-from clairechan.app.sessions import codex
+from clairechan.app.sessions import codex, forum_posts
+from clairechan.app.sessions.forum_session import ForumSession
 from clairechan.app.sessions.remote.typed_into import TypedSession
 from clairechan.app.sessions.session import Session
 from clairechan.app.sessions.stream import StreamSession
@@ -20,6 +22,7 @@ from clairechan.hub_protocol import to_hub
 from clairechan.hub_protocol.handoff import handoff
 from clairechan.hub_protocol.session_messages import started_by
 from clairechan.link import PEER, to_face
+from clairechan.paths import APP_DATA
 
 if TYPE_CHECKING:
 	from clairechan.app.core import Core
@@ -27,6 +30,8 @@ if TYPE_CHECKING:
 LOG = logging.getLogger("clairechan")
 IDLE_CLOSE_S: float = 30 * 60.0
 """ How long the session of a conversation her voice does not talk to may run nothing before it is closed. """
+POST_CLOSE_S: float = 5 * 60.0
+""" The same for that of a Discord post, of which there may be many. """
 
 
 def session_tool(core: Core, session: Session, name: str, args: dict[str, object]) -> str | CodexProcess | None:
@@ -145,6 +150,8 @@ def account_for(core: Core, conversation: Conversation) -> Account:
 		if not any(entry.engine == "codex" for entry in core.pool.accounts):
 			raise ValueError("This sister needs a ChatGPT account")
 		return core.pool.choose(conversation.account, engines=("codex",))
+	if conversation.post:
+		return forum_posts.account_for(core, conversation)
 	preferred = conversation.account if conversation.session else core.pool.preferred or conversation.account
 	return core.pool.for_model(preferred, conversation.model, conversation.picked)
 
@@ -162,7 +169,7 @@ def start_sessions(core: Core) -> None:
 		return
 
 	for conversation in core.registry.conversations:
-		if not conversation.parent and conversation.next_account in others and conversation.session:
+		if not (conversation.parent or conversation.post) and conversation.next_account in others and conversation.session:
 			session_of(core, conversation, others[conversation.next_account])
 			return
 
@@ -176,7 +183,7 @@ def start_sessions(core: Core) -> None:
 def ready_ids(core: Core) -> set[str]:
 	ready = {
 		s.account.engine: s.conversation.id
-		for s in sorted(core.sessions.values(), key=lambda s: s.active_at) if not s.conversation.parent
+		for s in sorted(core.sessions.values(), key=lambda s: s.active_at) if not (s.conversation.parent or s.conversation.post)
 	}
 	if focused := core.sessions.get(core.registry.focused):
 		ready[focused.account.engine] = focused.conversation.id
@@ -188,7 +195,7 @@ def close_idle(core: Core) -> None:
 	ready = ready_ids(core)
 	for conversation_id, session in list(core.sessions.items()):
 		kept = conversation_id in ready or session.occupied or session.conversation.pending or session.conversation.awaited
-		if not kept and time.monotonic() - session.active_at > IDLE_CLOSE_S:
+		if not kept and time.monotonic() - session.active_at > (POST_CLOSE_S if session.conversation.post else IDLE_CLOSE_S):
 			core.drop(session)
 
 
@@ -224,18 +231,36 @@ def session_of(core: Core, conversation: Conversation, account: Account | None =
 	account = account or account_for(core, conversation)
 	if not (conversation.account == conversation.next_account == account.name):
 		settle(core, conversation, account)
+	session = core.sessions[conversation.id] = opened(core, conversation, account, hand_off=hand_off)
+	return session
 
+
+def opened(core: Core, conversation: Conversation, account: Account, *, hand_off: bool) -> Session:
 	url = core.tools.urls["child"] if conversation.parent else core.tools.for_session(conversation.id)
 	engine = StreamSession if core.engine.terminal and account.engine == "codex" else core.engine
+	if conversation.post:
+		# Before its first hook comes
+		core.hooks.forums.watch(conversation.id, conversation.post)
+		engine = ForumSession
+
 	session = engine(conversation, account, core.hooks.url, url, core.listener.config, hub_servers(core), hand_off=hand_off)
 	session.hub_listens = core.hub is not None
+	if isinstance(session, ForumSession):
+		session.forums = core.hooks.forums
+
 	session.happened.connect(core.on_happened)
 	session.stopped.connect(core.on_stopped)
-	session.stuck.connect(core.on_stuck)
+	session.stuck.connect(partial(on_stuck, core))
 	if isinstance(session, TypedSession):
 		session.rested.connect(core.cut.on_rested)
-	core.sessions[conversation.id] = session
 	return session
+
+
+def forget_files() -> None:
+	""" Removes the settings and prompts of the sessions a past run left, such as one that crashed. """
+	(APP_DATA / "session_prompt.md").unlink(missing_ok=True)
+	for file in (APP_DATA / "sessions").glob("*.*"):
+		file.unlink(missing_ok=True)
 
 
 def settle(core: Core, conversation: Conversation, account: Account) -> None:

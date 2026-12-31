@@ -60,6 +60,7 @@ declare namespace Protocol {
 			resume_at?: number;
 			account_picked?: boolean;
 			top_at?: number;
+			post?: string;
 			rewritten?: boolean;
 		}
 		/** A comment on an idea. */
@@ -211,6 +212,7 @@ declare namespace Protocol {
 			resume_at?: number;
 			account_picked?: boolean;
 			top_at?: number;
+			post?: string;
 		}
 		/** How far the running turn is: the `tokens` the model wrote since the last prompt, the background commands that run, the list its session keeps of what it set out to do, and the start of each prompt `waiting` for Claude Code to read it. */
 		interface Live {

@@ -11,5 +11,7 @@ class Adopt(msgspec.Struct, frozen=True, tag_field="kind", tag="adopt"):
 	conversation: str
 	title: str = ""
 	runs: Choice | msgspec.UnsetType = msgspec.UNSET
-	""" What a sister session made a conversation goes on with, as its job on the machine keeps it. """
+	""" What a sister session made a conversation goes on with, as its job on the machine keeps it, or that of a Discord post. """
+	post: str | msgspec.UnsetType = msgspec.UNSET
+	""" The post of a Discord forum the conversation answers in, by its id. """
 

@@ -3,7 +3,13 @@
 /* Filled in the color of the icons beside it, at the user's word, though the brand asks for black or white */
 svg.discord-logo { fill: currentColor; stroke: none; }
 .bar > .discord-logo { flex: none; width: 24px; height: 24px; margin-right: 4px; }
+.discord-tag { display: inline-flex; align-items: center; gap: 4px; }
+.discord-tag .discord-logo { width: 13px; height: 13px; }
 #discord-who[hidden] { display: none; }
+
+/* What a post gives its conversation, in the thread: a frame, as strangers may have written it */
+.discord-call { align-self: center; width: min(100%, 640px); max-height: 60dvh; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); overflow: hidden auto; overscroll-behavior: contain; }
+.discord-call .from { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 0.78rem; font-weight: 600; overflow-wrap: anywhere; }
 
 #discord-told { flex: none; padding: 12px 16px 0; }
 #discord-told:empty { display: none; }

@@ -107,7 +107,6 @@ def run(core: str) -> None:
 
 	DISCORD.apply(on=config.discord, transcription=config.discord_transcription)
 	DISCORD.switched.connect(lambda: PEER.send(offered(to_core.Tools)))
-	DISCORD.asked.connect(partial(notices.tell_forum_asks, assistant))
 	PEER.send(offered(to_core.Hello))
 	# The recording of a face that crashed ended with it
 	PEER.send(to_core.Recording(on=False))
@@ -227,6 +226,8 @@ def on_message(assistant: Assistant, windows: Windows, message: to_face.Message)
 		case to_face.Reason(ask=ask, tool=tool, input=tool_input, task=task, by_user=by_user):
 			call = tool, tool_input, task, assistant.config.name
 			PEER.send(Reply(to=ask, reason=desktop.permission(*call) or discord.permission(*call, by_user=by_user)))
+		case to_face.ForumAnswer() | to_face.ForumWaits():
+			DISCORD.on_forum(message)
 		case to_face.Browse():
 			browsing.answer_soon(message, private=assistant.config.discord_hub_dms)
 		case to_face.SetAside(reason=reason):

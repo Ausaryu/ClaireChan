@@ -12,6 +12,7 @@ from PySide6.QtWidgets import QApplication
 from stouputils.typing import JsonDict
 from waiting import eventually
 
+from clairechan.app.sessions.forum_turns import ForumTurns
 from clairechan.app.sessions.hook_server import reply
 from clairechan.app.sessions.notes import Notes
 from clairechan.app.sessions.sister_notes import SisterNotes
@@ -52,7 +53,7 @@ class Turn:
 
 	def hook(self, name: str, **fields: object) -> None:
 		given = body(name, transcript_path=str(self.transcript), **fields)
-		reply(self.server.received, "c1", given, UserTurns(), never_ask, StreamSession, SisterNotes())
+		reply(self.server.received, "c1", given, UserTurns(), never_ask, StreamSession, ForumTurns(), SisterNotes())
 
 	def call(self, use: str, **fields: object) -> None:
 		self.hook("PreToolUse", tool_name="Bash", tool_input={}, tool_use_id=use, **fields)
