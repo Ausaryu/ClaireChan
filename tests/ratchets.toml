@@ -11,8 +11,6 @@
 "src/clairechan/face/markdown.py" = 384
 "src/clairechan/face/menu/__init__.py" = 571
 "src/clairechan/face/tray/__init__.py" = 382
-"src/clairechan/hub/discord/service.py" = 411
-"src/clairechan/hub/server.py" = 305
 "src/clairechan/runner/client.py" = 301
 "src/clairechan/voice/listener.py" = 356
 

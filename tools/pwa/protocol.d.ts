@@ -116,7 +116,7 @@ declare namespace Protocol {
 			kind: "deleted";
 			conversation: string;
 		}
-		/** Something the page shows of the Discord bot of the hub changed, which it then asks again. */
+		/** What the hub tells the page once something of the bot it runs changed, which the page then asks again. */
 		interface DiscordChanged {
 			kind: "discord_changed";
 			links: { [key: string]: string };

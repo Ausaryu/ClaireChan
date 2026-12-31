@@ -16,7 +16,7 @@ from clairechan.hub.store.maps import AnyChange, MapEntry
 from clairechan.hub.store.meetings import MeetingChanged
 from clairechan.hub.store.round_tables import TableEntry, TableList
 from clairechan.hub.store.works import Work
-from clairechan.hub_protocol import shell_asks, to_hub, to_runner
+from clairechan.hub_protocol import discord, shell_asks, to_hub, to_runner
 from clairechan.hub_protocol.matrix_tree import Theme
 from clairechan.hub_protocol.overview import Alert, Overview
 
@@ -238,18 +238,12 @@ class Error(ToClient, tag="error"):
 	conversation: str | msgspec.UnsetType = msgspec.UNSET
 
 
-class DiscordChanged(ToClient, tag="discord_changed"):
-	""" Something the page shows of the Discord bot of the hub changed, which it then asks again. """
-	links: dict[str, str]
-	""" The conversation of Claire each Discord conversation is given to. """
-
-
 # Constants
 Message = (
 	Hello | Changed | to_runner.Deleted | Usage | Context | Voice | to_hub.Located | shell_asks.Printed | shell_asks.Shown
 	| Queue | Received | Runners | to_hub.SignInStatus
 	| Accounts | Machines | Matrix | Appearance | Takeover | Event | Writing | Maps | MapChanged | TableList | Working | Dismissed
-	| Error | Overview | Alert | MeetingChanged | to_hub.BotActs | DiscordChanged
+	| Error | Overview | Alert | MeetingChanged | to_hub.BotActs | discord.DiscordChanged
 )
 """ Every message of the hub to a client. """
 type Fields = dict[str, object]

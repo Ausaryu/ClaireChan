@@ -10,8 +10,8 @@ from clairechan.discord_bot.history import Channel, Message
 from clairechan.discord_bot.private_names import PRIVATE_NAME
 from clairechan.discord_bot.refusals import RefusedError
 from clairechan.hub.discord import choices
-from clairechan.hub.discord.service import when
 from clairechan.hub.discord.settings import KEPT_OUT, NOTE_CHARS, cleaned
+from clairechan.hub.discord.wording import when
 from clairechan.hub_protocol import to_hub
 
 if TYPE_CHECKING:

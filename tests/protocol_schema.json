@@ -1561,7 +1561,7 @@
 				"type": "object"
 			},
 			"DiscordChanged": {
-				"description": "Something the page shows of the Discord bot of the hub changed, which it then asks again. ",
+				"description": "What the hub tells the page once something of the bot it runs changed, which the page then asks again. ",
 				"properties": {
 					"kind": {
 						"enum": [

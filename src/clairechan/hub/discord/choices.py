@@ -164,7 +164,7 @@ def state(service: DiscordService) -> State:
 		people=sorted(people, key=lambda each: (each.nickname or each.name).casefold()),
 		requests=[
 			Request(known(user, settings.people[user], private), [pages.said(service.seen(), each) for each in asked])
-			for room, asked in service.requests() if (user := str(room.parent)) in settings.people
+			for room, asked in service.hearing.requests() if (user := str(room.parent)) in settings.people
 		],
 		plugs={room: plug.everyone for room, plug in settings.plugs.items()}, links=settings.links, unread=settings.unread,
 		readonly=[str(room.id) for room in history.channels_where("1") if not bot.writable(room)] if history and bot else [],
@@ -234,7 +234,7 @@ async def make(service: DiscordService, choice: Choice) -> Done:  # one case per
 def ignore(service: DiscordService, user: int) -> None:
 	person = service.kept.now.people[str(user)]
 	if room := service.seen().dm(user):
-		person.answered = max((message.id for message in service.asked_since(room)), default=person.answered)
+		person.answered = max((message.id for message in service.hearing.asked_since(room)), default=person.answered)
 
 
 async def describe(service: DiscordService, choice: Describe) -> None:

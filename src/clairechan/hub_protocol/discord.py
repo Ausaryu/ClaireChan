@@ -145,6 +145,12 @@ class BotActs(msgspec.Struct, frozen=True, tag_field="kind", tag="bot_acts"):
 	rooms: dict[str, Act] = {}
 
 
+class DiscordChanged(msgspec.Struct, frozen=True, tag_field="kind", tag="discord_changed"):
+	""" What the hub tells the page once something of the bot it runs changed, which the page then asks again. """
+	links: dict[str, str]
+	""" The conversation of Claire each Discord conversation is given to. """
+
+
 # Constants
 type Act = Literal["writes", "waits", "transcribes"]
 """ It writes an answer, waits for the user's agreement in the conversation of the post, or transcribes a voice channel. """
