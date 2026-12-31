@@ -21,12 +21,13 @@ from stouputils.typing import is_generic_instance
 
 from clairechan import matrix, modules
 from clairechan.face.actions.base import Action, Group, Parameter
+from clairechan.face.actions.discord.service import SERVICE as DISCORD
 from clairechan.phrases import match_phrase
 
 # Constants
 ENTRY_GROUP: str = "clairechan.actions"
 BUILT_IN: tuple[str, ...] = (
-	"screen", "meeting", "conversations", "session", "agents", "dream", "keys", "everyday", "desktop",
+	"screen", "meeting", "conversations", "session", "agents", "dream", "keys", "everyday", "desktop", "discord",
 	# They open programs on a desktop of their own, which only Windows has
 	*(("minecraft", "hidden") if sys.platform == "win32" else ()),
 )
@@ -74,9 +75,12 @@ def layout() -> matrix.Layout:
 
 
 def enabled() -> list[Action]:
-	""" The actions the matrix leaves on, in order. """
+	""" The actions the matrix leaves on, in order, those of Discord only while the config has them on. """
 	where = layout()
-	return [action for action in ACTIONS if CURRENT[0].action_on(where, action.group, action.name)]
+	return [
+		action for action in ACTIONS
+		if CURRENT[0].action_on(where, action.group, action.name) and (action.group != "discord" or DISCORD.offers(action.name))
+	]
 
 
 def phrases() -> dict[str, re.Pattern[str]]:
@@ -87,6 +91,7 @@ def phrases() -> dict[str, re.Pattern[str]]:
 
 def route(request: str) -> tuple[Action, dict[str, str | None]] | None:
 	""" The action on whose phrases are the whole request, with the punctuation around it, and the arguments it gives.
+	While a Discord voice channel is transcribed, "stop the transcription" goes to the session, which finds out which one is meant.
 
 	>>> route("Capture l'écran 2.")[0].name, route("Capture l'écran 2.")[1]["screen"]
 	('screenshot', '2')
@@ -100,7 +105,9 @@ def route(request: str) -> tuple[Action, dict[str, str | None]] | None:
 	True
 	"""
 	found = match_phrase(phrases(), request)
-	return (find(found[0]), found[1].groupdict()) if found else None
+	if not found or (found[0] == "meeting_stop" and DISCORD.recording):
+		return None
+	return find(found[0]), found[1].groupdict()
 
 
 def reload_matrix() -> bool:
@@ -127,9 +134,10 @@ GROUPS: list[tuple[Group, list[Action]]] = loaded_groups()
 ACTIONS: list[Action] = combined(GROUPS)
 """ Every action, switched on or not, tried in order. """
 PHRASES: dict[str, re.Pattern[str]] = {
-	action.name: re.compile(action.phrases, re.IGNORECASE) for action in ACTIONS if action.phrases
+	action.name: re.compile(re.sub(r"-(?=(?:toi|moi|il)\b)", "[- ]", action.phrases), re.IGNORECASE)
+	for action in ACTIONS if action.phrases
 }
-""" The phrase of each action that can be said aloud, by its name. """
+""" The phrase of each action that can be said aloud, by its name. Whisper may write "redémarre-toi" without its hyphen. """
 SERVERS: dict[str, list[str]] = {}
 """ The MCP servers of the user the sessions load, with their tools, as the core last told them. """
 CURRENT: list[matrix.Matrix] = [matrix.Matrix()]

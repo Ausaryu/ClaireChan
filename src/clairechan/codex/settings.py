@@ -13,6 +13,8 @@ from clairechan.claude_code import CONFIG, instructions, mcp_servers
 MEMORY_LINES: int = 200
 MEMORY_CHARS: int = 25_000
 """ How much of MEMORY.md Claude Code loads into a session, the same a Codex thread is given. """
+TOOL_WAIT_S: float = 86400.0
+""" How long Codex waits for one of her tools: one may ask the user first, whose answer has no deadline. """
 
 
 # Classes
@@ -26,6 +28,7 @@ class Server(TypedDict, total=False):
 	enabled: bool
 	disabled_tools: list[str]
 	default_tools_approval_mode: str
+	tool_timeout_sec: float
 
 
 # Functions
@@ -38,6 +41,9 @@ def overrides(home: Path, ours: dict[str, Server], denied: list[str]) -> dict[st
 		config["tool_output_token_limit"] = 4096
 	if "model_auto_compact_token_limit" not in native:
 		config["model_auto_compact_token_limit"] = 120_000
+	# Every model defaults to none
+	if "model_reasoning_summary" not in native:
+		config["model_reasoning_summary"] = "detailed"
 
 	if sys.platform == "win32" and not native.get("windows", {}).get("sandbox"):
 		config["windows"] = {"sandbox": "unelevated"}

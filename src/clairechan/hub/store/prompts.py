@@ -12,6 +12,8 @@ HELD, WAITING, PAUSED, SENT, TAKEN, DONE = "held", "waiting", "paused", "sent", 
 """ Where a prompt is: a machine holds it for its session's turn, as one said to the PC. It waits on the hub for a turn or a machine.
 The turn it waited for was stopped, and the user says when it goes. It went to a machine that gave no receipt yet.
 That machine has it. Its turn ended, and only its id is kept. """
+ONCE_MADE: str = "once_made"
+""" It is told to a sister session once it is a conversation, which the user asked for. An empty one only asks for the change. """
 KEPT_S: float = 30 * 86400.0
 """ How long the id of a prompt is known once done: a page that missed its receipt may send it again until then. """
 
@@ -27,7 +29,7 @@ class Prompt:
 	images: list[str] = field(default_factory=list[str])
 	""" The names of its pictures, as the hub keeps them. """
 	origin: str = ""
-	""" Who wrote it, `table` for a round table, empty for the user. """
+	""" Who wrote it, `table` for a round table, `made` for a sister session made a conversation, empty for the user. """
 	state: str = WAITING
 	since: float = 0.0
 	""" When it came to that state, in seconds since 1970. """
@@ -49,6 +51,8 @@ class Prompt:
 	""" When it may be sent again after such a failure. """
 	why: str = ""
 	""" The reason of the last one. """
+	by_user: bool = False
+	""" Whether the user wrote it on a page of the hub. """
 
 
 class Prompts(Files):

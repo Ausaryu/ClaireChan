@@ -16,7 +16,7 @@ from fastapi.responses import JSONResponse
 from starlette.requests import HTTPConnection
 
 from clairechan.claude_code import peers
-from clairechan.hub import to_client, waking
+from clairechan.hub import becoming, to_client, waking
 from clairechan.hub.store import Conversation, Device
 from clairechan.hub.store.maps import Tree
 from clairechan.hub.store.turns import Step
@@ -207,7 +207,8 @@ def asked_for(step: Step) -> str:
 
 async def on_steps(hub: Hub, conversation_id: str, steps: Iterable[Mapping[str, object]]) -> None:
 	""" Follows the steps a machine told of a conversation: a call of `map_work` says the idea its session works on,
-	and a step that holds a message between sessions, or why one did not leave, has them read again. """
+	one of `become_conversation` that it changes, and a step that holds a message between sessions, or why one did not leave,
+	has them read again. """
 	for step in steps:
 		match step:
 			case {"tool": peers.SEND, "input": {"to": str(to), "message": str(message)}, "at": float(at)} if message:
@@ -215,6 +216,8 @@ async def on_steps(hub: Hub, conversation_id: str, steps: Iterable[Mapping[str, 
 				await waking.wake(hub, to, at)
 			case {"tool": str(tool), "input": {"map": str(map_id), "idea": str(idea)}} if WORK_TOOL.search(tool):
 				await link(hub, conversation_id, map_id, idea)
+			case {"tool": str(tool), "at": float(at)} if becoming.TOOL.search(tool):
+				await becoming.on_call(hub, conversation_id, step, at)
 			case {"tool": str(tool)} if tool in SENDERS:
 				hub.written = None
 			case {"kind": "prompt", "text": str(text)} if received(text):

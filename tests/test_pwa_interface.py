@@ -285,15 +285,6 @@ def test_a_long_press_on_a_sent_message_copies_it_sends_it_again_or_takes_it_bac
 		assert phone.run("document.getElementById('text').value") == "unsent\nBuild it"
 
 
-def test_a_right_click_on_a_sent_message_keeps_the_menu_of_the_browser(chrome: Devtools) -> None:
-	with driven(chrome, SENT, ".msg.mine", touch=False) as page:
-		x, y = page.middle("document.querySelector('.msg.mine .fold')")
-		for kind in ("mousePressed", "mouseReleased"):
-			page.call("Input.dispatchMouseEvent", {"type": kind, "x": x, "y": y, "button": "right", "clickCount": 1})
-		page.frames()
-		assert not page.run(MENU_OPEN)
-
-
 @contextmanager
 def drawer_of_days(chrome: Devtools) -> Generator[Gestures]:
 	""" The menu of a phone open on c1, last moved in 1970, two conversations of today and one of yesterday. """

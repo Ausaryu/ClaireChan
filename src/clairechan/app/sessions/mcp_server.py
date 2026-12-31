@@ -17,7 +17,10 @@ from clairechan import loopback
 from clairechan.app import loop
 from clairechan.app.sessions import desktop
 from clairechan.app.sessions.hook_server import is_local_request
+from clairechan.conversations.permission import ACTING_TOOLS
 from clairechan.engines.codex_process import CodexProcess
+from clairechan.engines.engine import REFUSED
+from clairechan.i18n import tr
 from clairechan.link import Link, to_face
 
 if TYPE_CHECKING:
@@ -28,6 +31,9 @@ CALL_TIMEOUT_S: float = 90.0
 """ How long a tool call waits for its answer, longer than the slowest action takes. """
 TOOLS_WAIT_S: float = 30.0
 """ How long a session listing its tools waits for the process that holds the actions to have given them. """
+ASK_FIRST_S: float = 4.0
+""" How long a tool call waits for her face to say whether the user must be asked first, within the 5 s its hook has. """
+ACTING: tuple[str, ...] = tuple(tool.removeprefix("mcp__clairechan__") for tool in ACTING_TOOLS)
 KEEPALIVE_S: float = 15.0
 """ How long a stream to a session stays silent before a comment line shows it is still open. """
 
@@ -50,6 +56,8 @@ class ActionServer(QObject):
 		""" The tools of each role: "main" for the hidden session, "child" for the sessions it starts. """
 		self.streams: list[tuple[str, queue.Queue[JsonDict]]] = []
 		""" The streams the sessions keep open to be told their tools changed. """
+		self.running: list[str] = []
+		""" The tools her face runs now, which starting it again would cut. """
 		self.offered = threading.Event()
 		# Her sister sessions outlive the app, which serves them again at the address of its last start
 		child = loopback.kept("tools")
@@ -172,16 +180,40 @@ class ActionServer(QObject):
 			args = self.core.sisters.resolve(args)
 			if args["engine"] == "codex" and not parent:
 				raise ValueError("Only a conversation of the user on the PC starts a Codex sister session")
-		of_session = ("child_session", "dream", "model", "stop_all", "context", "plan_usage", "agent_progress")
+		of_session = ("child_session", "dream", "model", "stop_all", "context", "plan_usage", "agent_progress", *ACTING)
 		if name not in (of_session if parent else ("child_session",)):
 			return self.call(name, args)
 
 		result: Future[str | CodexProcess | None] = Future()
 		self.requested.emit(parent, name, args, result)
 		answer = result.result(30)
-		if isinstance(answer, CodexProcess):
+		if isinstance(answer, CodexProcess) and name in ACTING:
+			answer = None if self.permitted(answer, name, args) else REFUSED
+		elif isinstance(answer, CodexProcess):
 			answer = loop.submit(answer.usage_report(name)).result(CALL_TIMEOUT_S)
 		return text_result(answer) if answer is not None else self.call(name, args)
+
+	def permitted(self, codex: CodexProcess, name: str, args: dict[str, object]) -> bool:
+		""" Whether the user lets a Codex act, which has no hook to ask from before it calls, as a Claude Code does. """
+		tool = f"mcp__clairechan__{name}"
+		reason = self.ask_first(tool, args, codex.turn)
+		return not reason or loop.submit(codex.permit(tool, {"reason": reason, **args})).result()
+
+	def ask_first(self, tool: str, tool_input: dict[str, object], task: str, *, by_user: bool = False) -> str | None:
+		""" Why the user must be asked before one of her tools acts, which her face knows, None when they need not.
+		`task` names the turn that calls it, and `by_user` says that they asked for this call. """
+		# The tools of the hub's plugins that wait for the user's word, as a runner's sessions are asked by their relay
+		if tool.startswith("mcp__maps__confirm_"):
+			return tr("It acts in your name.", "Il agit en ton nom.")
+		if not tool.startswith("mcp__clairechan__"):
+			return None
+		try:
+			return self.link.ask(to_face.Reason(tool=tool, input=tool_input, task=task, by_user=by_user)).result(ASK_FIRST_S).reason
+		except (TimeoutError, ConnectionError):
+			return tr(
+				"Her face does not answer, so nothing says whether this tool is safe to use.",
+				"Son visage ne répond pas, rien ne dit si cet outil est sûr.",
+			)
 
 	def on_request(self, parent: str, name: str, args: dict[str, object], result: Future[str | CodexProcess | None]) -> None:
 		try:
@@ -198,10 +230,13 @@ class ActionServer(QObject):
 
 	def call(self, name: str, args: dict[str, object]) -> dict[str, object]:
 		""" What the action answers, as the process that holds it writes it: its `content`, and `isError`. """
+		self.running.append(name)
 		try:
 			reply = self.link.ask(to_face.Tool(name=name, arguments=args)).result(CALL_TIMEOUT_S)
 		except (TimeoutError, ConnectionError):
 			return {"content": [{"type": "text", "text": f"{name} did not answer"}], "isError": True}
+		finally:
+			self.running.remove(name)
 		return {"content": reply.content, "isError": reply.is_error}
 
 

@@ -17,6 +17,7 @@ from stouputils.typing import JsonDict
 from waiting import eventually
 
 from clairechan.app.hub_link.remote_tools import RemoteTools
+from clairechan.app.sessions import mcp_server
 from clairechan.app.sessions.mcp_server import ActionServer
 from clairechan.conversations.copies import Rules
 from clairechan.face import actions
@@ -81,6 +82,9 @@ def test_another_machine_calls_only_the_tools_left_to_it_and_never_one_that_woul
 ) -> None:
 	core, face = links
 	def run(call: to_face.Message) -> None:
+		if isinstance(call, to_face.Reason):
+			face.send(Reply(to=call.ask, reason="It sends." if call.tool == "mcp__clairechan__press" else None))
+			return
 		assert isinstance(call, to_face.Tool)
 		face.send(Reply(to=call.ask, content=[{"type": "text", "text": f"tool {call.name}"}]))
 	face.received.connect(run)
@@ -88,9 +92,8 @@ def test_another_machine_calls_only_the_tools_left_to_it_and_never_one_that_woul
 	server = ActionServer(core)
 	server.offer({"main": tools.listed(child=False), "remote": tools.remote()})
 	sent: queue.Queue[to_hub.Frame] = queue.Queue()
-	reasons = {"mcp__clairechan__press": "It sends."}
 	rules = Rules(private_tools=("mcp__clairechan__clipboard_",))
-	remote = RemoteTools(server, lambda tool, _input: reasons.get(tool), rules, sent.put)
+	remote = RemoteTools(server, rules, sent.put)
 
 	def answered(kind: to_runner.McpServer, request: JsonDict) -> JsonDict | None:
 		remote.answer(to_runner.McpCall(runner="server", call="c", server=kind, request=msgspec.Raw(json.dumps(request).encode())))
@@ -115,6 +118,25 @@ def test_another_machine_calls_only_the_tools_left_to_it_and_never_one_that_woul
 	decision = answered("ask_first", event) or {}
 	assert decision["hookSpecificOutput"]["permissionDecisionReason"] == "It sends."
 	assert answered("ask_first", event | {"tool_name": "mcp__clairechan__fill"}) is None
+
+
+@pytest.mark.parametrize("failure", [None, ConnectionError()])
+def test_a_tool_asks_the_user_whenever_her_face_cannot_say_whether_it_must(
+	failure: ConnectionError | None, links: tuple[Link, Link], monkeypatch: pytest.MonkeyPatch,
+) -> None:
+	answer: Future[Reply] = Future()
+	if failure:
+		answer.set_exception(failure)
+
+	def ask(_message: to_face.Reason) -> Future[Reply]:
+		return answer
+
+	monkeypatch.setattr(links[0], "ask", ask)
+	monkeypatch.setattr(mcp_server, "ASK_FIRST_S", 0.05)
+	server = ActionServer(links[0])
+	assert server.ask_first("mcp__clairechan__press", {"element": "1"}, "t1")
+	assert server.ask_first("Bash", {"command": "ls"}, "t1") is None
+	assert server.ask_first("mcp__maps__confirm_publish", {}, "t1")
 
 
 def test_a_session_holding_a_stream_is_told_the_tools_changed_and_the_others_have_to_restart(links: tuple[Link, Link]) -> None:

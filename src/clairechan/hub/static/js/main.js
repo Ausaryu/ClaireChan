@@ -14,6 +14,7 @@ import { open, pin, prompt, remove, rename, renderAll, search, showPage } from "
 import { languagePicker, showSettings, showSubscription, subscribe, unsubscribe, zonePicker } from "./settings.js";
 import { wireBackdrop } from "./dialog.js";
 import { showMessages } from "./session-messages.js";
+import { renderCommands } from "./commands.js";
 import { showTasks } from "./tasks.js";
 import { toggleShell, wireShell } from "./shell.js";
 import { listen, unlockVoice } from "./voice.js";
@@ -24,6 +25,8 @@ import { visited } from "./address.js";
 import { showMap, showMaps, wireMaps } from "./maps/page.js";
 import { showLive, wireLive } from "./live/page.js";
 import { showTables, wireTables } from "./tables/page.js";
+import { showMeetings, wireMeetings } from "./meetings/page.js";
+import { showDiscord, wireDiscord } from "./discord/page.js";
 import { wireBack } from "./back.js";
 import { editHeader } from "./retitle.js";
 import { wireBeside } from "./beside.js";
@@ -32,14 +35,14 @@ import { leavePlugin, openPath, showPlugin } from "./plugins.js";
 const UPDATE_CHECK_MS = 5 * 60 * 1000;
 const CHILD_HEIGHT = "claire.childHeight";
 const VIEWS = {
-	"": () => showPage(""), maps: showMaps, tables: () => showTables(state.table), live: () => showLive(),
-	consumption: showConsumption, settings: () => showSettings(true),
+	"": () => showPage(""), maps: showMaps, tables: () => showTables(state.table), meetings: () => showMeetings(state.meeting), live: () => showLive(),
+	discord: () => showDiscord(state.discord), consumption: showConsumption, settings: () => showSettings(true),
 };
 
 function swipeRight() {
 	if (!PHONE.matches || $("drawer").classList.contains("open")) return;
 	if (state.page === "maps") $($("map-versions").hidden ? "map-back" : "map-history").click();
-	else if (state.page === "tables") $("close-tables").click();
+	else if (["tables", "meetings", "discord"].includes(state.page)) $(`close-${state.page}`).click();
 	else if (state.page) showPage("", "leave");
 }
 
@@ -89,6 +92,8 @@ function wire() {
 		showJump();
 	};
 	document.addEventListener("visibilitychange", follow);
+	document.addEventListener("visibilitychange", renderCommands);
+	PHONE.addEventListener("change", renderCommands);
 	$("jump").onclick = toBottom;
 	thread.addEventListener("load", () => state.stick && toBottom(), true);
 	new ResizeObserver(() => state.stick && toBottom()).observe(thread);
@@ -98,6 +103,7 @@ function wire() {
 	$("menu").onclick = () => {
 		$("drawer").classList.add("open");
 		$("scrim").classList.add("open");
+		renderCommands();
 	};
 	$("scrim").onclick = closeDrawer;
 	onSwipe(document.querySelector(".app"), { right: swipeRight, left: swipeLeft, drag: swipedPanel });
@@ -178,6 +184,8 @@ function wire() {
 	$("open-live").onclick = () => showLive();
 	wireLive();
 	wireTables();
+	wireMeetings();
+	wireDiscord();
 	wireBack();
 	for (const button of $("views").querySelectorAll("button[data-view]")) button.onclick = VIEWS[button.dataset.view];
 	addEventListener("popstate", showAddress);
@@ -262,6 +270,8 @@ function showAddress() {
 	if (page === "p") showPlugin(id, rest.length ? `/${rest.join("/")}` : "", "replace");
 	else if (page === "maps") showMap(id);
 	else if (page === "tables") showTables(id);
+	else if (page === "meetings") showMeetings(id);
+	else if (page === "discord") showDiscord(id);
 	else if (page && page !== "c") VIEWS[page]();
 	else if (conversation === state.current) showPage("");
 	else open(conversation);

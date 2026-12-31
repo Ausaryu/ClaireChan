@@ -6,16 +6,17 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 
 if sys.platform == "win32":
 	pytest.skip("the desktop of Linux", allow_module_level=True)
 
-from clairechan import launcher
+from clairechan import config, launcher
 from clairechan.app.hub_link import explorer
 from clairechan.claude_code.pty import spawn
-from clairechan.face.actions.desktop import consent
+from clairechan.face.actions.desktop import accessibility, approval, consent
 from clairechan.face.tray import startup
 from clairechan.hub_protocol.to_runner import Dropped
 from clairechan.linux import files, keys, mouse, muting, programs, shortcuts, typing
@@ -128,6 +129,37 @@ def test_the_app_started_by_the_desktop_finds_what_the_user_installed(monkeypatc
 def test_a_program_has_the_name_the_config_gives_it_on_windows() -> None:
 	assert consent.executable(1 << 30) == ""
 	assert consent.executable(mixer.os.getpid()).startswith("python")
+
+
+def test_an_element_keeps_its_number_and_the_users_yes_lasts_for_the_task_that_asked(
+	tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+	user_config = tmp_path / "config.toml"
+	user_config.write_text('apps = { "gedit.exe" = "act" }\n', encoding="utf-8")
+	monkeypatch.setattr(config, "USER_CONFIG", user_config)
+	monkeypatch.setattr(accessibility, "on_screen", lambda _connection, window: [(window[0], path) for path in shown])
+	monkeypatch.setattr(accessibility, "describe", lambda _connection, node: shown[node[1]])
+	monkeypatch.setattr(consent, "APPROVED", approved := set[tuple[str, str]]())
+	monkeypatch.setattr(approval, "APPROVED", approved)
+	approval.ELEMENTS.clear()
+
+	def numbers() -> list[str]:
+		return list(accessibility.number_elements(Mock(), (":1", "/window"), "gedit.exe"))
+
+	def asked(element: str, task: str) -> bool:
+		return approval.permission("mcp__clairechan__press", {"element": element}, task) is not None
+
+	shown = {"/1": 'button "Follow"', "/2": 'button "Menu"'}
+	follow, menu = numbers()
+	shown = {"/3": 'button "New"', "/1": 'button "Follow"', "/2": 'button "Delete"'}
+	added, same_follow, renamed = numbers()
+	assert same_follow == follow and len({follow, menu, added, renamed}) == 4
+
+	with pytest.raises(approval.RefusedError, match="did not let me act"):
+		approval.allowed(follow, accessibility.Element)
+	assert asked(follow, "t1")
+	approval.allowed(follow, accessibility.Element)
+	assert not asked(follow, "t1") and asked(follow, "t2") and asked(renamed, "t1")
 
 
 @pytest.mark.skipif(reading.espeak() is None, reason="needs the espeak-ng library")

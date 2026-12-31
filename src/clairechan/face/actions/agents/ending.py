@@ -7,6 +7,7 @@ from pathlib import Path
 
 from clairechan.claude_code import transcripts
 from clairechan.conversations import accounts
+from clairechan.hub_protocol import session_messages
 from clairechan.i18n import tr
 
 # Constants
@@ -22,9 +23,9 @@ class Ending:
 	name: str
 	id: str
 	asked: str
-	""" The last thing anyone typed into it. """
+	""" The last thing the user typed into it, empty when its brief or another session had it work. """
 	status: str
-	""" The report's first line, or the last reply's when it wrote no report. """
+	""" The first line of the report, or of the last reply when it wrote no report since it was last asked something. """
 	to_do: tuple[str, ...]
 	""" The items of the report's `À toi`. """
 	decisions: tuple[str, ...]
@@ -52,7 +53,7 @@ class Ending:
 	@property
 	def note(self) -> str:
 		""" What she is told at her next turn, a line. """
-		if self.quiet:
+		if self.quiet and self.asked:
 			return tr(
 				f'The user asked sister session {self.name} ({self.id}): "{self.asked}". It ended: {self.status}',
 				f"L'utilisateur a demandé à la session sœur {self.name} ({self.id}) : « {self.asked} ». Elle a fini : {self.status}",
@@ -76,24 +77,31 @@ def read(name: str, child_id: str, session: str, *, failed: bool, quiet: bool, w
 	""" Reads the child's transcript and the report its brief names, if it wrote one. """
 	paths = accounts.Pool.held(accounts.FILE).transcripts(session) if session else []
 	turns = transcripts.exchanges(row for path in paths for row in transcripts.read_rows(path))
-	prompts = [text for kind, text in turns if kind == "prompt"]
+	brief = next((text for kind, text in turns if kind == "prompt"), "")
 	reply = next((text for kind, text in reversed(turns) if kind == "reply"), "")
+	asked_at, asked = last_prompt(paths)
 
-	# The dream writes the same file every time, so one older than the session tells of an earlier one
-	named = [Path(path) for path in REPORT_PATH.findall(prompts[0])] if prompts else []
-	report = next((path for path in named if path.is_file() and began_before(paths, path.stat().st_mtime)), None)
+	# A report older than the last prompt tells of an earlier turn, or of an earlier session for the dream, which writes the same file
+	named = [Path(path) for path in REPORT_PATH.findall(brief)]
+	report = next((
+		path for path in named if path.is_file() and path.stat().st_mtime >= datetime.fromisoformat(asked_at).timestamp()
+	), None)
 	status, to_do, decisions = summary(report.read_text(encoding="utf-8")) if report else (reply.partition("\n")[0], (), ())
 
 	return Ending(
-		name=name, id=child_id, asked=(prompts[-1] if prompts else "")[:ASKED_CHARS], status=status or tr("Ended.", "Terminé."),
-		to_do=to_do, decisions=decisions, failed=failed, quiet=quiet, wake=wake, dream=dream,
+		name=name, id=child_id, asked="" if asked == brief or session_messages.received(asked) else asked[:ASKED_CHARS],
+		status=status or tr("Ended.", "Terminé."), to_do=to_do, decisions=decisions,
+		failed=failed, quiet=quiet, wake=wake, dream=dream,
 	)
 
 
-def began_before(paths: list[Path], moment: float) -> bool:
-	""" Whether a session, read from its transcripts, had an entry by then, in Unix seconds: its first ones settle it. """
-	stamps = (row["timestamp"] for path in paths for row in transcripts.read_rows(path) if "timestamp" in row)
-	return any(datetime.fromisoformat(stamp).timestamp() <= moment for stamp in stamps)
+def last_prompt(paths: list[Path]) -> tuple[str, str]:
+	""" When a session was last written to, by the user or by another session, and the prompt, both empty for one never read. """
+	last = (
+		next(((row["timestamp"], text) for row in transcripts.rows_from_end(path) if (text := transcripts.prompt_in(row))), None)
+		for path in paths
+	)
+	return max(filter(None, last), default=("", ""))
 
 
 def summary(report: str) -> tuple[str, tuple[str, ...], tuple[str, ...]]:

@@ -19,6 +19,7 @@ Any other wording goes to the session, which has the same actions as tools (`mcp
 | `desktop` | Programs and the windows of other applications |
 | `minecraft` | Test Minecraft clients |
 | `hidden` | Programs on a hidden desktop |
+| `discord` | The servers and private messages of your own Discord bot, once it is on |
 
 The conversations that run on another machine than the PC have the tools of `screen`, `keys`, `everyday` and `desktop` only, [through the hub](hub.md#runners).
 
@@ -29,9 +30,9 @@ The conversations that run on another machine than the PC have the tools of `scr
 | `clipboard_write` | (tool only) | Puts text in your clipboard for you to paste |
 | `move_to_screen` | *"va sur l'écran 2"*, *"move to screen 2"*, or *Next screen* in the tray menu | She stands in the bottom-right corner of that screen from then on |
 | `meeting_start` | *"transcribe the meeting"*, *"transcris la réunion"* | Writes everything the PC plays and your microphone hears into `Documents\Transcriptions`, one timed line per sentence, from the Windows default devices or `meeting_microphones` and `meeting_speakers`. Only `meeting_stop` or *Quit* ends it: after a restart or a crash she goes on into the same file, within 10 minutes |
-| `meeting_stop` | *"stop the transcription"*, *"arrête la transcription"* | Closes that file. With `meeting_diarization = true`, as an experiment, a copy beside it names the speakers of the PC's lines, told apart by NVIDIA's [Nemotron 3 Diarization](https://huggingface.co/nvidia/Nemotron-3-Diarization) (OpenMDW 1.1, up to 8 voices) run on the CPU by NVIDIA's [NeMo-Speech.cpp](https://github.com/NVIDIA/NeMo-Speech.cpp) (Apache 2.0), both downloaded the first time (110 MB) |
+| `meeting_stop` | *"stop the transcription"*, *"arrête la transcription"* | Closes that file, which the hub's [meetings page](hub.md#meetings) shows with a report. With `meeting_diarization = true`, as an experiment, a copy beside it names the speakers of the PC's lines, told apart by NVIDIA's [Nemotron 3 Diarization](https://huggingface.co/nvidia/Nemotron-3-Diarization) (OpenMDW 1.1, up to 8 voices) run on the CPU by NVIDIA's [NeMo-Speech.cpp](https://github.com/NVIDIA/NeMo-Speech.cpp) (Apache 2.0), both downloaded the first time (110 MB) |
 | `conversations` | *"mes conversations"*, *"list the conversations"*, or the tray menu | Lists your conversations, newest first, the one your voice talks to marked, then those you pinned on the hub, sister sessions included |
-| `new_conversation` | *"nouvelle conversation sur la météo"*, *"new conversation"* | Starts a conversation, which your voice talks to from then on. Without a title, it takes the first words of your first request |
+| `new_conversation` | *"nouvelle conversation sur la météo"*, *"new conversation"* | Starts a conversation, which your voice talks to from then on. Without a title, it takes the first words of your first request, then on a hub the title Claude Haiku writes from its subject |
 | `switch_conversation` | *"reprends la conversation 2"*, *"passe sur la conversation des tests"* | Your voice talks to that conversation, picked by its number or its title, while the others go on. She tells you when one of them ends its turn |
 | `rename_conversation` | *"renomme la conversation en refonte du menu"* | Renames the one your voice talks to |
 | `stop_all` | *"stop everything"*, *"arrête tout"* | Drops the queued commands and stops the running request. With `remote_control = false` and no background agent, the session goes on. Otherwise the request and its agents are killed and the session starts again on the same conversation |
@@ -55,11 +56,11 @@ The conversations that run on another machine than the PC have the tools of `scr
 | `timer` | *"set a timer for 10 minutes"*, *"mets un minuteur de 5 min"* | Rings with a chime and a message once the time is up |
 | `weather` | *"what's the weather in Lyon"*, *"quel temps fait-il"* | The weather now and for the day, in the city you name |
 | `google` | *"Google how to center a div"* (by voice only) | Searches the rest on Google, in the default browser |
-| `allow_acting` | *"tu peux agir dans Firefox"* | Lets her act for 10 min in a program the `apps` key only lets her read |
 | `launch_program` | (tool only) | Opens the program whose Start menu shortcut matches the name |
-| `list_windows`, `read_window`, `look_window` | (tool only) | Lists the windows of the programs of the `apps` key, reads what a window shows as numbered elements, or draws it as a picture, without ever taking the focus |
-| `press`, `fill` | (tool only) | Presses a button, or fills a field, in the programs set to `"act"`, after asking you, again every 10 min and each time for a button that sends, pays, deletes or logs in. She never takes the focus from a game |
-| `minecraft_start`, `minecraft_quit` | (tool only) | Starts a Minecraft 26.4.1 test client of its own (`tools/minecraft/`, never your game) with the options, mods and resource pack of your install (`minecraft_install` and `minecraft_packs` in config.toml), and closes it. Up to five run at once, for sessions testing in parallel, on a hidden desktop at idle priority so they never take your focus or cursor. The fourth and fifth start only while your PC has about 5 GB of memory free, and a session with no client free waits its turn in a queue |
+| `list_windows`, `read_window`, `read_element`, `look_window` | (tool only) | Lists the windows of the programs of the `apps` key, reads what a window shows as numbered elements, reads the whole text of one, or draws the window as a picture, without ever taking the focus |
+| `scroll` | (tool only) | Scrolls a column of a page up or down in those programs, and lists what that shows |
+| `press`, `fill`, `open_page` | (tool only) | Presses a button or fills a field in the programs of the `apps` key, or opens an address in a new tab of Firefox, then tells what changed in the window. She asks you first, on the PC and on your phone, once per program for the turn of the conversation that asks, and each time for a button that sends, pays, deletes or logs in. She never takes the focus from a game |
+| `minecraft_start`, `minecraft_quit` | (tool only) | Starts a Minecraft 26.4.1 test client of its own (`tools/minecraft/`, never your game) with the options, mods and resource pack of your install (`minecraft_install` and `minecraft_packs` in config.toml), or with a pack and options of the session's own for that start, and closes it. Up to five run at once, for sessions testing in parallel, on a hidden desktop at idle priority so they never take your focus or cursor. The fourth and fifth start only while your PC has about 5 GB of memory free, and a session with no client free waits its turn in a queue |
 | `minecraft_connect`, `minecraft_disconnect` | (tool only) | Joins a server with a test client, or leaves it |
 | `minecraft_state`, `minecraft_chat` | (tool only) | Read the screen, the position and the health of the player, and the chat |
 | `minecraft_command`, `minecraft_hold`, `minecraft_look`, `minecraft_move`, `minecraft_click` | (tool only) | Run a command, press a key, turn the player, move the pointer, click in a screen |
@@ -67,12 +68,23 @@ The conversations that run on another machine than the PC have the tools of `scr
 | `hidden_screenshot` | (tool only) | Looks at a program the session started from its shell on a hidden desktop of its own, such as VS Code or a browser, so a test never takes your screen, focus or cursor |
 | `hidden_click`, `hidden_type`, `hidden_key` | (tool only) | Click, type and press keys in that program, posted as window messages, which a classic menu bar and a game ignore. The sound and the clipboard stay shared with you |
 | `hidden_quit` | (tool only) | Closes that program and everything it started |
+| `discord_online`, `discord_channels`, `discord_read_channel`, `discord_search` | (tool only) | Tell who is connected, list the channels and threads, and read or search the history your [Discord bot](configuration.md#your-discord-bot) keeps on this PC |
+| `discord_attachment` | (tool only) | Shows a picture or a text file joined to a message, and gives the link of any other file |
+| `discord_download` | (tool only) | Saves any file joined to a message, 100 MB at most, in a new folder of your downloads, marked as coming from the Internet and never opened |
+| `discord_read_dms`, `discord_wait_dm` | (tool only) | Read the bot's private messages with an allowed recipient, or wait for their next one |
+| `discord_send_dm` | (tool only) | Writes to an allowed recipient in private, or replies, with files or not. You are asked once per turn and recipient, and each time there is a file, unless you asked for it and trust this recipient |
+| `discord_send_channel` | (tool only) | Writes or replies in a channel, a thread or a post, with files or not. You are asked each time, with its name, its server and their ids |
+| `discord_create_post` | (tool only) | Creates a post in a forum, with a title, a text, files or not and one of the forum's tags. You are asked each time, with the title, the forum and its server |
+| `discord_transcription_start`, `discord_transcription_stop` | (tool only) | Have the bot join a voice channel and write down who says what, or leave it. The text is posted in the chat of the channel, and a copy kept in `Documents\Transcriptions`. You are asked each time, unless the request is [your own](configuration.md#your-discord-bot), and "transcription" alone stays that of the PC |
+| `discord_recipients`, `discord_allow_recipient`, `discord_remove_recipient` | (tool only) | List the allowed recipients, add one by their exact id and username once you agreed, or take one off with the messages kept |
+| `discord_trust_recipient`, `discord_distrust_recipient` | (tool only) | Let what you ask to send to an allowed recipient go without another question once you agreed, or have you asked again |
 
 ## Tool matrix
 
 The *Tools* submenu of her tray menu switches the groups above on and off: a switch per themed group, then per group of actions in it, then a list of its tools.
 A group switched off leaves her tools and her phrases at once, the session being told its tools changed; the switches below it are kept and apply again once it is back on.
 *Her session* and *Conversations* never go off.
+The *Discord* tools are offered only while the bot is on, those of the voice channels only with *Voice transcription* too, and only to the conversations of this PC: never to sister sessions nor to the other machines.
 
 The MCP servers you added to Claude Code (a browser, the claude.ai connectors...) are in the matrix too, each with the tools a session of hers showed, in *Other* unless a themed group names them.
 A server or a tool switched off is denied to her sessions, her sister sessions and the Remote Control mode by a rule of `permissions.deny` (`--disallowedTools` for a sister), never to your other Claude Code sessions.

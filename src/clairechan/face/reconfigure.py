@@ -7,6 +7,7 @@ from PySide6.QtCore import QFileSystemWatcher
 
 from clairechan.config import USER_CONFIG, Config
 from clairechan.face import avatar as avatar_module, sounds
+from clairechan.face.actions.discord.service import SERVICE as DISCORD
 from clairechan.face.assistant import Assistant
 from clairechan.i18n import tr
 from clairechan.modules import skins
@@ -43,6 +44,7 @@ def apply(assistant: Assistant, config: Config, changed: list[str]) -> None:
 	LOG.info("Config changed: %s", ", ".join(changed))
 	assistant.config = assistant.permissions.config = config
 	assistant.avatar.bubble.typing_speed = config.typing_speed
+	DISCORD.apply(on=config.discord, transcription=config.discord_transcription)
 	if "avatar_zoom" in changed or "text_zoom" in changed:
 		assistant.avatar.set_zoom(config.avatar_zoom, config.text_zoom)
 		assistant.pill.set_zoom(config.avatar_zoom)

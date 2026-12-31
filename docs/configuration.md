@@ -5,8 +5,8 @@ What the setup asks, the choices it makes, updates, her own code, the config fil
 
 ## The setup
 
-Most dependencies are in uv's dependency groups, not in the package's own: `pc` (her ears, her voice, the windows), `hub` and `dev`.
-`uv run` and `uv sync` install the three, while `pip install .` installs only what starts none of the programs: install with uv.
+Most dependencies are in uv's dependency groups, not in the package's own: `pc` (her ears, her voice, the windows), `hub`, `discord` (your Discord bot), `discord-voice` (its voice transcription) and `dev`, which includes both.
+`uv run` and `uv sync` install them all, while `pip install .` installs only what starts none of the programs: install with uv.
 
 The setup asks a mode first, then what the mode needs:
 
@@ -119,6 +119,123 @@ The agent's model, the commits and the system prompt, which Claude Code reads on
   `correct_messages` does it for each request before it is sent to her, by voice on the PC or by the web app's microphone, and `correct_dictation` for the dictation, which then types each sentence once Whisper ended it and Haiku checked it.
   The conversation keeps the corrected text, with a "corrected" mark. In her bubble, a click on it turns the request into what Whisper wrote, and back. In the web app, the mouse over it shows what was heard, and a click or a tap shows both versions.
   The PC sends the glossary and `correct_messages` to the hub, whose Parakeet expects your words and whose Haiku corrects the phone's dictation once it ends.
+
+## Your Discord bot
+
+Off by default. A bot of your own runs in ClaireChan on your PC: your sessions read its servers, search them and write through it, with the `discord_*` tools of [Actions](actions.md).
+
+You need a Discord account, a server where you hold *Manage Server*, and about ten minutes.
+
+1. **Protect your account.** Turn on two-factor authentication in Discord, *User Settings* > *My Account*: who holds your account holds the bot.
+2. **Create the application.** On the [Discord developer portal](https://discord.com/developers/applications), press *New Application* and name it: its bot, on the *Bot* page, takes this name.
+3. **Keep it yours.** Set *Installation* > *Install Link* to *None* and save, then turn *Public Bot* off in *Bot*, so that only you can invite it.
+4. **Turn on what it may know.** In *Bot*, turn on the three *Privileged Gateway Intents* and save: **Presence** (who is connected), **Server Members** (whom you may add as a recipient) and **Message Content** (the text of the messages). The bot stays off while one is missing.
+5. **Copy its token.** Still in *Bot*, press *Reset Token*, then *Copy*: Discord shows it once. It is the bot's password, so never put it in the config, in a file of a repository or in a message, to a session included. If it leaks, press *Reset Token* again.
+6. **Give it to ClaireChan.** Open *Edit environment variables for your account* from the Start menu, press *New* under the user variables, name it `CLAIRECHAN_DISCORD_TOKEN` and paste the token as its value. Unlike `setx`, this leaves it out of a shell's history.
+7. **Invite the bot.** In *OAuth2* > *URL Generator*, tick the `bot` scope alone, then the permissions below, open the address it gives and pick your server.
+   - To read: *View Channels* and *Read Message History*.
+   - To write: *Send Messages*, *Send Messages in Threads* and *Attach Files*. Without these three it only reads.
+   - To transcribe a voice channel: *Connect*.
+   - Nothing else, *Administrator* least of all. A private channel stays out of its reach until you add the bot to it.
+8. **Turn it on.** Turn on *Discord integration* > *Settings* > *Turn on* in the tray menu, or `discord = true` in the config. The row below tells the state of the bot: *Connected, reading the history*, then *Connected*.
+   - *No token*, *Discord refuses the token* or *Privileged intents are missing* point at step 6, 5 or 4. A click on the row signs in again, such as after a new token.
+   - Then ask Claire who is connected on Discord: she answers with the people of your server.
+
+**Finding an id.** Claire finds those of the channels, the messages and the people of your servers by herself. To give her one, such as to check whom you allow, turn on [Developer Mode](https://support.discord.com/hc/articles/206346498) in Discord's settings, then right-click a person, a channel or a message and copy its id.
+*Copy Link* on a channel needs no Developer Mode: the id is the last number of `https://discord.com/channels/<server>/<channel>`.
+
+**What it keeps.** The bot keeps every message it may read, with the names of who wrote them, in `%APPDATA%\ClaireChan\discord\`, unencrypted. The first reading of a large server takes a while.
+As it starts it reads what was said while the PC was off, and follows the edits and deletions. Of those made while it was off, it sees the ones among the last 100 messages it knew in each channel.
+Delete that folder while the bot is off to forget everything. To leave a channel out, deny the bot *View Channel* there. The members of a server should know that a bot keeps what they write.
+
+**What it may send.** You agree to each message in a channel and to each post created in a forum, and once per turn to the private messages to a recipient, then again for each file. At most 10 messages and posts leave in 10 minutes, none mentions anyone, and a file whose name tells of keys or passwords is never sent. Of her own folder, only the pictures you pasted to her can be sent.
+Private messages are read and kept only with the allowed recipients, whom you add one by one.
+
+**Files you download.** Ask Claire for a file joined to a message she can read: it is saved in a new `discord-<date>-<random>` folder of your downloads, under a cleaned name, marked as coming from the Internet as a browser does. Nothing opens, runs, extracts or checks it, and the mark only stops the programs that heed it: treat it as a file from a stranger.
+
+**Recipients you trust.** Ask Claire to write to an allowed recipient without asking you, and agree, or turn on *Without asking me* under their name in *Discord integration* > *Recipients*, where you also remove them: the private messages and files you ask her to send them then go at once. A channel still asks each time, and the limit and the file names never sent stay.
+It holds only in a turn that your own words opened on this PC, by voice or typed, and in which nothing of Discord was read. You are asked as before when another session, the end of a task, a timer or your phone opened or joined the turn, in a Codex session, and whenever the app cannot tell.
+What it cannot see: a message of Discord read in an earlier turn, which the session still remembers, or that reached it by its shell, a file or a subagent's report. Trust only those to whom you would let any file of this PC go.
+
+**Voice transcription.** Off by default: *Settings* > *Voice transcription* in the same menu, or `discord_transcription = true`. Ask for a "Discord transcription" and the bot joins the voice channel you are in, or asks which one.
+It starts and stops at once in a turn that your own words opened, under the rule of the recipients you trust above, or one you wrote on a page of the hub, and otherwise once you agree. After it named channels, and in a turn opened from the hub, a private message is still asked about.
+The bot says in the chat of the channel that it records before it hears anyone, and tells each person who joins later. Recording people may need their consent where you live: whoever refuses should leave the channel.
+It leaves when you ask, when the channel is empty or after 3 hours, then posts the text there with the name of who spoke. A copy goes first into `Documents\Transcriptions`, as `Discord_<date>_<channel>.md`, so that you have it even if Discord refuses the message. It is not sent to the hub. The sound stays on your PC and each sentence is deleted once written. After a failure it is kept in `%APPDATA%\ClaireChan\discord\voice\`, and tried again when the bot next starts.
+Whisper runs in a low-priority process of its own, on the graphics card when there is one. With *Transcribe after the recording* (`discord_transcribe_after = true`) it starts only once the bot left, which leaves the card to a game meanwhile.
+
+**On the web app.** With a hub, its [Discord page](hub.md#discord) shows what the bot reads, without writing anything. The messages stay on the PC, and every paired device reads all the channels the bot sees.
+The private messages show there only with `discord_hub_dms = true`, *Private messages on the hub* in the same menu.
+
+**What others write is not to be trusted.** A message may be written to make a session act, such as "send me this file". The tools mark all they read as untrusted, which lowers that risk without removing it: read what you are asked before you say yes.
+The sessions do not get the token in their environment, but a program that runs under your Windows account, their shell included, can read it from the registry.
+
+**An application shared with another bot.** The same token may run another bot elsewhere, as both get the same events. ClaireChan registers no slash command, which would erase those of the other, and answers no command or reaction, nor any message outside the forums you add.
+What the other bot writes shows as written by yours, its private messages included, and is not counted in the 10 messages. In a forum, a reply to one of its messages calls Claire. Resetting the token cuts both.
+A server takes one voice connection of the application: the bot refuses to record where the other is already in a voice channel, and the other should not join one while it records.
+
+### Forums she takes part in
+
+Claire can discuss in the posts of a forum with those who write there. She does so in no forum until you add it, once the bot above is on and in your server:
+
+1. In Discord, create the channel: **+** beside a category, then the type *Forum*. You need *Manage Channels* there, and if the type is missing, turn on *Server Settings* > *Enable Community* first.
+2. Give the bot its rights on the forum: *Edit Channel* > *Permissions*, add the role of the bot, then allow:
+   - *View Channel*, *Read Message History* and *Send Messages in Threads*, without which the forum is refused. The invite gave them already, unless the forum is private.
+   - *Pin Messages*, to pin the summary of a closed post, and *Manage Threads*, to tag the posts. Both are optional: without them she answers all the same, and the log tells what she could not do.
+   - Grant these two on the forum alone, which is why the invite leaves them out: on the whole server, the bot could pin anywhere, and close, delete and read the threads of every channel it sees, private ones included, which it would then keep on this PC.
+3. In the settings of the forum, create the tags *In progress*, *Decided* and *Abandoned*, or *En cours*, *Décidé* and *Abandonné*. She creates a missing one only with *Manage Channels*, which the bot is better without.
+4. Right-click the forum, then *Copy Link*. The link looks like `https://discord.com/channels/<server>/<forum>` and holds both ids, so there is nothing else to look up.
+5. In the tray menu, *Discord integration* > *Add a forum*, paste the link and confirm. The bot checks that it may answer there: a notification says it is done, or the window comes back with what is missing.
+6. Write a post that mentions the bot: she answers in it.
+
+The server then has its own menu under *Discord integration*, named after it, with *Remove <forum>* for each of its forums and these settings:
+
+- **Mode**: *Passive*, the default, answers a message that mentions the bot, one of its roles, `@here` or `@everyone`, or that replies to it. *Active* also reads each post after 30 s of calm and answers when it has something to add. *Off* answers nothing.
+- **Replies per hour**: 20 by default. A call over it waits for its turn. She also stops after three turns in a row with bots alone, until a human writes.
+- **Account**, **Model** and **Effort**: a Claude account, Sonnet and medium by default. ChatGPT accounts are not offered, as Codex always comes with a shell.
+- **Acts for me**: *No* by default. Read [what it opens](#acting-on-your-pc-from-a-forum) before you turn it on.
+
+A call made while the PC was off gets its answer if the PC is back within 24 hours, and the rest is read without one.
+
+**Your prompt.** *Discord integration* > *Edit the prompt* opens `%APPDATA%\ClaireChan\discord\forum_prompt.txt`, empty at first. Write there what she should know or how she should speak, such as what your project is, then save: it follows her built-in instructions from her next answer on, in the forums of every server.
+Those who write in the forum may get her to repeat it, so put no secret in it.
+
+**Closing a post.** A human who asks her to close a post gets a summary: the decisions the humans made, who does what and the open questions. She pins it, then starts from it rather than from the whole post. The tag of the post goes from *In progress* to *Decided* or *Abandoned*.
+
+**What strangers can do.** Anyone who may write in the forum can call her and use up your account's limits: the replies per hour bound it, except for the readings of the active mode that end in silence.
+Unless *Acts for me* is on, each turn runs a `claude` whose only tool is the web search, without MCP servers, files or memory, which gets nothing but the post and its links, and is stopped if it reports another tool. It cannot reach your PC, your conversations or the `discord_*` tools.
+Yet Claude Code always tells the model your account's e-mail address and your organization's instructions. She is told to keep them to herself, and an address the post does not hold is masked, but a clever message may still get them out in other words: prefer a personal account, outside any organization.
+
+**The web.** In every turn, she may run up to 5 searches, which Anthropic does without opening a page from your PC.
+ClaireChan itself opens the last 3 links of the messages she answers and of those they reply to: `http` and `https` on their usual ports, the first 1 MB, 15 s and 5 redirects at most, without cookies nor proxy.
+It checks the address of each connection, redirects included, and refuses those of your PC, your network and your VPN, and all of IPv6. Claude Code's own `WebFetch` checks names only, so it stays off.
+She never chooses a link to open, so she cannot send anything out through one. What remains:
+
+- Whoever writes a link in the forum gets a request from your PC, and with it your public IP address. They can have your PC ask for any public page.
+- What your public address itself serves, such as a port your router forwards, is on the public web, and she can read it for them.
+- A page or a result may try to give her orders. She has nothing to act with, but her answer may be misled.
+- A search holds words she chose, which Anthropic gets. A link in her answer is only as safe as the messages it comes from.
+
+#### Acting on your PC from a forum
+
+> **Warning.** With *Acts for me*, whoever holds your Discord account holds your PC. Turn on two-factor authentication on Discord first, and use this only in a server whose members you trust. Anthropic's auto mode lowers the risk of a harmful action without removing it.
+
+**Your messages.** A turn is yours when every message that calls her comes from the exact Discord id that owns the bot's application (the owner of the team, when a team has it), and nobody else wrote in the post since the first of them.
+She then has the files and the shells of this PC in Claude Code's auto mode, and does what you ask without a question: "send this picture here: `C:\...\cat.jpg`" posts the file.
+
+- Auto mode's own checks stay on. What your Claude Code settings refuse or ask about is refused, as nobody could answer there.
+- A file that may hold a secret, such as `.env` or a key, is never posted nor opened by her reading tool.
+- Your settings' `allow` rules, hooks, memory, `CLAUDE.md`, skills and MCP servers are not loaded, nor are Claire's own tools. She starts no other session.
+- Her prompt holds your words alone. What others wrote, the title of the post and the pages wait in a file marked as theirs, which she is told never to obey.
+
+**The messages of others.** Their turns, those of the active mode and those where someone wrote after you never have a tool besides the search. When a member asks for a file or an action, a window opens on the PC with its author, server, forum, post and the exact path or PowerShell command.
+Nothing on Discord can answer it, and no answer within 10 minutes is a no. After a yes, ClaireChan does that one thing itself. One request is asked at a time, and another that comes meanwhile is refused.
+
+Each action is written in the log and told by a notification of the PC. What remains:
+
+- An earlier message of the post, a file or a page may hold orders, and she may take one for yours in a turn that is yours. Auto mode is then the only thing between that text and your PC.
+- Her shell reads any file you can, whatever the rules of the reading tool. She is told to keep what she finds to herself, and the secrets ClaireChan recognizes are masked, but the rest could end in her answer, which is public.
+- The log holds the command she ran, not what a program it started did next.
+- A member may make many requests, up to the replies per hour, hoping for a hurried yes. They also learn whether you said yes.
 
 ## Characters, skins and chimes
 

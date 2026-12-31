@@ -85,15 +85,12 @@ def recording(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[str]:
 	""" The names of the devices a meeting records, with the sound and Whisper left out, its transcriptions going to `tmp_path`. """
 	recorded: list[str] = []
 
-	def documents(_location: object) -> str:
-		return str(tmp_path)
-
 	def record(find: Callable[[], Device]) -> Iterator[Audio]:
 		recorded.append(find().name)
 		return iter(())
 
 	monkeypatch.setattr(meeting, "STATE", tmp_path / "meeting.json")
-	monkeypatch.setattr(meeting.QStandardPaths, "writableLocation", documents)
+	monkeypatch.setattr(meeting, "TRANSCRIPTIONS", tmp_path / "Transcriptions")
 	sound_card = SoundCard()
 	monkeypatch.setattr(audio, "sc", sound_card)
 	# voice/devices.py imports soundcard only when it lists the devices

@@ -120,6 +120,11 @@ class Meeting(ToCore, tag="meeting"):
 	ask: int = 0
 
 
+class Recording(ToCore, tag="recording"):
+	""" Her Discord bot starts recording a voice channel, or stops when not `on`: a restart of her face would cut it. """
+	on: bool
+
+
 class Child(ToCore, tag="child"):
 	""" What a sister session did since the last time, which the hub shows among the conversations. """
 	id: str
@@ -143,6 +148,8 @@ class ChildRefused(ToCore, tag="child_refused"):
 	""" A sister session did not take what the hub asked of it, for the reason in `text`. """
 	conversation: str
 	text: str
+	works: bool = False
+	""" Whether it only has to end what it does first. """
 
 
 class AgentsLogged(ToCore, tag="agents_logged"):
@@ -164,7 +171,7 @@ class RestartApp(ToCore, tag="restart_app"):
 # Constants
 Message = (
 	Hello | Tools | Type | ConfirmModel | RestartSession | Interrupt | OpenSession | Compact | Converse | Say | Hush | Volume | Asking
-	| Cancel | Verdict | Meeting | Child | ChildRefused | Taken | Untaken | AgentsLogged | Free | Quit | RestartApp
+	| Cancel | Verdict | Meeting | Recording | Child | ChildRefused | Taken | Untaken | AgentsLogged | Free | Quit | RestartApp
 )
 """ Every message the core reads. """
 DECODER: msgspec.json.Decoder[Message | Reply] = msgspec.json.Decoder(Message | Reply)

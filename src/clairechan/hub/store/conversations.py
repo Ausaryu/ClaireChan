@@ -4,7 +4,7 @@ import re
 import time
 import uuid
 from collections.abc import Mapping
-from dataclasses import asdict, dataclass, fields
+from dataclasses import asdict, dataclass, fields, replace
 
 import msgspec
 from stouputils.typing import JsonDict
@@ -19,7 +19,7 @@ CHILD_STATES: tuple[str, ...] = ("running", "done", "failed")
 """ What a child session is, as its runner tells it: the hub only shows what it did, never sends it a prompt. """
 ASKS: tuple[str, ...] = ("asked", "answered", "expired")
 """ The events of a permission request. """
-UNTOLD: tuple[str, ...] = (*ASKS, "user_voice", "her_voice", "call_ended")
+UNTOLD: tuple[str, ...] = (*ASKS, "user_voice", "her_voice", "call_ended", "branched")
 """ The events the transcript of a session does not tell. """
 
 
@@ -91,6 +91,26 @@ class Conversations(Files):
 		self.save(conversation)
 		return conversation
 
+	def copy(self, source: Conversation, title: str, before: int = 2**63 - 1) -> Conversation:
+		""" A new conversation that holds the history of `source` before the event numbered `before`. """
+		conversation = replace(source, id=str(uuid.uuid4()), title=title.strip(), updated=time.time(), top_at=0.0, resume_at=0)
+		self.save(conversation)
+		events = self.events(source.id, before=before)
+		for event in events:
+			del event["id"]
+		self.add_events(conversation.id, [(str(event.pop("kind")), event) for event in events])
+		return conversation
+
+	def session_at(self, conversation: Conversation, event_id: int) -> str:
+		""" The session that holds an event: the one the first clear of context after it left, else the conversation's. """
+		row = self.db.execute(
+			"SELECT data FROM events WHERE conversation = ? AND id > ? AND kind = 'cleared' ORDER BY id LIMIT 1",
+			(conversation.id, event_id),
+		).fetchone()
+		session = msgspec.json.decode(row["data"], type=dict[str, str]).get("session", "") if row else conversation.session
+		# A conversation that names none resumes the session of its own id
+		return session or conversation.id
+
 	def save(self, conversation: Conversation) -> None:
 		with self.db:
 			self.db.execute(SAVE, asdict(conversation))
@@ -104,7 +124,8 @@ class Conversations(Files):
 				self.db.execute(f"DELETE FROM {table} WHERE conversation = ?", (conversation_id,))
 			found = self.db.execute("DELETE FROM conversations WHERE id = ?", (conversation_id,)).rowcount > 0
 		for name in pictures:
-			if path := self.image(name):
+			# The conversation it was forked or rewound from shows it too
+			if (path := self.image(name)) and not self.db.execute("SELECT 1 FROM events WHERE instr(data, ?)", (name,)).fetchone():
 				path.unlink(missing_ok=True)
 		return found
 
@@ -131,6 +152,10 @@ class Conversations(Files):
 	def delete_event(self, event_id: int) -> None:
 		with self.db:
 			self.db.execute("DELETE FROM events WHERE id = ?", (event_id,))
+
+	def delete_events_from(self, conversation_id: str, event_id: int) -> None:
+		with self.db:
+			self.db.execute("DELETE FROM events WHERE conversation = ? AND id >= ?", (conversation_id, event_id))
 
 	def undoable_clear(self, conversation_id: str) -> tuple[int, str] | None:
 		""" The event number of the last clear of context that no prompt or move followed, and the session it left. """
@@ -217,7 +242,7 @@ class Conversations(Files):
 		).fetchone()[0]
 		for event in self.events(conversation_id, after=last_clear):
 			kind = str(event["kind"])
-			if kind == "thought":
+			if kind in ("thought", "branched"):
 				continue
 			body = event["text"] if kind in roles else msgspec.json.encode(event).decode()
 			turns.append((roles.get(kind, kind), body))

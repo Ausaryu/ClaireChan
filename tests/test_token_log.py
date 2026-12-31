@@ -13,7 +13,6 @@ from waiting import eventually
 
 from clairechan.conversations.token_log import Spent, TokenLog
 from clairechan.hub.store import Store
-from clairechan.hub.store.database import STEPS
 
 
 # Functions
@@ -98,11 +97,17 @@ def test_the_hub_adds_up_the_machines_and_counts_a_conversation_that_moved_once(
 	assert (alone["tokens"]["total"]["output"], alone["machines"]) == (5, ["laptop", "server"])
 
 
-def test_a_hub_of_before_the_tokens_gains_their_table(tmp_path: Path) -> None:
+@pytest.mark.parametrize("missing", ["tokens", "meetings"])
+def test_a_hub_whose_last_step_was_the_tokens_or_the_meetings_gains_the_table_of_the_other(tmp_path: Path, missing: str) -> None:
 	path = tmp_path / "hub.db"
 	with closing(Store(path).db) as old, old:
-		old.execute("DROP TABLE tokens")
-		old.execute(f"PRAGMA user_version = {len(STEPS) - 1}")
+		old.execute(f"DROP TABLE {missing}")
+	with closing(Store(path).db) as again:
+		assert again.execute("SELECT 1 FROM sqlite_master WHERE name = ?", (missing,)).fetchone()
+
+
+def test_the_tokens_of_a_session_are_summed(tmp_path: Path) -> None:
+	path = tmp_path / "hub.db"
 	store = Store(path)
 	with closing(store.db):
 		store.add_tokens("server", [Spent("codex", "c1", "2999-01-01", "gpt", 1, 2, 3, 4, 5)])

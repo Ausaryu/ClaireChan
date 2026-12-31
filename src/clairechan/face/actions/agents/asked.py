@@ -31,11 +31,11 @@ def later(children: Children, message: Asked) -> None:
 
 def do(children: Children, message: Asked) -> None:
 	""" Does what the hub asks of a sister session, and has the hub told why when it could not. """
-	prompt, why = message.prompt if isinstance(message, to_face.TellChild | to_face.MakeChild) else "", ""
+	prompt, why, works = message.prompt if isinstance(message, to_face.TellChild | to_face.MakeChild) else "", "", False
 	try:
 		carry_out(children, message, accounts.Pool.held(accounts.FILE))
 	except sister_jobs.RefusedError as error:
-		why = str(error)
+		why, works = str(error), isinstance(error, sister_jobs.StillWorksError)
 	except Exception as error:
 		LOG.exception("What the hub asked of a sister session failed")
 		why = str(error) or type(error).__name__
@@ -44,7 +44,7 @@ def do(children: Children, message: Asked) -> None:
 		children.changed.emit(Untaken(prompt=prompt, text=why) if why else Taken(prompts=[prompt]))
 	elif why:
 		conversation = message.conversation.id if isinstance(message, to_face.MakeChild) else sisters.conversation_of(message.id)
-		children.refused.emit(conversation, why)
+		children.changed.emit(to_core.ChildRefused(conversation=conversation, text=why, works=works))
 
 
 def carry_out(children: Children, message: Asked, pool: accounts.Pool) -> None:

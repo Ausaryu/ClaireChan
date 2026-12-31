@@ -131,7 +131,7 @@
 				"type": "object"
 			},
 			"Dropped": {
-				"description": "An item dropped into the hub's page, as a browser describes it: never with its path. ",
+				"description": "An item dropped into the hub's page, as a browser describes it: never with its path, `modified` in milliseconds since 1970. ",
 				"properties": {
 					"folder": {
 						"default": false,
@@ -359,7 +359,7 @@
 				"type": "object"
 			},
 			"Picture": {
-				"description": "A picture pasted into a prompt: its media type, and its bytes in base64. ",
+				"description": "A picture pasted into a prompt, or linked by a reply from the file `path`: its media type, and its bytes in base64. ",
 				"properties": {
 					"data": {
 						"type": "string"
@@ -2363,6 +2363,89 @@
 				"title": "Matrix",
 				"type": "object"
 			},
+			"MeetingChanged": {
+				"description": "What the clients are told of a meeting that is new or changed, without an entry when it is gone. ",
+				"properties": {
+					"entry": {
+						"anyOf": [
+							{
+								"$ref": "#/$defs/MeetingEntry"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"kind": {
+						"enum": [
+							"meeting"
+						]
+					},
+					"meeting": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"kind",
+					"meeting",
+					"entry"
+				],
+				"title": "MeetingChanged",
+				"type": "object"
+			},
+			"MeetingEntry": {
+				"description": "A meeting as the list of meetings shows it. ",
+				"properties": {
+					"id": {
+						"type": "string"
+					},
+					"length": {
+						"type": "number"
+					},
+					"lines": {
+						"type": "integer"
+					},
+					"report": {
+						"type": "boolean"
+					},
+					"revision": {
+						"type": "integer"
+					},
+					"source": {
+						"enum": [
+							"pc",
+							"phone"
+						]
+					},
+					"stage": {
+						"enum": [
+							"done",
+							"recording",
+							"report",
+							"voices"
+						]
+					},
+					"started": {
+						"type": "number"
+					},
+					"title": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"id",
+					"title",
+					"started",
+					"source",
+					"stage",
+					"length",
+					"lines",
+					"report",
+					"revision"
+				],
+				"title": "MeetingEntry",
+				"type": "object"
+			},
 			"Move": {
 				"description": "An idea and its branch put under another parent, or elsewhere among its siblings, at `index` as `Add` places it. ",
 				"properties": {
@@ -3149,6 +3232,9 @@
 				},
 				{
 					"$ref": "#/$defs/Alert"
+				},
+				{
+					"$ref": "#/$defs/MeetingChanged"
 				}
 			],
 			"discriminator": {
@@ -3168,6 +3254,7 @@
 					"map_changed": "#/$defs/MapChanged",
 					"maps": "#/$defs/Maps",
 					"matrix": "#/$defs/Matrix",
+					"meeting": "#/$defs/MeetingChanged",
 					"overview": "#/$defs/Overview",
 					"queue": "#/$defs/Queue",
 					"received": "#/$defs/Received",
@@ -3257,7 +3344,7 @@
 				"type": "object"
 			},
 			"Adopt": {
-				"description": "The runner holds a conversation it started by itself, such as one the PC app's voice talks to. ",
+				"description": "The runner holds a conversation it started by itself, such as one the PC app's voice talks to, or made of a sister session. ",
 				"properties": {
 					"conversation": {
 						"type": "string"
@@ -3266,6 +3353,9 @@
 						"enum": [
 							"adopt"
 						]
+					},
+					"runs": {
+						"$ref": "#/$defs/Choice"
 					},
 					"title": {
 						"default": "",
@@ -3447,6 +3537,97 @@
 				"title": "Asked",
 				"type": "object"
 			},
+			"Branched": {
+				"description": "The answer to the `branch` request of the same `request`. ",
+				"properties": {
+					"backup": {
+						"default": "",
+						"type": "string"
+					},
+					"error": {
+						"default": "",
+						"type": "string"
+					},
+					"exact": {
+						"default": false,
+						"type": "boolean"
+					},
+					"files": {
+						"default": [],
+						"items": {
+							"$ref": "#/$defs/FileChange"
+						},
+						"type": "array"
+					},
+					"kind": {
+						"enum": [
+							"branched"
+						]
+					},
+					"request": {
+						"type": "string"
+					},
+					"session": {
+						"default": "",
+						"type": "string"
+					}
+				},
+				"required": [
+					"kind",
+					"request"
+				],
+				"title": "Branched",
+				"type": "object"
+			},
+			"Browsed": {
+				"description": "The PC's answer. ",
+				"properties": {
+					"answer": {
+						"anyOf": [
+							{
+								"$ref": "#/$defs/Rooms"
+							},
+							{
+								"$ref": "#/$defs/Page"
+							},
+							{
+								"$ref": "#/$defs/Content"
+							},
+							{
+								"$ref": "#/$defs/Members"
+							},
+							{
+								"$ref": "#/$defs/Refused"
+							}
+						],
+						"discriminator": {
+							"mapping": {
+								"content": "#/$defs/Content",
+								"members": "#/$defs/Members",
+								"page": "#/$defs/Page",
+								"refused": "#/$defs/Refused",
+								"rooms": "#/$defs/Rooms"
+							},
+							"propertyName": "type"
+						}
+					},
+					"kind": {
+						"enum": [
+							"browsed"
+						]
+					},
+					"request": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"kind",
+					"request",
+					"answer"
+				],
+				"title": "Browsed",
+				"type": "object"
+			},
 			"Category": {
 				"description": "A part of what fills a context. ",
 				"properties": {
@@ -3541,6 +3722,53 @@
 					"conversation"
 				],
 				"title": "Child",
+				"type": "object"
+			},
+			"Choice": {
+				"description": "The model and effort picked on the hub for a conversation, each empty for the default of the machine that runs it. ",
+				"properties": {
+					"autocompact": {
+						"default": 0,
+						"type": "integer"
+					},
+					"effort": {
+						"default": "",
+						"type": "string"
+					},
+					"model": {
+						"default": "",
+						"type": "string"
+					},
+					"reviewer": {
+						"default": "",
+						"type": "string"
+					}
+				},
+				"required": [],
+				"title": "Choice",
+				"type": "object"
+			},
+			"Content": {
+				"properties": {
+					"data": {
+						"contentEncoding": "base64",
+						"type": "string"
+					},
+					"media": {
+						"type": "string"
+					},
+					"type": {
+						"enum": [
+							"content"
+						]
+					}
+				},
+				"required": [
+					"type",
+					"media",
+					"data"
+				],
+				"title": "Content",
 				"type": "object"
 			},
 			"Context": {
@@ -3731,7 +3959,7 @@
 								"$ref": "#/$defs/Waiting"
 							},
 							{
-								"$ref": "#/$defs/Said"
+								"$ref": "#/$defs/clairechan.hub_protocol.to_hub.Said"
 							},
 							{
 								"$ref": "#/$defs/Tool"
@@ -3784,7 +4012,7 @@
 								"prompt": "#/$defs/Prompt",
 								"reply": "#/$defs/Reply",
 								"result": "#/$defs/Result",
-								"said": "#/$defs/Said",
+								"said": "#/$defs/clairechan.hub_protocol.to_hub.Said",
 								"session": "#/$defs/Session",
 								"thought": "#/$defs/Thought",
 								"tool": "#/$defs/Tool",
@@ -3842,6 +4070,10 @@
 					},
 					"text": {
 						"type": "string"
+					},
+					"works": {
+						"default": false,
+						"type": "boolean"
 					}
 				},
 				"required": [
@@ -3880,25 +4112,25 @@
 				"title": "Field",
 				"type": "object"
 			},
-			"File": {
-				"description": "A file a command's output goes to. ",
+			"FileChange": {
 				"properties": {
+					"action": {
+						"enum": [
+							"create",
+							"delete",
+							"kept",
+							"restore"
+						]
+					},
 					"path": {
-						"type": "string"
-					},
-					"skipped": {
-						"type": "integer"
-					},
-					"text": {
 						"type": "string"
 					}
 				},
 				"required": [
 					"path",
-					"text",
-					"skipped"
+					"action"
 				],
-				"title": "File",
+				"title": "FileChange",
 				"type": "object"
 			},
 			"Focus": {
@@ -3918,6 +4150,38 @@
 					"conversation"
 				],
 				"title": "Focus",
+				"type": "object"
+			},
+			"Group": {
+				"properties": {
+					"count": {
+						"type": "integer"
+					},
+					"kind": {
+						"enum": [
+							"members",
+							"offline",
+							"online",
+							"role"
+						]
+					},
+					"members": {
+						"items": {
+							"$ref": "#/$defs/Member"
+						},
+						"type": "array"
+					},
+					"name": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"kind",
+					"name",
+					"count",
+					"members"
+				],
+				"title": "Group",
 				"type": "object"
 			},
 			"Item": {
@@ -4151,6 +4415,74 @@
 				"title": "McpAnswer",
 				"type": "object"
 			},
+			"Member": {
+				"properties": {
+					"bot": {
+						"type": "boolean"
+					},
+					"id": {
+						"type": "string"
+					},
+					"name": {
+						"type": "string"
+					},
+					"status": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"id",
+					"name",
+					"bot",
+					"status"
+				],
+				"title": "Member",
+				"type": "object"
+			},
+			"Members": {
+				"properties": {
+					"groups": {
+						"items": {
+							"$ref": "#/$defs/Group"
+						},
+						"type": "array"
+					},
+					"type": {
+						"enum": [
+							"members"
+						]
+					}
+				},
+				"required": [
+					"type",
+					"groups"
+				],
+				"title": "Members",
+				"type": "object"
+			},
+			"Met": {
+				"description": "What became of the `meet` of the same `request`: why the PC does not record, empty when it did as asked. ",
+				"properties": {
+					"kind": {
+						"enum": [
+							"met"
+						]
+					},
+					"refused": {
+						"type": "string"
+					},
+					"request": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"kind",
+					"request",
+					"refused"
+				],
+				"title": "Met",
+				"type": "object"
+			},
 			"Mirror": {
 				"description": "The sizes of the files the PC holds of the copies of the conversations other machines hold, sent when it connects. ",
 				"properties": {
@@ -4255,8 +4587,33 @@
 				"title": "OwnSessions",
 				"type": "object"
 			},
+			"Page": {
+				"properties": {
+					"messages": {
+						"items": {
+							"$ref": "#/$defs/clairechan.hub_protocol.discord.Said"
+						},
+						"type": "array"
+					},
+					"more": {
+						"type": "boolean"
+					},
+					"type": {
+						"enum": [
+							"page"
+						]
+					}
+				},
+				"required": [
+					"type",
+					"messages",
+					"more"
+				],
+				"title": "Page",
+				"type": "object"
+			},
 			"Picture": {
-				"description": "A picture pasted into a prompt: its media type, and its bytes in base64. ",
+				"description": "A picture pasted into a prompt, or linked by a reply from the file `path`: its media type, and its bytes in base64. ",
 				"properties": {
 					"data": {
 						"type": "string"
@@ -4423,6 +4780,23 @@
 				"title": "Question",
 				"type": "object"
 			},
+			"Quoted": {
+				"description": "The start of the message another one replies to. ",
+				"properties": {
+					"name": {
+						"type": "string"
+					},
+					"text": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"name",
+					"text"
+				],
+				"title": "Quoted",
+				"type": "object"
+			},
 			"Ran": {
 				"description": "What became of a command run as root: its exit code and the end of its output, or no code and `why`. ",
 				"properties": {
@@ -4453,6 +4827,54 @@
 					"code"
 				],
 				"title": "Ran",
+				"type": "object"
+			},
+			"Recorded": {
+				"description": "The meeting the PC records now or tells the voices of, none when it is empty: the others are over. ",
+				"properties": {
+					"kind": {
+						"enum": [
+							"recorded"
+						]
+					},
+					"meeting": {
+						"default": "",
+						"type": "string"
+					},
+					"stage": {
+						"default": "recording",
+						"enum": [
+							"recording",
+							"voices"
+						]
+					},
+					"started": {
+						"default": 0,
+						"type": "number"
+					}
+				},
+				"required": [
+					"kind"
+				],
+				"title": "Recorded",
+				"type": "object"
+			},
+			"Refused": {
+				"properties": {
+					"reason": {
+						"type": "string"
+					},
+					"type": {
+						"enum": [
+							"refused"
+						]
+					}
+				},
+				"required": [
+					"type",
+					"reason"
+				],
+				"title": "Refused",
 				"type": "object"
 			},
 			"Reply": {
@@ -4514,23 +4936,107 @@
 				"title": "Result",
 				"type": "object"
 			},
-			"Said": {
-				"description": "A text written between two tool calls. ",
+			"Room": {
 				"properties": {
-					"kind": {
-						"enum": [
-							"said"
-						]
+					"id": {
+						"type": "string"
 					},
-					"text": {
+					"kind": {
+						"type": "string"
+					},
+					"name": {
+						"type": "string"
+					},
+					"newest": {
+						"type": "string"
+					},
+					"parent": {
+						"type": "string"
+					},
+					"server": {
+						"type": "string"
+					},
+					"server_id": {
 						"type": "string"
 					}
 				},
 				"required": [
+					"id",
+					"server",
+					"server_id",
+					"name",
 					"kind",
+					"parent",
+					"newest"
+				],
+				"title": "Room",
+				"type": "object"
+			},
+			"Rooms": {
+				"properties": {
+					"forums": {
+						"anyOf": [
+							{
+								"items": {
+									"type": "string"
+								},
+								"type": "array"
+							},
+							{
+								"type": "null"
+							}
+						],
+						"default": null
+					},
+					"members": {
+						"default": false,
+						"type": "boolean"
+					},
+					"online": {
+						"type": "boolean"
+					},
+					"private": {
+						"type": "boolean"
+					},
+					"rooms": {
+						"items": {
+							"$ref": "#/$defs/Room"
+						},
+						"type": "array"
+					},
+					"type": {
+						"enum": [
+							"rooms"
+						]
+					}
+				},
+				"required": [
+					"type",
+					"rooms",
+					"private",
+					"online"
+				],
+				"title": "Rooms",
+				"type": "object"
+			},
+			"Sentence": {
+				"properties": {
+					"at": {
+						"type": "number"
+					},
+					"text": {
+						"type": "string"
+					},
+					"who": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"at",
+					"who",
 					"text"
 				],
-				"title": "Said",
+				"title": "Sentence",
 				"type": "object"
 			},
 			"Session": {
@@ -4765,7 +5271,7 @@
 				"properties": {
 					"files": {
 						"items": {
-							"$ref": "#/$defs/File"
+							"$ref": "#/$defs/clairechan.hub_protocol.shell_tasks.File"
 						},
 						"type": "array"
 					},
@@ -4938,6 +5444,44 @@
 					"text"
 				],
 				"title": "Transcribed",
+				"type": "object"
+			},
+			"Transcript": {
+				"description": "A file of a meeting of the PC, one of several when its voices were told apart or the user made a copy. ",
+				"properties": {
+					"changed": {
+						"type": "number"
+					},
+					"file": {
+						"type": "string"
+					},
+					"kind": {
+						"enum": [
+							"transcript"
+						]
+					},
+					"meeting": {
+						"type": "string"
+					},
+					"sentences": {
+						"items": {
+							"$ref": "#/$defs/Sentence"
+						},
+						"type": "array"
+					},
+					"started": {
+						"type": "number"
+					}
+				},
+				"required": [
+					"kind",
+					"meeting",
+					"started",
+					"file",
+					"changed",
+					"sentences"
+				],
+				"title": "Transcript",
 				"type": "object"
 			},
 			"Uncopy": {
@@ -5117,116 +5661,275 @@
 				],
 				"title": "Writing",
 				"type": "object"
+			},
+			"clairechan.hub_protocol.discord.File": {
+				"properties": {
+					"id": {
+						"type": "string"
+					},
+					"name": {
+						"type": "string"
+					},
+					"size": {
+						"type": "integer"
+					},
+					"type": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"id",
+					"name",
+					"size",
+					"type"
+				],
+				"title": "File",
+				"type": "object"
+			},
+			"clairechan.hub_protocol.discord.Said": {
+				"properties": {
+					"at": {
+						"type": "number"
+					},
+					"author": {
+						"type": "string"
+					},
+					"bot": {
+						"type": "boolean"
+					},
+					"edited": {
+						"type": "boolean"
+					},
+					"files": {
+						"items": {
+							"$ref": "#/$defs/clairechan.hub_protocol.discord.File"
+						},
+						"type": "array"
+					},
+					"id": {
+						"type": "string"
+					},
+					"name": {
+						"type": "string"
+					},
+					"quoted": {
+						"anyOf": [
+							{
+								"$ref": "#/$defs/Quoted"
+							},
+							{
+								"type": "null"
+							}
+						],
+						"default": null
+					},
+					"reply_to": {
+						"type": "string"
+					},
+					"room": {
+						"type": "string"
+					},
+					"text": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"id",
+					"room",
+					"author",
+					"name",
+					"bot",
+					"text",
+					"at",
+					"edited",
+					"reply_to",
+					"files"
+				],
+				"title": "Said",
+				"type": "object"
+			},
+			"clairechan.hub_protocol.shell_tasks.File": {
+				"description": "A file a command's output goes to. ",
+				"properties": {
+					"path": {
+						"type": "string"
+					},
+					"skipped": {
+						"type": "integer"
+					},
+					"text": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"path",
+					"text",
+					"skipped"
+				],
+				"title": "File",
+				"type": "object"
+			},
+			"clairechan.hub_protocol.to_hub.Said": {
+				"description": "A text written between two tool calls. ",
+				"properties": {
+					"kind": {
+						"enum": [
+							"said"
+						]
+					},
+					"text": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"kind",
+					"text"
+				],
+				"title": "Said",
+				"type": "object"
 			}
 		},
 		"schema": {
 			"anyOf": [
 				{
-					"$ref": "#/$defs/SignInStatus"
+					"anyOf": [
+						{
+							"$ref": "#/$defs/Met"
+						},
+						{
+							"$ref": "#/$defs/Transcript"
+						},
+						{
+							"$ref": "#/$defs/Recorded"
+						}
+					],
+					"discriminator": {
+						"mapping": {
+							"met": "#/$defs/Met",
+							"recorded": "#/$defs/Recorded",
+							"transcript": "#/$defs/Transcript"
+						},
+						"propertyName": "kind"
+					}
 				},
 				{
-					"$ref": "#/$defs/Adopt"
-				},
-				{
-					"$ref": "#/$defs/Copy"
-				},
-				{
-					"$ref": "#/$defs/Uncopy"
-				},
-				{
-					"$ref": "#/$defs/Mirror"
-				},
-				{
-					"$ref": "#/$defs/Child"
-				},
-				{
-					"$ref": "#/$defs/Located"
-				},
-				{
-					"$ref": "#/$defs/Mcp"
-				},
-				{
-					"$ref": "#/$defs/Matrix"
-				},
-				{
-					"$ref": "#/$defs/Appearance"
-				},
-				{
-					"$ref": "#/$defs/Agents"
-				},
-				{
-					"$ref": "#/$defs/Accounts"
-				},
-				{
-					"$ref": "#/$defs/Focus"
-				},
-				{
-					"$ref": "#/$defs/Tell"
-				},
-				{
-					"$ref": "#/$defs/McpAnswer"
-				},
-				{
-					"$ref": "#/$defs/Tasks"
-				},
-				{
-					"$ref": "#/$defs/VideoPiece"
-				},
-				{
-					"$ref": "#/$defs/Transcribed"
-				},
-				{
-					"$ref": "#/$defs/Taken"
-				},
-				{
-					"$ref": "#/$defs/Untaken"
-				},
-				{
-					"$ref": "#/$defs/Tokens"
-				},
-				{
-					"$ref": "#/$defs/OwnSessions"
-				},
-				{
-					"$ref": "#/$defs/SessionSteps"
-				},
-				{
-					"$ref": "#/$defs/Event"
-				},
-				{
-					"$ref": "#/$defs/Printed"
+					"anyOf": [
+						{
+							"$ref": "#/$defs/SignInStatus"
+						},
+						{
+							"$ref": "#/$defs/Adopt"
+						},
+						{
+							"$ref": "#/$defs/Copy"
+						},
+						{
+							"$ref": "#/$defs/Uncopy"
+						},
+						{
+							"$ref": "#/$defs/Mirror"
+						},
+						{
+							"$ref": "#/$defs/Child"
+						},
+						{
+							"$ref": "#/$defs/Located"
+						},
+						{
+							"$ref": "#/$defs/Mcp"
+						},
+						{
+							"$ref": "#/$defs/Matrix"
+						},
+						{
+							"$ref": "#/$defs/Appearance"
+						},
+						{
+							"$ref": "#/$defs/Agents"
+						},
+						{
+							"$ref": "#/$defs/Accounts"
+						},
+						{
+							"$ref": "#/$defs/Focus"
+						},
+						{
+							"$ref": "#/$defs/Tell"
+						},
+						{
+							"$ref": "#/$defs/McpAnswer"
+						},
+						{
+							"$ref": "#/$defs/Tasks"
+						},
+						{
+							"$ref": "#/$defs/VideoPiece"
+						},
+						{
+							"$ref": "#/$defs/Transcribed"
+						},
+						{
+							"$ref": "#/$defs/Taken"
+						},
+						{
+							"$ref": "#/$defs/Untaken"
+						},
+						{
+							"$ref": "#/$defs/Tokens"
+						},
+						{
+							"$ref": "#/$defs/OwnSessions"
+						},
+						{
+							"$ref": "#/$defs/SessionSteps"
+						},
+						{
+							"$ref": "#/$defs/Event"
+						},
+						{
+							"$ref": "#/$defs/Branched"
+						},
+						{
+							"$ref": "#/$defs/Printed"
+						},
+						{
+							"$ref": "#/$defs/Browsed"
+						}
+					],
+					"discriminator": {
+						"mapping": {
+							"accounts": "#/$defs/Accounts",
+							"adopt": "#/$defs/Adopt",
+							"agents": "#/$defs/Agents",
+							"appearance": "#/$defs/Appearance",
+							"branched": "#/$defs/Branched",
+							"browsed": "#/$defs/Browsed",
+							"child": "#/$defs/Child",
+							"copy": "#/$defs/Copy",
+							"event": "#/$defs/Event",
+							"focus": "#/$defs/Focus",
+							"located": "#/$defs/Located",
+							"matrix": "#/$defs/Matrix",
+							"mcp": "#/$defs/Mcp",
+							"mcp_answer": "#/$defs/McpAnswer",
+							"mirror": "#/$defs/Mirror",
+							"own_sessions": "#/$defs/OwnSessions",
+							"session_steps": "#/$defs/SessionSteps",
+							"shell": "#/$defs/Printed",
+							"sign_in_status": "#/$defs/SignInStatus",
+							"taken": "#/$defs/Taken",
+							"tasks": "#/$defs/Tasks",
+							"tell": "#/$defs/Tell",
+							"tokens": "#/$defs/Tokens",
+							"transcribed": "#/$defs/Transcribed",
+							"uncopy": "#/$defs/Uncopy",
+							"untaken": "#/$defs/Untaken",
+							"video_piece": "#/$defs/VideoPiece"
+						},
+						"propertyName": "kind"
+					}
 				}
-			],
-			"discriminator": {
-				"mapping": {
-					"accounts": "#/$defs/Accounts",
-					"adopt": "#/$defs/Adopt",
-					"agents": "#/$defs/Agents",
-					"appearance": "#/$defs/Appearance",
-					"child": "#/$defs/Child",
-					"copy": "#/$defs/Copy",
-					"event": "#/$defs/Event",
-					"focus": "#/$defs/Focus",
-					"located": "#/$defs/Located",
-					"matrix": "#/$defs/Matrix",
-					"mcp": "#/$defs/Mcp",
-					"mcp_answer": "#/$defs/McpAnswer",
-					"mirror": "#/$defs/Mirror",
-					"own_sessions": "#/$defs/OwnSessions",
-					"session_steps": "#/$defs/SessionSteps",
-					"shell": "#/$defs/Printed",
-					"sign_in_status": "#/$defs/SignInStatus",
-					"taken": "#/$defs/Taken",
-					"tasks": "#/$defs/Tasks",
-					"tell": "#/$defs/Tell",
-					"tokens": "#/$defs/Tokens",
-					"transcribed": "#/$defs/Transcribed",
-					"uncopy": "#/$defs/Uncopy",
-					"untaken": "#/$defs/Untaken",
-					"video_piece": "#/$defs/VideoPiece"
-				},
-				"propertyName": "kind"
-			}
+			]
 		}
 	},
 	"to_runner": {
@@ -5300,6 +6003,106 @@
 					"conversation"
 				],
 				"title": "Background",
+				"type": "object"
+			},
+			"Branch": {
+				"description": "Cut the session of a conversation before the prompt `text`, which the hub sent it `at`: the files changed since are listed,\nand with `cut` a new session is made of what came before, `restore` putting those files back. ",
+				"properties": {
+					"account": {
+						"type": "string"
+					},
+					"at": {
+						"type": "number"
+					},
+					"conversation": {
+						"type": "string"
+					},
+					"cut": {
+						"default": false,
+						"type": "boolean"
+					},
+					"kind": {
+						"enum": [
+							"branch"
+						]
+					},
+					"request": {
+						"type": "string"
+					},
+					"restore": {
+						"default": false,
+						"type": "boolean"
+					},
+					"session": {
+						"type": "string"
+					},
+					"text": {
+						"type": "string"
+					},
+					"title": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"kind",
+					"conversation",
+					"request",
+					"session",
+					"account",
+					"title",
+					"text",
+					"at"
+				],
+				"title": "Branch",
+				"type": "object"
+			},
+			"Browse": {
+				"description": "The hub asks the PC. ",
+				"properties": {
+					"kind": {
+						"enum": [
+							"browse"
+						]
+					},
+					"request": {
+						"type": "string"
+					},
+					"what": {
+						"anyOf": [
+							{
+								"$ref": "#/$defs/ListRooms"
+							},
+							{
+								"$ref": "#/$defs/ReadRoom"
+							},
+							{
+								"$ref": "#/$defs/OpenFile"
+							},
+							{
+								"$ref": "#/$defs/ListMembers"
+							},
+							{
+								"$ref": "#/$defs/OpenAvatar"
+							}
+						],
+						"discriminator": {
+							"mapping": {
+								"list_members": "#/$defs/ListMembers",
+								"list_rooms": "#/$defs/ListRooms",
+								"open_avatar": "#/$defs/OpenAvatar",
+								"open_file": "#/$defs/OpenFile",
+								"read_room": "#/$defs/ReadRoom"
+							},
+							"propertyName": "type"
+						}
+					}
+				},
+				"required": [
+					"kind",
+					"request",
+					"what"
+				],
+				"title": "Browse",
 				"type": "object"
 			},
 			"Carried": {
@@ -5691,7 +6494,7 @@
 				"type": "object"
 			},
 			"Dropped": {
-				"description": "An item dropped into the hub's page, as a browser describes it: never with its path. ",
+				"description": "An item dropped into the hub's page, as a browser describes it: never with its path, `modified` in milliseconds since 1970. ",
 				"properties": {
 					"folder": {
 						"default": false,
@@ -5810,6 +6613,28 @@
 				"title": "Held",
 				"type": "object"
 			},
+			"KeptTranscripts": {
+				"description": "The files the hub has, each with when it changed: the PC sends the others, then those that change. ",
+				"properties": {
+					"kept": {
+						"additionalProperties": {
+							"type": "number"
+						},
+						"type": "object"
+					},
+					"kind": {
+						"enum": [
+							"transcripts"
+						]
+					}
+				},
+				"required": [
+					"kind",
+					"kept"
+				],
+				"title": "KeptTranscripts",
+				"type": "object"
+			},
 			"Limits": {
 				"description": "A client asks for the plan limits now, which each machine reads again and tells. ",
 				"properties": {
@@ -5823,6 +6648,40 @@
 					"kind"
 				],
 				"title": "Limits",
+				"type": "object"
+			},
+			"ListMembers": {
+				"description": "Who can read a channel or a private conversation. ",
+				"properties": {
+					"room": {
+						"type": "integer"
+					},
+					"type": {
+						"enum": [
+							"list_members"
+						]
+					}
+				},
+				"required": [
+					"type",
+					"room"
+				],
+				"title": "ListMembers",
+				"type": "object"
+			},
+			"ListRooms": {
+				"description": "The servers' channels and threads, with the private conversations when the PC shows them. ",
+				"properties": {
+					"type": {
+						"enum": [
+							"list_rooms"
+						]
+					}
+				},
+				"required": [
+					"type"
+				],
+				"title": "ListRooms",
 				"type": "object"
 			},
 			"Listed": {
@@ -6008,6 +6867,29 @@
 				"title": "McpCall",
 				"type": "object"
 			},
+			"Meet": {
+				"description": "A client has the PC transcribe a meeting, or stop when not `on`. ",
+				"properties": {
+					"kind": {
+						"enum": [
+							"meet"
+						]
+					},
+					"on": {
+						"type": "boolean"
+					},
+					"request": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"kind",
+					"request",
+					"on"
+				],
+				"title": "Meet",
+				"type": "object"
+			},
 			"Model": {
 				"description": "The user picked what the next turn runs with, `account` empty when left as it is, `release` once they hold it no more. ",
 				"properties": {
@@ -6051,6 +6933,46 @@
 				"title": "Model",
 				"type": "object"
 			},
+			"OpenAvatar": {
+				"properties": {
+					"type": {
+						"enum": [
+							"open_avatar"
+						]
+					},
+					"user": {
+						"type": "integer"
+					}
+				},
+				"required": [
+					"type",
+					"user"
+				],
+				"title": "OpenAvatar",
+				"type": "object"
+			},
+			"OpenFile": {
+				"properties": {
+					"file": {
+						"type": "integer"
+					},
+					"message": {
+						"type": "integer"
+					},
+					"type": {
+						"enum": [
+							"open_file"
+						]
+					}
+				},
+				"required": [
+					"type",
+					"message",
+					"file"
+				],
+				"title": "OpenFile",
+				"type": "object"
+			},
 			"Opened": {
 				"description": "The page shows the terminal at this size, and is told all it printed. ",
 				"properties": {
@@ -6079,7 +7001,7 @@
 				"type": "object"
 			},
 			"Picture": {
-				"description": "A picture pasted into a prompt: its media type, and its bytes in base64. ",
+				"description": "A picture pasted into a prompt, or linked by a reply from the file `path`: its media type, and its bytes in base64. ",
 				"properties": {
 					"data": {
 						"type": "string"
@@ -6167,6 +7089,10 @@
 						"default": 0,
 						"type": "integer"
 					},
+					"by_user": {
+						"default": false,
+						"type": "boolean"
+					},
 					"conversation": {
 						"type": "string"
 					},
@@ -6231,6 +7157,33 @@
 					"text"
 				],
 				"title": "Prompt",
+				"type": "object"
+			},
+			"ReadRoom": {
+				"description": "The last messages of a channel, or of every one without it, before the message `before` and holding `words` if any. ",
+				"properties": {
+					"before": {
+						"default": 0,
+						"type": "integer"
+					},
+					"room": {
+						"default": 0,
+						"type": "integer"
+					},
+					"type": {
+						"enum": [
+							"read_room"
+						]
+					},
+					"words": {
+						"default": "",
+						"type": "string"
+					}
+				},
+				"required": [
+					"type"
+				],
+				"title": "ReadRoom",
 				"type": "object"
 			},
 			"ReadSession": {
@@ -6690,6 +7643,12 @@
 					"$ref": "#/$defs/CopyWanted"
 				},
 				{
+					"$ref": "#/$defs/Wake"
+				},
+				{
+					"$ref": "#/$defs/Meet"
+				},
+				{
 					"$ref": "#/$defs/Carry"
 				},
 				{
@@ -6717,21 +7676,29 @@
 					"$ref": "#/$defs/Followed"
 				},
 				{
-					"$ref": "#/$defs/Wake"
-				},
-				{
 					"$ref": "#/$defs/Concluded"
 				},
 				{
-					"$ref": "#/$defs/ReadSession"
+					"$ref": "#/$defs/Branch"
 				},
 				{
 					"$ref": "#/$defs/Ask"
+				},
+				{
+					"$ref": "#/$defs/KeptTranscripts"
+				},
+				{
+					"$ref": "#/$defs/Browse"
+				},
+				{
+					"$ref": "#/$defs/ReadSession"
 				}
 			],
 			"discriminator": {
 				"mapping": {
 					"background": "#/$defs/Background",
+					"branch": "#/$defs/Branch",
+					"browse": "#/$defs/Browse",
 					"carried": "#/$defs/Carried",
 					"carry": "#/$defs/Carry",
 					"child_prompt": "#/$defs/ChildPrompt",
@@ -6751,6 +7718,7 @@
 					"matrix_set": "#/$defs/MatrixSet",
 					"mcp_answer": "#/$defs/McpAnswer",
 					"mcp_call": "#/$defs/McpCall",
+					"meet": "#/$defs/Meet",
 					"model": "#/$defs/Model",
 					"prefer": "#/$defs/Prefer",
 					"promote": "#/$defs/Promote",
@@ -6764,6 +7732,7 @@
 					"table_concluded": "#/$defs/Concluded",
 					"tasks": "#/$defs/Tasks",
 					"transcribe": "#/$defs/Transcribe",
+					"transcripts": "#/$defs/KeptTranscripts",
 					"uncopy": "#/$defs/Uncopy",
 					"unqueue": "#/$defs/Unqueue",
 					"verdict": "#/$defs/Verdict",

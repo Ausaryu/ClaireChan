@@ -49,12 +49,16 @@ def seat_of(hub: Hub, table: RoundTable, letter: str, voice: Voice, numbered: in
 	Raises:
 		ValueError: The machine has no such model, or there is no such effort.
 	"""
-	if voice.model not in (at_hand := models(hub, table.runner)):
-		raise ValueError(f"no model {voice.model} on {table.runner}, which has {', '.join(at_hand)}")
+	offered = hub.accounts.get(table.runner)
+	versions = offered.versions if offered else {}
+	full_ids = {f"claude-{alias}-{version.replace('.', '-')}": alias for alias, version in versions.items()}
+	model = full_ids.get(voice.model, voice.model)
+	if model not in (at_hand := models(hub, table.runner)):
+		raise ValueError(f"no model {model} on {table.runner}, which has {', '.join(at_hand)}")
 	if voice.effort not in EFFORTS:
 		raise ValueError(f"no effort {voice.effort}, but {', '.join(EFFORTS)}")
 	return Seat(
-		uuid.uuid4().hex[:8], letter, voice.name.strip(), voice.knows.strip(), voice.defends.strip(), voice.model, voice.effort,
+		uuid.uuid4().hex[:8], letter, voice.name.strip(), voice.knows.strip(), voice.defends.strip(), model, voice.effort,
 		numbered=numbered,
 	)
 

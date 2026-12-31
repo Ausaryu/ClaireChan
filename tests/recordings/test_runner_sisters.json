@@ -5,7 +5,7 @@
 	"test_a_runner_does_what_the_hub_asks_of_a_sister_session_and_makes_one_of_its_conversations": [
 		"file sessions/*: {jobId: str, pid: number, sessionId: str, status: str}",
 		"hub runner>hub accounts: {kind: str, names: [str]}",
-		"hub runner>hub adopt: {conversation: str, kind: str, title: str}",
+		"hub runner>hub adopt: {conversation: str, kind: str, runs: {autocompact: number, effort: str, model: str, reviewer: str}, title: str}",
 		"hub runner>hub child: {asked: null, conversation: str, cwd: str, effort: str, events: [], kind: str, model: str, session: str, start: number, state: str, title: str}",
 		"hub runner>hub event/failed: {conversation: str, event: {kind: str, text: str}, kind: str}",
 		"hub runner>hub event/session: {conversation: str, event: {account: str, kind: str, session: str}, kind: str}",
@@ -55,6 +55,7 @@
 		"sqlite table map_changes: CREATE TABLE map_changes (map TEXT NOT NULL, revision INTEGER NOT NULL, at REAL NOT NULL, device TEXT NOT NULL, changes TEXT NOT NULL, batch TEXT NOT NULL DEFAULT '', PRIMARY KEY (map, revision))",
 		"sqlite table map_starts: CREATE TABLE map_starts (map TEXT PRIMARY KEY, revision INTEGER NOT NULL, at REAL NOT NULL, ideas TEXT NOT NULL)",
 		"sqlite table maps: CREATE TABLE maps (id TEXT PRIMARY KEY, revision INTEGER NOT NULL, updated REAL NOT NULL, deleted REAL NOT NULL DEFAULT 0)",
+		"sqlite table meetings: CREATE TABLE meetings (id TEXT PRIMARY KEY, started REAL NOT NULL, data TEXT NOT NULL)",
 		"sqlite table messages: CREATE VIRTUAL TABLE messages USING fts5(body, tokenize='unicode61 remove_diacritics 2')",
 		"sqlite table messages_config: CREATE TABLE 'messages_config'(k PRIMARY KEY, v) WITHOUT ROWID",
 		"sqlite table messages_content: CREATE TABLE 'messages_content'(id INTEGER PRIMARY KEY, c0)",

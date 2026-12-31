@@ -124,9 +124,10 @@ export async function signOut() {
 }
 
 // A page that speaks another version than the hub reloads to get the hub's own, once the composer is empty, no title is
-// being edited, nothing is being dictated and no call goes on, so that nothing typed or said is lost
+// being edited, nothing is being dictated or recorded and no call goes on, so that nothing typed or said is lost
 export function reloadIfIdle() {
-	const busy = /** @type {HTMLTextAreaElement} */ ($("text")).value.trim() || state.attachments.length || state.calling || document.querySelector(".retitle");
+	const editing = /** @type {HTMLTextAreaElement} */ ($("text")).value.trim() || state.attachments.length || document.querySelector(".retitle");
+	const busy = editing || state.calling || state.recording;
 	if (state.outdated && !busy && !$("composer").classList.contains("dictating")) setTimeout(() => location.reload(), 500);
 }
 

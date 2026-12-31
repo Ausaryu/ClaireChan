@@ -175,6 +175,7 @@ def editing(chrome: Devtools, folder: Path, ideas: list[Idea], *, touch: bool = 
 	finally:
 		server.should_exit = True
 		running.join()
+		store.db.close()
 
 
 def test_ideas_without_a_title_are_placed_like_the_others(chrome: Devtools, tmp_path: Path) -> None:

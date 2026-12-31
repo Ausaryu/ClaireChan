@@ -60,6 +60,8 @@ class ToolEvent(HookEvent):
 class PreToolUse(ToolEvent, tag="PreToolUse"):
 	""" A tool call is about to run. """
 	tool_use_id: str = ""
+	prompt_id: str = ""
+	""" The prompt whose turn makes the call. """
 	agent_id: str = ""
 	""" The agent of the session that makes the call, empty for the session's own. """
 
@@ -253,14 +255,16 @@ def result_of(event: PostToolUse | PostToolUseFailure) -> Result | None:
 			return Result(use, failed=bool(refused), text=refused, images=images) if images or refused else None
 
 
-def tool_decision(decision: Literal["ask", "deny"], reason: str) -> bytes:
+def tool_decision(decision: Literal["ask", "deny"], reason: str, tool_input: dict[str, object] | None = None) -> bytes:
 	""" The reply to a `PreToolUse` hook that has Claude Code ask the user before the tool runs, or refuse it.
-	The model reads the reason of a refusal.
+	The model reads the reason of a refusal. The user reads that of a question only among the `tool_input` they are shown.
 
-	>>> tool_decision("ask", "Sends mail.")
-	b'{"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "ask", "permissionDecisionReason": "Sends mail."}}'
+	>>> json.loads(tool_decision("ask", "Sends mail.", {"to": "Ana"}))["hookSpecificOutput"]["updatedInput"]
+	{'reason': 'Sends mail.', 'to': 'Ana'}
 	"""
-	output = {"hookEventName": "PreToolUse", "permissionDecision": decision, "permissionDecisionReason": reason}
+	output: dict[str, object] = {"hookEventName": "PreToolUse", "permissionDecision": decision, "permissionDecisionReason": reason}
+	if tool_input is not None:
+		output["updatedInput"] = {"reason": reason, **tool_input}
 	return json.dumps({"hookSpecificOutput": output}).encode()
 
 

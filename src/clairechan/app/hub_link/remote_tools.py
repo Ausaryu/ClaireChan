@@ -18,11 +18,10 @@ class RemoteTools:
 	""" Answers the calls the hub hands the PC, each on a thread of its own, as an action may take a minute. """
 
 	def __init__(
-		self, tools: ActionServer, ask_first: Callable[[str, dict[str, object]], str | None], rules: Rules,
-		send: Callable[[to_hub.Frame], None],
+		self, tools: ActionServer, rules: Rules, send: Callable[[to_hub.Frame], None],
 	) -> None:
-		""" `ask_first` and `send` are called from those threads. """
-		self.tools, self.ask_first, self.rules, self.send = tools, ask_first, rules, send
+		""" `send` is called from those threads. """
+		self.tools, self.rules, self.send = tools, rules, send
 
 	def offered(self) -> list[dict[str, object]]:
 		""" The tools the other machines may call, without those that keep a conversation on the PC once it used them. """
@@ -41,8 +40,8 @@ class RemoteTools:
 	def hook_reply(self, payload: msgspec.Raw) -> bytes:
 		""" Has the session ask the user, on the device they use, before it acts in one of their applications. """
 		event = msgspec.json.decode(payload, type=hooks.PreToolUse)
-		reason = self.ask_first(event.tool_name, event.tool_input)
-		return hooks.tool_decision("ask", reason) if reason else b"null"
+		reason = self.tools.ask_first(event.tool_name, event.tool_input, event.prompt_id)
+		return hooks.tool_decision("ask", reason, event.tool_input) if reason else b"null"
 
 	def result(self, body: msgspec.Raw) -> bytes:
 		request = json.loads(bytes(body))

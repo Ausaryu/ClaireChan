@@ -20,6 +20,8 @@ NAMES: dict[str, str] = {
 	"\ue711": "window-close", "\ue962": "input-mouse", "\ue8c6": "edit-cut", "\ue8a5": "text-x-generic",
 	"\ue838": "folder-open", "\ue770": "computer", "\ue8b7": "folder", "\ue943": "system-run", "\ue968": "network-server",
 	"\ue762": "view-list", "\ue7ad": "view-refresh",
+	"\ue946": "dialog-information", "\ue823": "preferences-system-time", "\ue8d7": "security-high", "\ue74d": "user-trash",
+	"\ue70f": "document-edit", "\ue710": "list-add", "\ue7b3": "view-reveal", "\ue7ef": "system-run", "\ue902": "system-users",
 }
 """ The icon of the desktop that shows what each character of `Segoe MDL2 Assets` does. """
 

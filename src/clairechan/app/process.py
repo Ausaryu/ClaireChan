@@ -17,7 +17,6 @@ from logging.handlers import RotatingFileHandler
 import stouputils as stp
 from PySide6.QtCore import QCoreApplication, QFileSystemWatcher, QSocketNotifier, QTimer
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
-from stouputils.typing import JsonDict
 
 from clairechan import garbage, i18n, parts
 from clairechan.app import INSTANCE_NAME, hub_service, loop
@@ -37,7 +36,6 @@ from clairechan.conversations.copies import Rules
 from clairechan.conversations.registry import name
 from clairechan.engines.codex_process import account_list
 from clairechan.hub_protocol.settings import HubSettings, read_token
-from clairechan.i18n import tr
 from clairechan.launcher import READY
 from clairechan.link import PEER, to_face
 from clairechan.linux import muting
@@ -61,8 +59,6 @@ CRASH_MARKER: str = "=== start "
 """ Written to the crash file at each start, so that what follows the last one is what the last run left. """
 STARTUP_S: float = 60.0
 """ How long the session, Whisper and her face may take to start before the app reports them as failed. """
-ASK_FIRST_S: float = 4.0
-""" How long a tool call waits for her face to say whether the user must be asked first, within the 5 s its hook has. """
 SAVED_MS: int = 300
 """ Quiet time after the config file changed before it is read, as editors write it in several steps. """
 
@@ -96,22 +92,6 @@ def tell_ears_broken(problems: list[str]) -> None:
 
 def tell_speaking(vowels: Vowels) -> None:
 	PEER.send(to_face.Speaking(vowels=vowels))
-
-
-def ask_first(tool: str, tool_input: JsonDict) -> str | None:
-	""" Why the session must ask the user before one of her tools acts, which her face knows, None when it need not. """
-	# The tools of the hub's plugins that wait for the user's word, as a runner's sessions are asked by their relay
-	if tool.startswith("mcp__maps__confirm_"):
-		return tr("It acts in your name.", "Il agit en ton nom.")
-	if not tool.startswith("mcp__clairechan__"):
-		return None
-	try:
-		return PEER.ask(to_face.Reason(tool=tool, input=tool_input)).result(ASK_FIRST_S).reason
-	except (TimeoutError, ConnectionError):
-		return tr(
-			"Her face does not answer, so nothing says whether this tool is safe to use.",
-			"Son visage ne répond pas, rien ne dit si cet outil est sûr.",
-		)
 
 
 def engine(*, remote_control: bool) -> type[Session]:
@@ -176,6 +156,8 @@ def report_previous_crash() -> None:
 def quit_when_told(app: QCoreApplication) -> None:
 	""" Has the app quit on SIGTERM, as the end of the user's session sends, closing her sessions:
 	a Claude Code left alone exits by itself, and Remote Control then drops its session from claude.ai's list. """
+	if sys.platform == "win32":
+		return
 	# Qt's event loop runs no Python handler by itself: the signal wakes it through a socket
 	woken, waker = socket.socketpair()
 	for end in (woken, waker):
@@ -208,8 +190,7 @@ def run() -> None:
 
 	app = QCoreApplication(sys.argv)
 	i18n.read_english_dates()
-	if sys.platform != "win32":
-		quit_when_told(app)
+	quit_when_told(app)
 	garbage.collect_on_qt_thread()
 	# Her headless sessions' engines and the hub link run on it, to the end at quit
 	loop.loop()
@@ -225,8 +206,8 @@ def run() -> None:
 
 	face = Face()
 	sessions = engine(remote_control=config.remote_control)
-	hooks = parts.part("hook_server", HookServer)(ask_first, sessions)
 	tools = parts.part("action_server", ActionServer)(PEER)
+	hooks = parts.part("hook_server", HookServer)(tools.ask_first, sessions)
 	listener = parts.part("listener", Listener)(config)
 	style = config.voice_style if config.speaks else None
 	voice = parts.part("voice", Voice)(
@@ -237,9 +218,11 @@ def run() -> None:
 	rules = Rules(settings.own_remotes, settings.never_copied, settings.private_tools)
 	hub = parts.part("hub_link", link.HubLink)(token, settings.runners, rules) if settings.url and (token := read_token()) else None
 	if hub:
-		hub.remote_tools = RemoteTools(tools, ask_first, rules, hub.send)
+		hub.remote_tools = RemoteTools(tools, rules, hub.send)
 		hub.listener = listener
 	core = parts.part("core", Core)(face, hooks, tools, listener, voice, hub, sessions)
+	if hub:
+		hub.pool = core.pool
 
 	instance.newConnection.connect(partial(shut_down, core))
 	face.gave_up.connect(partial(app.exit, 1))

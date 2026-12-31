@@ -19,7 +19,7 @@ FLAGS: tuple[str, ...] = (
 	"--print", "--input-format", "--output-format", "--verbose", "--permission-prompt-tool", "--permission-mode", "--model",
 	"--mcp-config", "--allowedTools", "--settings", "--append-system-prompt", "--resume", "--session-id", "--add-dir",
 	"--effort", "--no-session-persistence", "--tools", "--setting-sources", "--system-prompt", "--fork-session", peers.REPLAY,
-	"--allow-account-switch", partial.FLAG,
+	"--allow-account-switch", partial.FLAG, "--strict-mcp-config", "--safe-mode", "--disable-slash-commands",
 )
 """ The options `claude` is started with, which its `--help` must still list. """
 OPTIONS: tuple[str, ...] = (
@@ -130,16 +130,16 @@ def prompt(text: str, images: Sequence[Image] = (), name: str = "") -> str:
 	return json.dumps({"type": "user", **named, "message": {"role": "user", "content": content}}) + "\n"
 
 
-def helper(system_prompt: str, model: str = "haiku") -> list[str]:
-	""" The arguments of a `claude` that only answers the prompts it reads, as `system_prompt` says, without tools, settings,
-	`CLAUDE.md` or a transcript kept: a translator that stays open, so a line does not wait the 4 s `claude` takes to start.
+def helper(system_prompt: str, model: str = "haiku", effort: str = "low", tool: str = "") -> list[str]:
+	""" The arguments of a `claude` that only answers the prompts it reads, as `system_prompt` says, without settings, `CLAUDE.md`,
+	a transcript kept or a tool but the one named: a translator stays open, so a line does not wait the 4 s `claude` takes to start.
 
 	>>> helper("Translate.")[:6]
 	['claude', '-p', '--input-format', 'stream-json', '--output-format', 'stream-json']
 	"""
 	return [
 		"claude", "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--model", model,
-		"--effort", "low", "--no-session-persistence", "--tools", "", "--setting-sources", "", "--system-prompt", system_prompt,
+		"--effort", effort, "--no-session-persistence", "--tools", tool, "--setting-sources", "", "--system-prompt", system_prompt,
 	]
 
 

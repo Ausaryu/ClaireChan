@@ -27,7 +27,7 @@ import clairechan.engines.codex_process as codex_module
 from clairechan.app.hub_link.link import HubLink
 from clairechan.app.hub_link.writing import SisterTexts
 from clairechan.app.sessions import cut, session as session_module
-from clairechan.app.sessions.mcp_server import ActionServer
+from clairechan.app.sessions.mcp_server import ACTING, ActionServer, text_result
 from clairechan.app.sessions.stream import UNANSWERED, StreamSession
 from clairechan.claude_code import hooks, stream
 from clairechan.config import Config
@@ -388,7 +388,7 @@ def codex(headless: Headless, monkeypatch: pytest.MonkeyPatch) -> Headless:
 	core = headless.core
 	core.tools = ActionServer(Link())
 	core.tools.core = core
-	names = ("compact", "context", "plan_usage", "model", "stop_all", "agent_progress")
+	names = ("compact", "context", "plan_usage", "model", "stop_all", "agent_progress", "press")
 	core.tools.offer({"main": [{"name": name} for name in names], "child": []})
 	core.pool.accounts.append(Account("plus", headless.seen.parent, engine="codex"))
 	headless.conversation.model = "gpt-6.3-astra"
@@ -431,6 +431,21 @@ def test_her_face_shows_what_codex_says_during_a_turn(codex: Headless) -> None:
 	assert codex.told().count("said Je regarde.") == 1
 
 
+def test_the_summaries_of_codex_reasoning_reach_the_hub_alone(codex: Headless) -> None:
+	codex.core.type("Hello")
+	eventually(lambda: "reply Codex: Hello" in codex.told(), "the reply")
+	thoughts = [line for line in codex.told() if line.startswith("thought")]
+	assert thoughts == ["thought **Reading the files**\n\n**Running the tests**"]
+	assert shown(codex) == ["Je regarde."]
+
+
+def test_each_answer_of_a_codex_turn_another_prompt_joined_is_shown(codex: Headless) -> None:
+	codex.core.type("first")
+	codex.core.type("second")
+	eventually(lambda: "reply Codex: second" in codex.told(), "the reply")
+	assert "said Codex: first" in codex.told()
+
+
 def test_a_background_model_change_and_stop_only_affect_the_caller(codex: Headless) -> None:
 	codex.core.type("work")
 	session = codex.session
@@ -464,6 +479,55 @@ def test_a_codex_sister_reports_its_tools_and_cumulative_usage(codex: Headless) 
 	assert (row.turns, row.peak_context, row.input, row.cache_read, row.output) == (2, 45, 16, 6, 4)
 	codex.core.on_happened(session, to_hub.Usage(model="gpt-6.2-sol", context=50, input=9))
 	assert {row.model: row.input for row in usage_log.for_hub()} == {child.model: 16, "gpt-6.2-sol": 9}
+
+
+@pytest.mark.parametrize(("allowed", "told"), [(True, "pressed"), (False, "The user refused it.")])
+def test_codex_acts_in_an_application_only_once_the_user_said_yes(
+	codex: Headless, monkeypatch: pytest.MonkeyPatch, *, allowed: bool, told: str,
+) -> None:
+	core = codex.core
+	assert core.tools
+	tasks: list[str] = []
+
+	def ask_first(_tool: str, _input: JsonDict, task: str) -> str:
+		tasks.append(task)
+		return "It sends."
+
+	def call(_name: str, _args: JsonDict) -> JsonDict:
+		return text_result("pressed")
+
+	monkeypatch.setattr(core.tools, "ask_first", ask_first)
+	monkeypatch.setattr(core.tools, "call", call)
+	core.type("work")
+	process = codex.session.process
+	assert isinstance(process, codex_module.CodexProcess)
+	eventually(lambda: process.turn, "the turn to run")
+
+	params: JsonDict = {"name": "press", "arguments": {"element": "4"}}
+	with ThreadPoolExecutor() as pool:
+		pressed = pool.submit(post, codex.session.tools_url, "tools/call", params)
+		eventually(lambda: core.permissions.open, "the user to be asked")
+		assert not pressed.done()
+		shown_request, = (message for message in codex.peer.sent if isinstance(message, to_face.Permission))
+		assert shown_request.input == {"reason": "It sends.", "element": "4"}
+		core.permissions.answer(shown_request.request, allowed=allowed)
+		assert wait_for(pressed)["result"]["content"][0]["text"] == told
+	assert tasks == ["tu1"]
+
+
+@pytest.mark.parametrize("name", ACTING)
+def test_a_claude_session_reaches_every_tool_that_acts(headless: Headless, monkeypatch: pytest.MonkeyPatch, name: str) -> None:
+	tools = ActionServer(Link())
+	tools.core = headless.core
+	tools.offer({"main": [{"name": name}], "child": []})
+
+	def call(name: str, _args: JsonDict) -> JsonDict:
+		return text_result(f"did {name}")
+
+	monkeypatch.setattr(tools, "call", call)
+	headless.core.tools = tools
+	headless.core.type("Hello")
+	assert session_call(headless.session, name) == f"did {name}"
 
 
 def test_codex_compacts_the_calling_thread_after_answering(codex: Headless) -> None:

@@ -4,11 +4,13 @@ import contextlib
 import functools
 import time
 from collections.abc import Callable, Iterator
+from dataclasses import dataclass
 
 from jeepney import DBusAddress, DBusErrorResponse
 from jeepney.io.blocking import DBusConnection, open_dbus_connection
 
-from clairechan.face.actions.desktop.approval import ELEMENTS, Element, RefusedError, usable
+from clairechan.face.actions.desktop import approval
+from clairechan.face.actions.desktop.approval import ELEMENTS, NUMBERS, RefusedError, allowed
 from clairechan.face.actions.desktop.consent import access
 from clairechan.i18n import tr
 from clairechan.linux.bus import ask, call
@@ -21,6 +23,8 @@ SHOWING: int = 1 << 25
 ANSWER_S: float = 2.0
 READ_S: float = 12.0
 """ How long a window is read, within the 30 s a tool call has. """
+SETTLE_S: float = 0.8
+""" How long a window has to show what an action started, before it is read again. """
 MAX_LINES: int = 600
 MAX_TEXT: int = 200
 ACTED_ON: frozenset[str] = frozenset({
@@ -33,6 +37,13 @@ BARE: int = 5
 """ Fewer elements than this in a window means its application keeps its content to itself. """
 type Node = tuple[str, str]
 """ An accessible: the connection of its application, and its path there. """
+
+
+# Classes
+@dataclass(frozen=True)
+class Element(approval.Element):
+	control: Node
+	window: Node
 
 
 # Functions
@@ -83,25 +94,25 @@ def name_of(connection: DBusConnection, node: Node) -> str:
 	return str(told[1]).strip()[:MAX_TEXT] if isinstance(told, tuple) else ""
 
 
-def windows(connection: DBusConnection) -> Iterator[tuple[str, Node, str, str]]:
-	""" Each window she may use: its number, where it is, its application and what she may do in it. """
+def windows(connection: DBusConnection) -> Iterator[tuple[str, Node, str]]:
+	""" Each window she may use: its number, where it is and its application. """
 	bus = DBusAddress("/org/freedesktop/DBus", "org.freedesktop.DBus", "org.freedesktop.DBus")
 	for application in children(connection, REGISTRY):
 		try:
 			(pid,) = call(connection, bus, "GetConnectionUnixProcessID", "s", application[0], wait_s=ANSWER_S)
 		except (TimeoutError, DBusErrorResponse):
 			continue
-		app, level = access(int(str(pid)))
-		if level:
+		app, open_to_her = access(int(str(pid)))
+		if open_to_her:
 			for place, window in enumerate(children(connection, application), 1):
-				yield f"{pid}{place:02d}", window, app, level
+				yield f"{pid}{place:02d}", window, app
 
 
 @answered
 def list_windows() -> str:
 	""" The windows the config lets her use. """
 	with accessible_bus() as connection:
-		lines = [f"{number}: {name_of(connection, window)} ({app}, {level})" for number, window, app, level in windows(connection)]
+		lines = [f"{number}: {name_of(connection, window)} ({app})" for number, window, app in windows(connection)]
 	return "\n".join(lines) or tr(
 		"No window of an application I may use is open.", "Aucune fenêtre d'une application que je peux utiliser n'est ouverte.",
 	)
@@ -117,24 +128,10 @@ def read_window(window: str) -> str:
 				"No such window is open, or the user did not open it to me: list them.",
 				"Aucune fenêtre de ce nom n'est ouverte, ou l'utilisateur ne me l'a pas ouverte : liste-les.",
 			))
-		_, node, app, level = found
-		return listing(connection, node, app, level)
-
-
-def listing(connection: DBusConnection, window: Node, app: str, level: str) -> str:
-	""" The window's title and its elements on screen, numbered for `press` and `fill`. """
-	ELEMENTS.clear()
-	lines = [f"{name_of(connection, window)} ({app}, {level})"]
-	deadline = time.monotonic() + READ_S
-	for node in on_screen(connection, window):
-		if len(ELEMENTS) == MAX_LINES or time.monotonic() > deadline:
-			lines.append(tr("And more, not listed.", "Et d'autres, non listés."))
-			break
-		if label := describe(connection, node):
-			number = str(len(ELEMENTS) + 1)
-			ELEMENTS[number] = Element(node, app, label)
-			lines.append(f"[{number}] {label}")
-	if len(ELEMENTS) < BARE:
+		_, node, app = found
+		numbered = number_elements(connection, node, app)
+		lines = [f"{name_of(connection, node)} ({app})", *listed(numbered)]
+	if len(numbered) < BARE:
 		lines.append(tr(
 			"It shows little: such an application may need the accessibility of the desktop on "
 			"(gsettings set org.gnome.desktop.interface toolkit-accessibility true), then to start again.",
@@ -142,6 +139,44 @@ def listing(connection: DBusConnection, window: Node, app: str, level: str) -> s
 			"(gsettings set org.gnome.desktop.interface toolkit-accessibility true), puis d'être relancée.",
 		))
 	return "\n".join(lines)
+
+
+def listed(numbered: dict[str, str]) -> list[str]:
+	return [f"[{number}] {label}" for number, label in numbered.items()]
+
+
+def number_elements(connection: DBusConnection, window: Node, app: str) -> dict[str, str]:
+	""" The label of each element the window shows, `MAX_LINES` at most, by its number, which `ELEMENTS` then knows it by.
+	An element keeps its number for as long as it reads the same. """
+	known: dict[tuple[Node, str], str] = {}
+	for number, element in list(ELEMENTS.items()):
+		if isinstance(element, Element) and element.window == window:
+			known[element.control, element.label] = number
+			del ELEMENTS[number]
+
+	numbered: dict[str, str] = {}
+	deadline = time.monotonic() + READ_S
+	for node in on_screen(connection, window):
+		if label := describe(connection, node):
+			number = known.pop((node, label), None) or str(next(NUMBERS))
+			ELEMENTS[number] = Element(node, app, label, window)
+			numbered[number] = label
+		if len(numbered) == MAX_LINES or time.monotonic() > deadline:
+			break
+	return numbered
+
+
+def changes(connection: DBusConnection, window: Node, app: str) -> str:
+	""" What an action changed in the window since it was last read. """
+	before = {number for number, element in ELEMENTS.items() if isinstance(element, Element) and element.window == window}
+	time.sleep(SETTLE_S)
+	after = number_elements(connection, window, app)
+	new = {number: label for number, label in after.items() if number not in before}
+	gone = len(before - after.keys())
+	if not new and not gone:
+		return tr("Nothing changed in the window so far.", "Rien n'a changé dans la fenêtre pour l'instant.")
+	heading = tr(f"New in the window, {gone} elements gone:", f"Nouveau dans la fenêtre, {gone} éléments partis :")
+	return "\n".join([heading, *listed(new)])
 
 
 def on_screen(connection: DBusConnection, node: Node) -> Iterator[Node]:
@@ -175,30 +210,26 @@ def describe(connection: DBusConnection, node: Node) -> str:
 	return f'{role} "{name}"' + (f' = "{text}"' if text else "")
 
 
-def node_of(found: Element) -> Node:
-	assert isinstance(found.control, tuple)
-	name, path = found.control
-	return str(name), str(path)
-
-
 @answered
 def press(element: str) -> str:
-	found = usable(element)
+	found = allowed(element, Element)
 	with accessible_bus() as connection:
-		if not on(connection, node_of(found), "DoAction", "org.a11y.atspi.Action", "i", 0):
+		if not on(connection, found.control, "DoAction", "org.a11y.atspi.Action", "i", 0):
 			raise RefusedError(tr(f"{found.label} does nothing when pressed.", f"{found.label} ne fait rien quand on appuie dessus."))
-	return tr(f"Pressed {found.label}.", f"J'ai appuyé sur {found.label}.")
+		done = tr(f"Pressed {found.label}.", f"J'ai appuyé sur {found.label}.")
+		return f"{done}\n{changes(connection, found.window, found.app)}"
 
 
 @answered
 def fill(element: str, text: str) -> str:
-	found = usable(element)
+	found = allowed(element, Element)
 	with accessible_bus() as connection:
 		try:
-			written = on(connection, node_of(found), "SetTextContents", "org.a11y.atspi.EditableText", "s", text)
+			written = on(connection, found.control, "SetTextContents", "org.a11y.atspi.EditableText", "s", text)
 		except DBusErrorResponse:
 			written = False
-	if not written:
-		raise RefusedError(tr(f"{found.label} takes no text.", f"{found.label} ne prend pas de texte."))
-	return tr(f"Wrote into {found.label}.", f"J'ai écrit dans {found.label}.")
+		if not written:
+			raise RefusedError(tr(f"{found.label} takes no text.", f"{found.label} ne prend pas de texte."))
+		done = tr(f"Wrote into {found.label}.", f"J'ai écrit dans {found.label}.")
+		return f"{done}\n{changes(connection, found.window, found.app)}"
 

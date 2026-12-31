@@ -1,33 +1,26 @@
-""" What she listed of a window, and whether the user lets her act on it, the same on Windows and on Linux. """
+""" What she listed of the windows, and whether the user lets her act on it, the same on Windows and on Linux. """
 # Imports
-import re
-import time
+import itertools
 from dataclasses import dataclass
 
 from clairechan.conversations.permission import ACTING_TOOLS
-from clairechan.face.actions.desktop.consent import APPROVAL_S, NEVER, level
+from clairechan.face.actions.desktop.consent import APPROVED, question, usable
 from clairechan.i18n import tr
 
 # Constants
 ELEMENTS: dict[str, Element] = {}
-""" What the last `read_window` listed, by the number it gave. """
-JUDGED: dict[str, Element | None] = {}
-""" What `permission` found under each number it judged, which `usable` must find again: another conversation reads a window and
-the numbers change meaning between the question and the action. """
-APPROVED: dict[str, float] = {}
-""" When the user's yes to acting in an application, by its program, runs out. """
-SENSITIVE: re.Pattern[str] = re.compile(
-	r"\b(?:send|submit|pay|buy|purchase|checkout|order|confirm|delete|remove|erase|publish|post|transfer|password|sign in|log in"
-	r"|envoyer|valider|payer|acheter|commander|confirmer|supprimer|effacer|publier|virement|mot de passe|connexion|se connecter)\b",
-	re.IGNORECASE,
-)
-""" Names of elements she asks about every time, whatever the application and the yes she already has. """
+""" What the last read of each window listed, by the number it gave. """
+NUMBERS: itertools.count[int] = itertools.count(1)
+""" Never gives a number twice: another conversation may read a window between the question and the action. """
+JUDGED: dict[str, tuple[str, str]] = {}
+""" The turn and the application of each element number or address `permission` judged, without which nothing is done. """
+FIREFOX: str = "firefox.exe"
 
 
 # Classes
 @dataclass(frozen=True)
 class Element:
-	""" Something `read_window` listed, which `press` and `fill` act on by its number. """
+	""" Something a window shows, which `press` and `fill` act on by its number. """
 	control: object
 	app: str
 	""" File name of its application's program, in lower case. """
@@ -40,36 +33,45 @@ class RefusedError(Exception):
 
 
 # Functions
-def permission(tool: str, tool_input: dict[str, object], name: str = "Claire") -> str | None:
-	""" Why the session must ask the user before this tool call: her first action in an application since the app started.
-	`name` is her name, which the reason starts with. """
+def permission(tool: str, tool_input: dict[str, object], task: str, name: str = "Claire") -> str | None:
+	""" Why the session must ask the user before this tool call: the first action of a turn in an application, or a sensitive one.
+
+	Args:
+		task: What names the turn, empty when nothing does, and the user is then asked each time.
+		name: Her name, which the reason starts with.
+	"""
 	if tool not in ACTING_TOOLS:
 		return None
-	number = str(tool_input.get("element"))
-	found = JUDGED[number] = ELEMENTS.get(number)
-
-	if not found:
+	if tool.endswith("open_page"):
+		target = label = str(tool_input.get("address"))
+		app = FIREFOX
+	elif found := ELEMENTS.get(target := str(tool_input.get("element"))):
+		app, label = found.app, found.label
+	else:
 		return None
-	if SENSITIVE.search(found.label):
-		return f"{name} acts on a sensitive element in {found.app}: {found.label}"
-	if APPROVED.get(found.app, 0.0) > time.monotonic():
-		return None
-	return f"{name} acts in {found.app} for the first time in {round(APPROVAL_S / 60)} min: {found.label}"
+
+	JUDGED[target] = task, app
+	return question(task, app, label, name)
 
 
-def usable(element: str) -> Element:
-	""" The element `read_window` listed under this number, once the user lets her act in its application. """
-	found = ELEMENTS.get(element)
-	if element in JUDGED and JUDGED.pop(element) is not found:
-		raise RefusedError(tr(
-			"Another window was read since I was allowed this: read the window again.",
-			"Une autre fenêtre a été lue depuis mon autorisation : relis la fenêtre.",
-		))
-	if not found:
+def approve(target: str, app: str) -> None:
+	""" Lets one action through on what `permission` judged, and records the yes that covers the rest of the turn. """
+	judged = JUDGED.pop(target, None)
+	if not judged or not usable(app):
+		raise RefusedError(tr(f"The user did not let me act in {app}.", f"L'utilisateur ne me laisse pas agir dans {app}."))
+	APPROVED.add(judged)
+
+
+def listed[E: Element](element: str, kind: type[E]) -> E:
+	""" What the last read of a window listed under this number, `kind` being the elements of this system. """
+	if not isinstance(found := ELEMENTS.get(element), kind):
 		raise RefusedError(tr("No element has this number: read the window again.", "Aucun élément n'a ce numéro, relis la fenêtre."))
-	if found.app in NEVER or level(found.app) != "act":
-		raise RefusedError(tr(f"The user lets me only read {found.app}.", f"L'utilisateur me laisse seulement lire {found.app}."))
-	if APPROVED.get(found.app, 0.0) <= time.monotonic():
-		APPROVED[found.app] = time.monotonic() + APPROVAL_S
+	return found
+
+
+def allowed[E: Element](element: str, kind: type[E]) -> E:
+	""" The element under this number, for a call `permission` judged and the user accepted if they had to. """
+	found = listed(element, kind)
+	approve(element, found.app)
 	return found
 

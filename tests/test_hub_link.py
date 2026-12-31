@@ -18,6 +18,7 @@ from hub_clients import copied, decoded
 from PySide6.QtCore import QObject
 from PySide6.QtWidgets import QApplication
 from stouputils.typing import JsonDict
+from test_runner import Hub as RunnerSocket
 from test_shell_tasks import launched, prompted, write
 from waiting import WAIT_S, eventually, eventually_async
 from websockets.exceptions import ConnectionClosedError
@@ -362,6 +363,10 @@ def test_a_sister_session_whose_process_ended_becomes_a_conversation_of_the_acco
 	transcript = tmp_path / "codex" / "pro" / "projects" / "p" / "s1.jsonl"
 	transcript.parent.mkdir(parents=True)
 	transcript.write_text("{}", encoding="utf-8")
+	job = background.job_file("ab12", {CONFIG_VAR: str(core.pool.find("pro").config)})
+	job.parent.mkdir(parents=True)
+	flags = ["--model", "claude-opus-4-1", "--effort", "max", "--settings", '{"autoCompactWindow": 400000}']
+	job.write_text(json.dumps({"respawnFlags": flags}), encoding="utf-8")
 	entry = {
 		"id": "child-ab12", "title": "Tests", "runner": "pc", "session": "s1", "cwd": "D:/dev", "child": "done", "model": "opus",
 		"effort": "max",
@@ -374,11 +379,12 @@ def test_a_sister_session_whose_process_ended_becomes_a_conversation_of_the_acco
 	hub.on_child(to_core.Child(id="ab12", name="", state="released", conversation="child-ab12"))
 	kept = Registry(tmp_path / "conversations.json", tmp_path / "session_id").get("child-ab12")
 	assert kept and (kept.title, kept.session, kept.account, kept.cwd) == ("Tests", "s1", "pro", "D:/dev")
-	assert (kept.model, kept.effort) == ("opus", "max")
+	assert (kept.model, kept.effort, kept.autocompact) == ("claude-opus-4-1", "max", 400_000)
 	# The sessions that write to it reach it with no prompt of the user first
 	assert kept.awaited and "child-ab12" in core.sessions
+	runs = {"model": "claude-opus-4-1", "effort": "max", "reviewer": "", "autocompact": 400_000}
 	assert sent[-2:] == [
-		{"kind": "adopt", "conversation": "child-ab12", "title": "Tests"},
+		{"kind": "adopt", "conversation": "child-ab12", "title": "Tests", "runs": runs},
 		{"kind": "event", "conversation": "child-ab12", "event": {"kind": "session", "session": "s1", "account": "pro"}},
 	]
 	assert not hub.child_sessions
@@ -460,7 +466,7 @@ def test_a_conversation_made_a_sister_session_then_given_back_is_the_same_conver
 	assert commands == ["rm", "--bg", "stop"]
 	back = core.registry.get("phone-1")
 	assert back and (back.title, back.session, back.account) == ("Tests", session, "pro")
-	assert sent[-2:] == [{"kind": "adopt", "conversation": "phone-1", "title": "Tests"}, on_pro]
+	assert [sent[-2][key] for key in ("kind", "conversation", "title")] == ["adopt", "phone-1", "Tests"] and sent[-1] == on_pro
 
 
 def test_a_phone_prompt_typed_with_the_paths_of_its_pictures_is_not_shown_twice(
@@ -935,6 +941,19 @@ def test_a_copy_s_piece_sent_as_the_hub_closes_the_connection_is_told_as_not_sen
 	link = HubLink("token", "wss://hub.test/ws/runner", local=tmp_path)
 	link.socket = ClosedHub()
 	assert not link.send_now(to_hub.Uncopy(conversation="c1"))
+
+
+def test_the_pc_answers_what_a_rewind_of_one_of_its_conversations_would_change(app: QApplication, tmp_path: Path) -> None:
+	link, sent = HubLink("token", "wss://hub.test/ws/runner", local=tmp_path), RunnerSocket()
+	link.socket, link.pool = sent, Pool([Account("first", tmp_path / "config")])
+	asked = {"kind": "branch", "conversation": "c1", "request": "4", "session": "s1", "account": "first", "title": "Site"}
+
+	async def ask() -> None:
+		await link.handle(decoded(asked | {"text": "Add a footer", "at": 1.0}))
+		await eventually_async(lambda: sent.sent, "the answer to reach the hub")
+
+	asyncio.run(ask())
+	assert sent.sent == [{"kind": "branched", "request": "4", "session": "", "exact": False, "files": [], "backup": "", "error": ""}]
 
 
 def test_a_child_session_full_of_pictures_reaches_the_hub_in_messages_it_accepts(

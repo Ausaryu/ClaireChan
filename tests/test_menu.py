@@ -1,21 +1,27 @@
 """ Where the tray menu opens, what a click on it does, and how it closes. """
 # Imports
 from dataclasses import replace
+from pathlib import Path
 
 import pytest
-from PySide6.QtCore import QEvent, QPoint, QRect, QSize, Qt
-from PySide6.QtGui import QCursor, QGuiApplication, QHelpEvent, QMouseEvent
+from PySide6.QtCore import QEvent, QPoint, QRect, QRectF, QSize, Qt
+from PySide6.QtGui import QColor, QCursor, QGuiApplication, QHelpEvent, QImage, QMouseEvent, QPainter
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QToolTip
+from PySide6.QtWidgets import QApplication, QSystemTrayIcon, QToolTip
 from waiting import eventually
 
+from clairechan import i18n
 from clairechan.claude_code import catalog
 from clairechan.config import Config
 from clairechan.face import menu as menu_module, tray as tray_module
+from clairechan.face.actions.discord.history import History, Recipient
+from clairechan.face.actions.discord.service import SERVICE, State
+from clairechan.face.effects import ACCENT
 from clairechan.face.menu import Menu
-from clairechan.face.menu.painting import MAX_OPTIONS, option_rects, slider_track
+from clairechan.face.menu.painting import MAX_OPTIONS, MUTED, option_rects, paint_icon, slider_track
 from clairechan.face.menu.rows import Checklist, Choice, Entry, KeyPicker, Row, Slider, Submenu, Switch
 from clairechan.face.tray import fresh
+from clairechan.face.tray.discord import DiscordRows
 from clairechan.voice.push_to_talk import KEYS_PER_SLOT
 
 
@@ -148,6 +154,20 @@ def test_a_shortcut_of_more_keys_than_the_relay_reads_is_refused_and_asked_for_a
 	menu.record_keys()
 	assert menu.recording is None and not menu.too_many
 	assert shortcuts == [tuple(range(0x41, 0x41 + KEYS_PER_SLOT))]
+
+
+@pytest.mark.parametrize("hovered", [False, True])
+def test_the_discord_logo_stays_black_under_the_cursor_as_its_brand_asks(app: QApplication, *, hovered: bool) -> None:
+	image = QImage(240, 240, QImage.Format.Format_ARGB32)
+	image.fill(Qt.GlobalColor.transparent)
+	painter = QPainter(image)
+	painter.scale(10, 10)
+	painter.setPen(ACCENT if hovered else MUTED)
+	paint_icon(painter, "discord.svg", QRectF(0, 0, 24, 24), 11)
+	painter.end()
+
+	# Its forehead, between the eyes
+	assert image.pixelColor(120, 100) == QColor(Qt.GlobalColor.black)
 
 
 def test_resting_on_a_submenu_row_opens_it_beside_the_menu_and_another_row_or_escape_closes_it(app: QApplication) -> None:
@@ -284,4 +304,77 @@ def test_the_menu_opens_on_the_settings_as_they_stand(app: QApplication, monkeyp
 	assert isinstance(aloud, Switch) and aloud.on
 	assert isinstance(style, Choice) and style.options[style.index] == "#2"
 	tray.menu.close()
+
+
+@pytest.mark.parametrize(("language", "title", "settings", "rows"), [
+	("en", "Discord integration", "Settings", [
+		"Turn on", "Private messages on the hub", "No token in CLAIRECHAN_DISCORD_TOKEN", "Voice transcription",
+		"Transcribe after the recording",
+	]),
+	("fr", "Intégration Discord", "Paramètres", [
+		"Activer", "Messages privés sur le hub", "Pas de jeton dans CLAIRECHAN_DISCORD_TOKEN", "Transcription vocale",
+		"Transcrire après l'enregistrement",
+	]),
+])
+def test_the_discord_menu_turns_the_bot_on_and_tells_its_state_in_the_language_heard(
+	app: QApplication, monkeypatch: pytest.MonkeyPatch, language: str, title: str, settings: str, rows: list[str],
+) -> None:
+	monkeypatch.setattr(tray_module, "starts_with_windows", lambda: False)
+	monkeypatch.setattr(tray_module, "voice_styles", list[tuple[int, str]])
+	monkeypatch.setattr(SERVICE, "state", State.NO_TOKEN)
+	tray = tray_module.Tray(Config.load())
+	saved: list[tuple[str, str]] = []
+
+	def save(key: str, value: str) -> None:
+		saved.append((key, value))
+
+	tray.setting_changed.connect(save)
+	monkeypatch.setattr(i18n, "heard", language)
+	tray.discord.show()
+
+	page = next(row for row, _ in tray.menu.rows if row.label == title)
+	assert isinstance(page, Submenu)
+	tray.menu.unfold(page)
+	inner, _ = (row for row, _ in tray.menu.chain()[-1].rows)
+	assert isinstance(inner, Submenu) and inner.label == settings
+	tray.menu.chain()[-1].unfold(inner)
+	shown = [row for row, _ in tray.menu.chain()[-1].rows]
+	assert [row.label for row in shown] == rows
+	assert {title, settings, *rows} <= set(tray.menu.hints)
+
+	for row in shown:
+		if isinstance(row, Switch):
+			row.toggled(not row.on)
+	assert saved == [
+		("discord", "true"), ("discord_hub_dms", "true"), ("discord_transcription", "true"), ("discord_transcribe_after", "true"),
+	]
+
+
+def test_the_recipients_of_the_bot_are_trusted_and_removed_from_the_menu(
+	app: QApplication, monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+) -> None:
+	history = History(tmp_path / "history.db")
+	history.allow(Recipient(2, "ada"))
+	history.allow(Recipient(3, "bob"))
+	monkeypatch.setattr(SERVICE, "kept", history)
+	monkeypatch.setattr(i18n, "heard", "en")
+	discord = DiscordRows(QSystemTrayIcon(), lambda _setting, _on: None, after=False, hub_dms=False)
+
+	def people() -> dict[str, list[Row]]:
+		assert discord.recipients.opening
+		discord.recipients.opening()
+		rows = [row for section in discord.recipients.sections for row in section]
+		return {row.label: [inner for section in row.sections for inner in section] for row in rows if isinstance(row, Submenu)}
+
+	trust, _ = people()["ada"]
+	assert isinstance(trust, Switch) and not trust.on
+	trust.toggled(not trust.on)
+	assert history.recipients() == [Recipient(2, "ada", trusted=True), Recipient(3, "bob")]
+
+	trust, remove = people()["ada"]
+	assert isinstance(trust, Switch) and trust.on
+	assert isinstance(remove, Entry)
+	remove.run()
+	assert list(people()) == ["bob"]
+	history.close()
 

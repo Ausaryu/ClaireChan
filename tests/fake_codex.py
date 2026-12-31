@@ -1,5 +1,6 @@
 """ Plays `codex app-server` for the tests: a thread, then turns answered "Codex: <prompt>", "push" asking to run a command,
-"work" beginning a text then running until it is interrupted, which drops the prompts that joined it, as Codex does.
+"first" answered in a turn the next prompt joins, and "work" beginning a text then running until it is interrupted,
+which drops the prompts that joined it, as Codex does.
 
 Each line it reads is echoed to the file given as its first argument, so that a test sees what the runner sent.
 """
@@ -60,7 +61,12 @@ def turn(number: object, start: TurnStart) -> None:
 		interrupted: dict[str, object] = {"id": "tu1", "status": "interrupted", "error": None, "items": []}
 		write({"method": "turn/completed", "params": {"threadId": THREAD, "turn": interrupted}})
 		return
+	summary = ["**Reading the files**", "**Running the tests**"]
+	write({"method": "item/completed", "params": {"item": {"type": "reasoning", "summary": [], "content": []}, **about}})
+	write({"method": "item/completed", "params": {"item": {"type": "reasoning", "summary": summary, "content": []}, **about}})
 	write({"method": "item/completed", "params": {"item": message("Je regarde.", "commentary"), "threadId": THREAD, "turnId": "tu1"}})
+	text = joined(text, begun)
+
 	if "push" in text:
 		write({"id": 100, "method": "item/commandExecution/requestApproval", "params": {"command": "git push", "threadId": THREAD}})
 		answer = read()
@@ -72,6 +78,18 @@ def turn(number: object, start: TurnStart) -> None:
 	write({"method": "thread/tokenUsage/updated", "params": {"threadId": THREAD, "turnId": "tu1", "tokenUsage": usage}})
 	final = {"id": "tu1", "status": "completed", "error": None, "items": [message(f"Codex: {text}", "final_answer")]}
 	write({"method": "turn/completed", "params": {"threadId": THREAD, "turn": final}})
+
+
+def joined(text: str, begun: dict[str, object]) -> str:
+	""" The prompt the turn ends on: after "first", which it answers, the one that joins it. """
+	if text != "first" or not (row := read()):
+		return text
+	start = msgspec.convert(row["params"], TurnStart)
+	answer = message("Codex: first\n<spoken-ja>はい</spoken-ja>", "final_answer")
+	write({"method": "item/completed", "params": {"item": answer}})
+	write({"id": row["id"], "result": begun})
+	write({"method": "item/started", "params": {"item": {"type": "userMessage", "clientId": start.name}}})
+	return start.input[0].text
 
 
 def main() -> None:

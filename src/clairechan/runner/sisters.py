@@ -18,7 +18,7 @@ from clairechan.conversations.accounts import Pool
 from clairechan.hub_protocol import receipts, sister_asks, sister_jobs, to_hub, to_runner
 from clairechan.hub_protocol.connection import images_of
 from clairechan.hub_protocol.events import with_pictures
-from clairechan.hub_protocol.sisters import CHILD_PREFIX, MADE_STATE, News, Teller, account_of, job_of, made
+from clairechan.hub_protocol.sisters import CHILD_PREFIX, MADE_STATE, News, Teller, account_of, flags_of, job_of, made
 from clairechan.i18n import tr
 from clairechan.paths import APP_DATA
 from clairechan.runner import shell_tasks
@@ -158,11 +158,11 @@ def ask(runner: Runner, message: Asked) -> None:
 
 async def on_message(runner: Runner, message: Asked) -> None:
 	""" Does what the hub asks, and tells it why when that fails, or that the sister session has the message it was sent. """
-	prompt, why = message.id if isinstance(message, to_runner.ChildPrompt) else "", ""
+	prompt, why, works = message.id if isinstance(message, to_runner.ChildPrompt) else "", "", False
 	try:
 		await carry_out(runner, message)
 	except sister_jobs.RefusedError as error:
-		why = str(error)
+		why, works = str(error), isinstance(error, sister_jobs.StillWorksError)
 	except Exception as error:
 		LOG.exception("The sister session of the conversation %s was not told", message.conversation[:8])
 		why = str(error) or type(error).__name__
@@ -170,7 +170,7 @@ async def on_message(runner: Runner, message: Asked) -> None:
 	if prompt:
 		await runner.send(receipts.Untaken(prompt=prompt, text=why) if why else receipts.Taken(prompts=[prompt]))
 	elif why:
-		await runner.send(to_hub.Event(conversation=message.conversation, event=to_hub.Failed(text=why)))
+		await runner.send(to_hub.Event(conversation=message.conversation, event=to_hub.Failed(text=why, works=works)))
 
 
 async def carry_out(runner: Runner, message: Asked) -> None:
@@ -195,10 +195,11 @@ async def carry_out(runner: Runner, message: Asked) -> None:
 	if isinstance(message, to_runner.ChildPrompt) and not account_of(conversation, runner.pool):
 		# Its job is gone, as a restart of the machine may leave it: it starts again on its session, then takes the message
 		await asyncio.to_thread(sister_jobs.start, entry, runner.pool, options)
-	account = account_of(conversation, runner.pool)
+	account, flags = account_of(conversation, runner.pool), flags_of(job_of(conversation), runner.pool)
 	await asyncio.to_thread(do, runner.pool, job_of(conversation), message)
 	if isinstance(message, to_runner.Promote):
-		await runner.send(to_hub.Adopt(conversation=conversation, title=entry.title))
+		runs = background.whole_choice(flags) if flags else msgspec.UNSET
+		await runner.send(to_hub.Adopt(conversation=conversation, title=entry.title, runs=runs))
 		await runner.send(to_hub.Event(conversation=conversation, event=to_hub.Session(session=entry.session, account=account)))
 
 

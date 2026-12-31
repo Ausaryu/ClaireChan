@@ -202,10 +202,22 @@ minecraft_packs = {}
 # A trusted project may run what its own settings hold, such as hooks, so list no folder where you unpack what others wrote.
 trusted_folders = []
 
-# Applications whose windows she may use, by the file name of their program: "read" to read them, "act" to also press buttons and fill fields.
-# She asks you the first time she acts in one, then again after 10 min, and every time for a button or field that sends, pays, deletes or logs in.
-# Say "tu peux agir dans Firefox" to let her act for 10 min in a program set to "read". Terminals stay closed to her, whatever this says.
-# She never presses a key nor moves the mouse. In VS Code, Discord, Edge, or a field of Firefox, an action brings the window to the front,
+# Your own Discord bot, which keeps the history of its servers on this PC and gives your sessions tools to read, search and write there.
+# Its token goes in the CLAIRECHAN_DISCORD_TOKEN environment variable, never here: docs/configuration.md says how to create it.
+discord = false
+
+# Tools to have that bot join a voice channel, record who speaks and post the text in its chat, once you agree each time. While it records,
+# Whisper writes the text as people speak, or only once the recording ended with `discord_transcribe_after`, which leaves the PC to a game.
+discord_transcription = false
+discord_transcribe_after = false
+
+# Whether the hub's Discord page shows the bot's private messages with its allowed recipients too, to every device paired with the hub.
+discord_hub_dms = false
+
+# Applications whose windows she may use, by the file name of their program, "read" and "act" meaning the same: she reads them freely, and asks
+# you before she presses a button, fills a field or opens a page. Your yes lasts for the turn of the conversation that asks, in that application,
+# but she asks every time for a button or field that sends, pays, deletes or logs in. Terminals stay closed to her, whatever this says.
+# She never presses a key nor moves the mouse. In VS Code, Discord or Edge, an action brings the window to the front,
 # so she waits until you leave keyboard and mouse alone for 3 s in one of these applications, never a game, with nothing full screen,
 # then gives you your window back.
 apps = { "firefox.exe" = "read", "Code.exe" = "read", "Discord.exe" = "read" }

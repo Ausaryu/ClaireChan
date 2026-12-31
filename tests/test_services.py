@@ -221,7 +221,6 @@ def test_a_message_is_typed_into_a_sister_session_s_prompt_box_and_never_into_a_
 ) -> None:
 	opened: list[FakeTerminal] = []
 	followed: list[str] = []
-	refused: list[str] = []
 	lowered: list[str] = []
 
 	class Process:
@@ -252,28 +251,28 @@ def test_a_message_is_typed_into_a_sister_session_s_prompt_box_and_never_into_a_
 		return claude
 	def follow(_self: object, _child_id: str, name: str, **_options: object) -> None:
 		followed.append(name)
-	def note(child_id: str, _why: str) -> None:
-		refused.append(child_id)
+	def note(told: object) -> None:
+		answers.append(told)
 
 	monkeypatch.setattr(background, "run", claude_agents(active, [{"id": "ef56", "name": "MGS", "state": "failed"}]))
 	monkeypatch.setattr(asked.psutil, "process_iter", process_iter)
 	monkeypatch.setattr(attached, "spawn", spawn)
 	watched = children.Children()
 	monkeypatch.setattr(children.Children, "follow", follow)
-	watched.refused.connect(note)
+	answers: list[object] = []
+	watched.changed.connect(note)
 
 	asked.do(watched, to_face.TellChild(id="ab12", text="Continue.\nMerci"))
 	asked.do(watched, to_face.TellChild(id="cd34", text="Oui"))
 	assert [claude.sent for claude in opened] == [["Continue.\nMerci"]]
-	assert (followed, refused) == (["Rêve"], ["child-cd34"])
+	[refused] = answers
+	assert isinstance(refused, to_core.ChildRefused) and (followed, refused.conversation) == (["Rêve"], "child-cd34")
 
 	# One that names the message on the hub is answered for it
-	answers: list[object] = []
-	watched.changed.connect(answers.append)
 	asked.do(watched, to_face.TellChild(id="ef56", text="Continue.", prompt="p1"))
 	asked.do(watched, to_face.TellChild(id="cd34", text="Oui", prompt="p2"))
 	assert (followed, lowered) == (["Rêve", "MGS"], ["D:/projects/x/ef56-0000.jsonl"])
-	assert [type(answer) for answer in answers] == [Taken, Untaken] and refused == ["child-cd34"]
+	assert [type(answer) for answer in answers[1:]] == [Taken, Untaken]
 
 
 def test_the_agent_progress_tells_what_a_running_agent_and_a_finished_one_did(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -366,7 +365,8 @@ def test_a_child_session_is_reported_finished_once_idle_after_working_and_its_us
 	monkeypatch.setattr(transcripts, "PROJECTS", tmp_path)
 	monkeypatch.setattr(agents, "USAGE_LOG", tmp_path / "usage.jsonl")
 	usage = {"input_tokens": 10, "cache_read_input_tokens": 1_000_000, "cache_creation_input_tokens": 0, "output_tokens": 3000}
-	brief = {"type": "user", "cwd": "D:/dev/site", "message": {"content": "Range la mémoire."}}
+	stamp = "2026-10-18T21:00:00+00:00"
+	brief = {"type": "user", "timestamp": stamp, "cwd": "D:/dev/site", "message": {"content": "Range la mémoire."}}
 	content = [{"type": "text", "text": "Trois notes fusionnées."}]
 	reply = {"type": "assistant", "message": {"id": "m1", "model": "claude-fable-5-2", "usage": usage, "content": content}}
 	(tmp_path / "project").mkdir()
@@ -392,7 +392,8 @@ def test_a_child_session_tells_only_the_steps_its_transcript_gained_since_the_la
 	tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
 	transcript = tmp_path / "project" / "ab12-cd34.jsonl"
-	brief = {"type": "user", "cwd": "D:/dev/site", "message": {"content": "Lance les tests."}}
+	stamp = "2026-10-18T21:00:00+00:00"
+	brief = {"type": "user", "timestamp": stamp, "cwd": "D:/dev/site", "message": {"content": "Lance les tests."}}
 	said = {"type": "assistant", "message": {"content": [{"type": "text", "text": "Je lance."}]}}
 	command = {"command": "pytest " + "x" * 400}
 	tool = {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Bash", "input": command}]}}
@@ -556,7 +557,8 @@ def test_a_quiet_child_that_ended_while_the_app_was_closed_is_marked_done_with_i
 ) -> None:
 	waiting = tmp_path / "children.json"
 	waiting.write_text(json.dumps({"915e": {"name": "ComfyUI", "quiet": True}, "ab12": "Reticle"}), encoding="utf-8")
-	brief = {"type": "user", "cwd": "D:/ComfyUI", "message": {"content": "Fais le point."}}
+	stamp = "2026-10-18T21:00:00+00:00"
+	brief = {"type": "user", "timestamp": stamp, "cwd": "D:/ComfyUI", "message": {"content": "Fais le point."}}
 	reply = {"type": "assistant", "message": {"content": [{"type": "text", "text": "Rapport écrit."}]}}
 	(tmp_path / "project").mkdir()
 	(tmp_path / "project" / "915e-0000.jsonl").write_text(f"{json.dumps(brief)}\n{json.dumps(reply)}\n", encoding="utf-8")

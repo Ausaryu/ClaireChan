@@ -19,6 +19,7 @@ import clairechan.config
 from clairechan.claude_code import panels
 from clairechan.config import DEFAULTS, Config
 from clairechan.face import avatar, sounds, turn
+from clairechan.face.actions.discord.forum import posts, settings
 from clairechan.face.assistant import Assistant
 from clairechan.face.avatar import pill
 from clairechan.face.permission import asker as asker_module
@@ -35,11 +36,19 @@ NUMBERS = itertools.count(1)
 @pytest.fixture(autouse=True)
 def overlay_settings(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
 	""" Her place on screen kept in a file of the test: in the user's registry, a test resizing her would move her real place. """
-	def settings(_organization: str, application: str) -> QSettings:
+	def in_file(_organization: str, application: str) -> QSettings:
 		return QSettings(str(tmp_path / f"{application}.ini"), QSettings.Format.IniFormat)
 
-	monkeypatch.setattr(avatar, "QSettings", settings)
-	monkeypatch.setattr(pill, "QSettings", settings)
+	monkeypatch.setattr(avatar, "QSettings", in_file)
+	monkeypatch.setattr(pill, "QSettings", in_file)
+
+
+@pytest.fixture(autouse=True)
+def own_forums(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+	""" No test answers in the user's Discord forums, nor changes how she does. """
+	monkeypatch.setattr(settings, "FILE", tmp_path / "discord" / "forums.json")
+	monkeypatch.setattr(settings, "PROMPT", tmp_path / "discord" / "forum_prompt.txt")
+	monkeypatch.setattr(posts, "FILE", tmp_path / "discord" / "posts.json")
 
 
 @pytest.fixture(autouse=True)

@@ -13,6 +13,7 @@ from starlette.requests import HTTPConnection
 from clairechan.conversations.registry import title_of
 from clairechan.hub import (
 	accounts,
+	becoming,
 	children,
 	deliveries,
 	live_view,
@@ -27,10 +28,11 @@ from clairechan.hub import (
 	to_client,
 	voice,
 )
+from clairechan.hub.meetings import from_pc
 from clairechan.hub.round_table import binned, course
 from clairechan.hub.store import Conversation, Device
 from clairechan.hub.waking import wake_late
-from clairechan.hub_protocol import SUBPROTOCOL, receipts, shell_asks, sisters, to_hub, to_runner
+from clairechan.hub_protocol import SUBPROTOCOL, receipts, shell_asks, sisters, to_hub, to_runner, transcriptions
 
 if TYPE_CHECKING:
 	from clairechan.hub.server import Hub
@@ -59,6 +61,7 @@ async def serve(hub: Hub, socket: WebSocket, name: str) -> None:
 		await hub.writing.connected(name)
 		await hub.copying.connected(name)
 		await wake_late(hub, name)
+		await from_pc.connected(hub.meetings, name)
 		await binned.forget_old(hub)
 		await hub.broadcast(to_client.Runners(runners=sorted(hub.runners)))
 		if name not in hub.arriving:
@@ -87,6 +90,8 @@ async def serve(hub: Hub, socket: WebSocket, name: str) -> None:
 
 async def on_message(hub: Hub, name: str, message: to_hub.Frame) -> None:
 	match message:
+		case to_hub.Event(conversation=conversation, event=to_hub.Failed(works=True)) if await becoming.still_works(hub, conversation):
+			pass
 		case to_hub.Event(conversation=conversation, event=event):
 			await on_event(hub, name, conversation, event)
 		case receipts.Taken():
@@ -95,15 +100,17 @@ async def on_message(hub: Hub, name: str, message: to_hub.Frame) -> None:
 		case receipts.Untaken():
 			await deliveries.on_untaken(hub, message)
 		case to_hub.Adopt():
-			await adopt(hub, name, message)
+			await children.adopt(hub, name, message)
 		case to_runner.Copy():
 			await hub.copying.on_copy(name, message)
 		case to_hub.Uncopy():
 			await hub.copying.on_uncopy(name, message)
 		case to_hub.Mirror():
 			await hub.copying.on_mirror(name, message)
-		case to_hub.Tasks(request=request) | to_hub.Transcribed(request=request) | to_hub.SessionSteps(request=request):
-			if (waiting := hub.asked.get(request)) and not waiting.done():
+		case (
+			to_hub.Tasks() | to_hub.Transcribed() | to_hub.SessionSteps() | to_hub.Branched() | to_hub.Browsed()
+		):
+			if (waiting := hub.asked.get(message.request)) and not waiting.done():
 				waiting.set_result(message)
 		case to_hub.VideoPiece(request=request):
 			if pieces := hub.videos.get(request):
@@ -131,6 +138,8 @@ async def on_message(hub: Hub, name: str, message: to_hub.Frame) -> None:
 				await focus(hub, conversation)
 		case to_hub.Mcp() | to_runner.McpAnswer():
 			await mcp.on_message(hub, name, message)
+		case transcriptions.Transcript() | transcriptions.Recorded() | transcriptions.Met():
+			await from_pc.on_message(hub.meetings, name, message)
 		case _:
 			assert_never(message)
 
@@ -199,7 +208,7 @@ async def on_event(hub: Hub, runner: str, conversation_id: str, event: to_hub.Ev
 		case to_hub.Result(images=images):
 			fields["images"] = hub.store.keep_pictures(images)
 		case to_hub.Reply(images=links) if links:
-			fields = replies.keep(hub.store, event)
+			fields = replies.keep_reply(hub.store, event)
 		case (
 			to_hub.Prompt() | to_hub.Said() | to_hub.Tool() | to_hub.Asked() | to_hub.Answered() | to_hub.Expired() | to_hub.Place()
 			| to_hub.Thought() | to_hub.Reply() | to_hub.Failed() | to_hub.Died()
@@ -221,6 +230,7 @@ async def on_event(hub: Hub, runner: str, conversation_id: str, event: to_hub.Ev
 			hub.notifications.on_asked(conversation.id, tool, detail)
 		case _:
 			pass
+	hub.titles.on_step(conversation, kind)
 	await hub.glance.on_event(conversation, event)
 	await live_view.on_steps(hub, conversation.id, [{"kind": kind} | told])
 	await queues.follow_turn(hub, conversation.id, kind, runner, str(fields.get("text", "")))
@@ -249,24 +259,6 @@ async def on_prompt(hub: Hub, runner: str, conversation: Conversation, event: to
 		conversation.title = conversation.title or title_of(event.text)
 	hub.store.save(conversation)
 	await hub.broadcast(to_client.changed(conversation))
-
-
-async def adopt(hub: Hub, runner: str, message: to_hub.Adopt) -> None:
-	""" A conversation a runner started by itself, such as one the PC app's voice talks to: the hub lists it as held there.
-	A sister session it made one of its conversations is one from then on, and compacts at the window it had. """
-	existing = hub.store.conversation(message.conversation)
-	title = message.title.strip()
-	if existing and not existing.child and (not title or existing.title == title):
-		return
-	conversation = existing or Conversation(message.conversation, runner=runner, updated=time.time())
-	conversation.title = title or conversation.title
-	if conversation.child:
-		known = hub.contexts.get(conversation.id)
-		conversation.child, conversation.updated, conversation.autocompact = "", time.time(), known.window if known else 0
-	hub.store.save(conversation)
-	await hub.broadcast(to_client.changed(conversation))
-	await children.once_released(hub, conversation)
-	await children.changed(hub, conversation.id)
 
 
 async def left(hub: Hub, name: str, socket: WebSocket) -> None:

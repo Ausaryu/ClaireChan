@@ -1,7 +1,5 @@
 """ What a runner tells the hub, `clairechan-runner` or the PC app's core as one: the conversations it holds and what they do.
-
-One frozen `Struct` per message, tagged with its `kind`, as is what an `event` carries. The hub decodes a frame once.
-"""
+One frozen `Struct` per message, tagged with its `kind`, as is what an `event` carries. The hub decodes a frame once. """
 # Imports
 from typing import dataclass_transform
 
@@ -9,6 +7,9 @@ import msgspec
 
 from clairechan.conversations.permission import Detail
 from clairechan.conversations.usage_log import Agent
+from clairechan.hub_protocol.adopt import Adopt
+from clairechan.hub_protocol.branch import Branched
+from clairechan.hub_protocol.discord import Browsed
 from clairechan.hub_protocol.logins import Accounts, SignInStatus
 from clairechan.hub_protocol.matrix_tree import Theme
 from clairechan.hub_protocol.overview import OwnSessions, SessionSteps
@@ -17,6 +18,7 @@ from clairechan.hub_protocol.shell_asks import Printed
 from clairechan.hub_protocol.shell_tasks import Live, Tasks
 from clairechan.hub_protocol.spent import Tokens
 from clairechan.hub_protocol.to_runner import Copy, McpAnswer, McpServer, Picture
+from clairechan.hub_protocol.transcriptions import FromPc
 from clairechan.hub_protocol.writing import Writing
 
 
@@ -30,12 +32,6 @@ class ToHub(msgspec.Struct, frozen=True, tag_field="kind"):
 @dataclass_transform(frozen_default=True)
 class Happened(msgspec.Struct, frozen=True, tag_field="kind"):
 	""" What happened in a conversation the runner holds: one subclass for each `kind` of event. """
-
-
-class Adopt(ToHub, tag="adopt"):
-	""" The runner holds a conversation it started by itself, such as one the PC app's voice talks to. """
-	conversation: str
-	title: str = ""
 
 
 class Transcribed(ToHub, tag="transcribed"):
@@ -271,6 +267,8 @@ class Failed(Happened, tag="failed", omit_defaults=True):
 	text: str
 	retry_at: int = 0
 	""" Unix seconds when the plan's limit that ended it resets, 0 when it failed for another reason. """
+	works: bool = False
+	""" Whether a sister session did not become a conversation only because it still works, or a command it left in the background. """
 
 
 class Died(Happened, tag="died"):
@@ -288,7 +286,8 @@ Events = (
 )
 """ Every event an agent tells, which its runner passes on. """
 Frame = (
-	Message | McpAnswer | Tasks | VideoPiece | Transcribed | Taken | Untaken | Tokens | OwnSessions | SessionSteps | Event | Printed
+	Message | McpAnswer | Tasks | VideoPiece | Transcribed | Taken | Untaken | Tokens | OwnSessions | SessionSteps | Event
+	| Branched | Printed | FromPc | Browsed
 )
 """ Everything a runner sends, the `mcp_answer` being the PC's to a call of another machine. """
 DECODER: msgspec.json.Decoder[Frame] = msgspec.json.Decoder(Frame)

@@ -55,6 +55,7 @@ COUNTED: re.Pattern[str] = re.compile(r"^\S \S.* \((?:.* )?[\u2191\u2193] (\d\S*
 """ The line over the prompt box during a turn, once its first token came. """
 COMMAND_ROWS: int = 40
 """ The most rows of the screen told of a command. """
+UNKNOWN: re.Pattern[str] = re.compile(r"Unknown command: (/[\w:-]+)")
 NAME: str = "ClaireChan"
 """ Her sessions' name in the Code list of Claude's apps, followed by the conversation's title when it has one. """
 
@@ -135,6 +136,15 @@ def outcome(screen: str) -> str:
 	*_, top, _under = (number for number, line in enumerate(lines) if line.startswith(RULE))
 	typed = max((number for number, line in enumerate(lines[:top]) if line.startswith((PROMPT, ">"))), default=-1)
 	return bottom("\n".join(lines[typed + 1:top]), COMMAND_ROWS)
+
+
+def refuses(screen: str, text: str) -> bool:
+	""" Whether the screen tells that the command a text starts with does not exist, in which case Claude Code dropped that text.
+
+	>>> [refuses("  Unknown command: /site\\n  Args from unknown skill: is down", text) for text in ("/site is down", "/si")]
+	[True, False]
+	"""
+	return text.split()[0] in UNKNOWN.findall(screen)
 
 
 def takes_input(screen: str) -> bool:

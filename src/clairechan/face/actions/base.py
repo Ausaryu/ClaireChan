@@ -20,7 +20,7 @@ CORE_WAIT_S: float = 10.0
 # Classes
 @dataclass(frozen=True)
 class Parameter:
-	""" An argument of an action, as the session reads it in the tool's schema. The action gets it as text, JSON for an array. """
+	""" An argument of an action, as the session reads it in the tool's schema. Its action gets text, JSON for an array or object. """
 	description: str
 	kind: str = "string"
 	""" Its JSON type. """

@@ -25,6 +25,7 @@ https://github.com/user-attachments/assets/eaba605c-bd97-4913-b3fb-a5d0db937cdc
 - [Conversations and accounts](docs/accounts.md): conversations side by side, and several Claude accounts, Codex or an OpenAI-compatible API.
 - [The hub and the phone](docs/hub.md): the web app, a hub on a server, runners on WSL or Linux, and `claire` in a terminal.
 - [Configuration](docs/configuration.md): the setup, GPU or CPU, Remote Control, updates, her own code, characters and skins.
+- [Your Discord bot](docs/configuration.md#your-discord-bot): step by step, a bot of your own by which she reads your servers and writes for you.
 - [Development](docs/development.md): where to start on her code, and how this video is made.
 
 ## 🔧 Installation
@@ -43,7 +44,7 @@ For your phone, run `uv run clairechan-setup --mode both`, then scan the QR code
 
 ## License
 
-The code and the character, the images of Claire included, are under the [MIT license](LICENSE).
+The code and the character, the images of Claire included, are under the [MIT license](LICENSE). The Discord logo is a trademark of Discord Inc. and is not part of it.
 
 Its dependencies, installed unmodified, keep their own licences, mostly MIT, BSD or Apache-2.0. The others are weak copyleft, which applies to their own code only:
 PySide6 (LGPL-3.0), and in the PC app pyte (LGPL-3.0) and py7zr (LGPL-2.1 or later); in the hub, pywebpush and its py-vapid (MPL-2.0, copyleft per file).

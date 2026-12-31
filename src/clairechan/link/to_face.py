@@ -6,6 +6,7 @@ import msgspec
 from stouputils.typing import JsonDict
 
 from clairechan.claude_code.hooks import Event
+from clairechan.hub_protocol.discord import ListMembers, ListRooms, OpenAvatar, OpenFile, ReadRoom
 from clairechan.hub_protocol.to_runner import Listed
 from clairechan.link import Reply
 
@@ -206,6 +207,10 @@ class Reason(ToFace, tag="reason"):
 	""" Her tool is about to act: the reply says why the session must ask the user first. """
 	tool: str
 	input: JsonDict
+	task: str = ""
+	""" The turn that calls it, which the user's yes to an application lasts for, empty when unknown. """
+	by_user: bool = False
+	""" Whether the user asked for this turn, in which nothing of Discord was read. """
 	ask: int = 0
 
 
@@ -241,6 +246,12 @@ class RestartWanted(ToFace, tag="restart_wanted"):
 	""" A change needs her session started again, which waits for it to run nothing. """
 
 
+class Browse(ToFace, tag="browse"):
+	""" The hub's page reads what the Discord bot keeps, which her face answers as JSON. """
+	what: ListRooms | ReadRoom | OpenFile | ListMembers | OpenAvatar
+	ask: int = 0
+
+
 class Servers(ToFace, tag="servers"):
 	""" The MCP servers of the user, with their tools as far as they are known, and the rules that deny those switched off. """
 	servers: dict[str, list[str]]
@@ -257,7 +268,7 @@ Message = (
 	Welcome | TellChild | Hook | Permission | Settled | PermissionExpired | Background | Focus | AccountSwitched | Woke | Held
 	| Released | Unheard | Typing | Cancelled | Dictated | Heard | Answered | Replied | EarsBroken | ModuleProblems | Speaking | Tool
 	| Reason | SetAside | Stopped | SessionLost | SessionStuck | ClaudeCodeBroke | HubOutdated | RestartWanted | Servers | Quitting
-	| ConfirmModel | RestartChild | PressChild | AnswerChild | ReleaseChild | MakeChild
+	| ConfirmModel | RestartChild | PressChild | AnswerChild | ReleaseChild | MakeChild | Browse
 )
 """ Every message her face reads. """
 DECODER: msgspec.json.Decoder[Message | Reply] = msgspec.json.Decoder(Message | Reply)

@@ -1,5 +1,6 @@
 """ The test Minecraft clients of `tools/minecraft`, driven over HTTP: started, joined to a server, played and looked at. """
 # Imports
+import json
 from collections.abc import Mapping
 
 from clairechan.config import Config
@@ -10,7 +11,14 @@ from clairechan.minecraft_slots import CLIENTS
 # Constants
 CLIENT: Parameter = Parameter("The test client's number, as minecraft_start gave it.", kind="integer", required=True)
 FOLDER: Parameter = Parameter("The folder your session works in, such as D:\\advanced_desktop\\projects\\Switch.", required=True)
-PACK: Parameter = Parameter("A resource pack file of your Minecraft install, to load instead of the one of the folder's project.")
+PACK: Parameter = Parameter(
+	"The resource pack to load instead of the one of the folder's project: a name in the resourcepacks folder of the user's install, "
+	"or the full path of a zip or a folder, such as your build's.",
+)
+OPTIONS: Parameter = Parameter(
+	"Lines of options.txt to change for this start only, by name, such as "
+	'{"key_key.attack": "key.keyboard.k", "guiScale": "3"}. The sound stays off.', kind="object",
+)
 PLACE: Parameter = Parameter("Your place in the queue, once your turn has come.", kind="integer")
 GROUP: Group = Group("minecraft", "Minecraft test clients")
 ACTIONS: list[Action] = [
@@ -22,9 +30,10 @@ ACTIONS: list[Action] = [
 		f"Up to {CLIENTS} run at once, for every session, the last ones only while the PC has memory to spare: "
 		"with none free, it gives you a place in the queue and what to run to wait for your turn.",
 		run=lambda arguments: minecraft.start(
-			arguments["folder"] or "", arguments.get("pack") or "", Config.load(), int(arguments.get("place") or "0")
+			arguments["folder"] or "", arguments.get("pack") or "", Config.load(), int(arguments.get("place") or "0"),
+			option_lines(arguments.get("options") or "{}"),
 		),
-		parameters={"folder": FOLDER, "pack": PACK, "place": PLACE},
+		parameters={"folder": FOLDER, "pack": PACK, "options": OPTIONS, "place": PLACE},
 		threaded=True,
 		child=True,
 	),
@@ -175,6 +184,15 @@ ACTIONS: list[Action] = [
 
 
 # Functions
+def option_lines(options: str) -> dict[str, str]:
+	""" The options of a JSON object, their values as options.txt writes them.
+
+	>>> option_lines('{"key_key.attack": "key.keyboard.k", "guiScale": 3, "hideGui": true}')
+	{'key_key.attack': 'key.keyboard.k', 'guiScale': '3', 'hideGui': 'true'}
+	"""
+	return {name: value if isinstance(value, str) else json.dumps(value) for name, value in json.loads(options).items()}
+
+
 def client_number(arguments: Mapping[str, str | None]) -> int:
 	return int(arguments["client"] or "0")
 

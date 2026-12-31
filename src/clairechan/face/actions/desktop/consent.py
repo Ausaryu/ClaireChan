@@ -1,9 +1,9 @@
-""" Who may act on which application: what the config and the user's word let her do, and the program of a process. """
+""" Which applications she may use, when the user is asked first, and the program of a process. """
 # Imports
 import ctypes
 import os
+import re
 import sys
-import time
 from ctypes import wintypes
 from pathlib import Path
 
@@ -11,41 +11,47 @@ from clairechan.config import Config
 from clairechan.i18n import tr
 
 # Constants
-APPROVAL_S: float = 600.0
-""" How long the user's yes to acting in an application lasts. """
-GRANTED: dict[str, float] = {}
-""" When the user's spoken permission to act in an application the config only lets her read runs out. """
 NEVER: frozenset[str] = frozenset({
 	"windowsterminal.exe", "openconsole.exe", "conhost.exe", "cmd.exe", "powershell.exe", "pwsh.exe",
 	"gnome-terminal-server.exe", "ptyxis.exe", "ptyxis-agent.exe", "kgx.exe", "konsole.exe", "xterm.exe", "kitty.exe", "alacritty.exe",
 	"foot.exe", "wezterm-gui.exe", "ghostty.exe", "tilix.exe", "terminator.exe", "xfce4-terminal.exe", "warp-terminal.exe",
 })
 """ Terminals, which would give her a shell outside Claude Code's permissions, whatever the config says. """
+SENSITIVE: re.Pattern[str] = re.compile(
+	r"\b(?:send|submit|pay|buy|purchase|checkout|order|confirm|delete|remove|erase|publish|post|transfer|password|sign in|log in"
+	r"|envoyer|valider|payer|acheter|commander|confirmer|supprimer|effacer|publier|virement|mot de passe|connexion|se connecter)\b",
+	re.IGNORECASE,
+)
+""" Names of elements she asks about every time, whatever the application and the yes she already has. """
+APPROVED: set[tuple[str, str]] = set()
+""" The turns the user let act in an application, each with that application. """
 PROCESS_QUERY_LIMITED_INFORMATION: int = 0x1000
 
 
 # Functions
-def access(pid: int) -> tuple[str, str]:
-	""" The file name of the process's program in lower case, and what she may do in it: "read", "act", or "" for nothing. """
+def access(pid: int) -> tuple[str, bool]:
+	""" The file name of the process's program in lower case, and whether she may use it. """
 	app = executable(pid)
-	return app, "" if pid == os.getpid() or app in NEVER else level(app)
+	return app, pid != os.getpid() and usable(app)
 
 
-def level(app: str) -> str:
-	""" What the config lets her do in this program, "act" while the user's spoken permission lasts for a program set to "read". """
-	configured = Config.load().apps.get(app, "")
-	return "act" if configured == "read" and GRANTED.get(app, 0.0) > time.monotonic() else configured
+def usable(app: str) -> bool:
+	return bool(Config.load().apps.get(app)) and app not in NEVER
 
 
-def allow_acting(application: str) -> str:
-	""" Lets her act for `APPROVAL_S` in an application the config only lets her read. """
-	app = application.strip().lower().removesuffix(".exe") + ".exe"
-	configured = Config.load().apps.get(app, "")
-	if configured != "read":
-		return tr(f"{app} is not set to read in the config.", f"{app} n'est pas en lecture dans la config.")
-	GRANTED[app] = time.monotonic() + APPROVAL_S
-	minutes = round(APPROVAL_S / 60)
-	return tr(f"Done, I can act in {app} for {minutes} min.", f"C'est fait, je peux agir dans {app} pendant {minutes} min.")
+def question(task: str, app: str, label: str, name: str) -> str | None:
+	""" What the user is asked before the turn `task` acts on this element, None when their yes to the application covers it. """
+	if SENSITIVE.search(label):
+		return tr(
+			f"{name} acts on a sensitive element in {app}: {label}",
+			f"{name} agit sur un élément sensible dans {app} : {label}",
+		)
+	if task and (task, app) in APPROVED:
+		return None
+	return tr(
+		f"{name} wants to act in {app} until the end of this task, starting with: {label}",
+		f"{name} veut agir dans {app} jusqu'à la fin de cette tâche, en commençant par : {label}",
+	)
 
 
 def executable(pid: int) -> str:

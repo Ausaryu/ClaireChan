@@ -1,15 +1,17 @@
-""" What the hub tells a runner, `clairechan-runner` or the PC app's core as one: the conversations to run and what became of them.
-One frozen `Struct` per message, tagged with its `kind`: each end decodes a frame once, in `connection.py`, and matches its class. """
+""" What the hub tells a runner or the PC app: one frozen `Struct` per kind, decoded once by `connection.py` and matched by class. """
 # Imports
 from typing import Literal, dataclass_transform
 
 import msgspec
 
+from clairechan.hub_protocol.branch import Branch
+from clairechan.hub_protocol.discord import Browse
 from clairechan.hub_protocol.logins import Prefer, SignIn
 from clairechan.hub_protocol.overview import ReadSession
 from clairechan.hub_protocol.round_tables import Concluded
 from clairechan.hub_protocol.session_messages import Wake
 from clairechan.hub_protocol.shell_asks import Ask
+from clairechan.hub_protocol.transcriptions import KeptTranscripts, Meet, Transcribe
 from clairechan.hub_protocol.writing import Followed
 
 # Constants
@@ -56,19 +58,17 @@ class Listed(msgspec.Struct, frozen=True):
 
 
 class Picture(msgspec.Struct, frozen=True, omit_defaults=True):
-	""" A picture pasted into a prompt: its media type, and its bytes in base64. """
+	""" A picture pasted into a prompt, or linked by a reply from the file `path`: its media type, and its bytes in base64. """
 	type: str
 	data: str
 	path: str = ""
-	""" The file a reply linked it from. """
 
 
 class Dropped(msgspec.Struct, frozen=True):
-	""" An item dropped into the hub's page, as a browser describes it: never with its path. """
+	""" An item dropped into the hub's page, as a browser describes it: never with its path, `modified` in milliseconds since 1970. """
 	name: str
 	size: int = 0
 	modified: float = 0.0
-	""" When it was last modified, in milliseconds since 1970. """
 	folder: bool = False
 
 
@@ -78,14 +78,13 @@ class About(ToRunner):
 
 
 class Piece(About):
-	""" A piece of the files of a conversation's session, which the machine that receives it adds to its copy. """
+	""" A piece of a session's files, for the copy of the machine that receives it, `size` being the whole file's. """
 	session: str
 	cwd: str
 	file: str
 	""" Its path from the session's project folder. """
 	offset: int
 	size: int
-	""" The size of the whole file as the sender read it. """
 	data: str
 	""" What follows `offset`, in base64. """
 	restart: bool | msgspec.UnsetType = msgspec.UNSET
@@ -111,6 +110,8 @@ class Prompt(About, tag="prompt", kw_only=True):
 	autocompact: int = 0
 	notice: str | msgspec.UnsetType = msgspec.UNSET
 	""" What a session that resumes a conversation copied from another machine is told before the prompt. """
+	by_user: bool = False
+	""" Whether the user wrote it on a page of the hub. """
 
 
 class ChildPrompt(About, tag="child_prompt"):
@@ -209,12 +210,6 @@ class Video(ToRunner, tag="video"):
 	length: int = 0
 
 
-class Transcribe(ToRunner, tag="transcribe"):
-	""" A finished dictation, 16-bit mono at 16 kHz in base64, for the PC's Whisper to write. """
-	request: str
-	sound: str
-
-
 class McpCall(ToRunner, tag="mcp_call"):
 	""" A session of another machine, `runner`, calls the PC: the `mcp` request of that runner, which `mcp_answer` answers. """
 	runner: str
@@ -284,9 +279,9 @@ class Carried(About, tag="carried"):
 # Constants
 Message = (
 	Prompt | ChildPrompt | Verdict | Stop | Context | Model | Rename | Focus | Forget | Unqueue | MatrixSet | Prefer | Locate | Reveal
-	| SignIn | Limits | McpAnswer | Conversations | Conversation | Deleted | Held | Copied | Copy | Uncopy | CopyWanted
-	| Carry | Carried | Tasks | McpCall | Video | Transcribe | Background | Promote | Followed | Wake | Concluded
-	| ReadSession | Ask
+	| SignIn | Limits | McpAnswer | Conversations | Conversation | Deleted | Held | Copied | Copy | Uncopy | CopyWanted | Wake | Meet
+	| Carry | Carried | Tasks | McpCall | Video | Transcribe | Background | Promote | Followed | Concluded | Branch | Ask
+	| KeptTranscripts | Browse | ReadSession
 )
 DECODER: msgspec.json.Decoder[Message] = msgspec.json.Decoder(Message)
 ENCODER: msgspec.json.Encoder = msgspec.json.Encoder()

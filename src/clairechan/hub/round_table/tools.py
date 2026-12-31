@@ -13,8 +13,7 @@ if TYPE_CHECKING:
 
 # Constants
 INSTRUCTIONS: str = (
-	'A round table ("table ronde") has several models of different experience debate a question before the user decides it. '
-	"When the user asks for one, or for who could sit at one, prepare it with round_table_propose, whose description says how. "
+	'If they ask for a round table ("table ronde", several models debating a question) or its voices, use round_table_propose. '
 	"Suggest one yourself only for a decision that is costly to undo."
 )
 PROPOSED: str = (

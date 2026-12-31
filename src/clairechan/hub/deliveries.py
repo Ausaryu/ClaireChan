@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 
 import msgspec
 
-from clairechan.hub import from_client, placement, queues, to_client
+from clairechan.hub import becoming, from_client, placement, queues, to_client
 from clairechan.hub.store import Conversation
 from clairechan.hub.store.prompts import DONE, PAUSED, SENT, TAKEN, WAITING, Prompt
 from clairechan.hub_protocol import to_runner
@@ -31,7 +31,7 @@ CUT_AGAIN: str = "Its session stopped twice before it answered."
 
 
 # Functions
-async def take(hub: Hub, message: from_client.Prompt) -> str:
+async def take(hub: Hub, message: from_client.Prompt, *, by_user: bool = False) -> str:
 	""" Keeps a prompt of a client, for `advance` to send, and gives its conversation.
 	The hub may have it already, from a page that missed its answer and sends it again. """
 	if message.id and (known := hub.store.prompt(message.id)):
@@ -39,7 +39,7 @@ async def take(hub: Hub, message: from_client.Prompt) -> str:
 	# Nothing is awaited until the prompt is kept, as the connection the page left may bring it at the same time
 	conversation = hub.store.conversation(message.conversation) or placement.create(hub, message)
 	if message.text != to_runner.CLEAR or conversation.child:
-		await keep(hub, conversation, message.text, message.images, message.id)
+		await keep(hub, conversation, message.text, message.images, message.id, by_user=by_user)
 		if conversation.id != message.conversation:
 			await hub.broadcast(to_client.changed(conversation))
 		return conversation.id
@@ -54,11 +54,12 @@ async def take(hub: Hub, message: from_client.Prompt) -> str:
 
 async def keep(
 	hub: Hub, conversation: Conversation, text: str, images: Sequence[to_runner.Picture] = (), prompt_id: str = "", origin: str = "",
+	*, by_user: bool = False,
 ) -> None:
 	""" Keeps a prompt behind those that wait in its conversation. It takes the place of the one the hub would send
 	once the limits of its plan reset. """
 	names = hub.store.keep_pictures(images)
-	hub.store.add_prompt(Prompt(prompt_id or uuid.uuid4().hex, conversation.id, text, names, origin=origin))
+	hub.store.add_prompt(Prompt(prompt_id or uuid.uuid4().hex, conversation.id, text, names, origin=origin, by_user=by_user))
 	if len(names) < len(images):
 		await hub.broadcast(to_client.Error(conversation=conversation.id, text="A picture could not be read."))
 	if conversation.resume_at:
@@ -158,6 +159,8 @@ async def taken(hub: Hub, conversation: Conversation, prompt: Prompt, state: str
 		hub.ended.discard(conversation.id)
 		hub.busy.pop(conversation.id, None)
 	await queues.tell_queue(hub, conversation.id)
+	if over:
+		await becoming.retry(hub, conversation.id)
 	if over or conversation.child:
 		await release(hub, conversation.id)
 

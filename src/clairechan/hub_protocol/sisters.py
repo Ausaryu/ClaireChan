@@ -148,13 +148,17 @@ class Teller:
 
 	def with_choice(self, child: to_hub.Child) -> to_hub.Child:
 		""" With what its session runs with, as the job kept by the Claude account that holds it tells, empty when none does. """
-		child_id = job_of(child.conversation)
-		found = (background.flags_of(child_id, {CONFIG_VAR: str(config)} if config else {}) for config in self.pool.configs)
-		choice = background.choice_of(next((flags for flags in found if flags), list[str]()))
+		choice = background.choice_of(flags_of(job_of(child.conversation), self.pool))
 		return msgspec.structs.replace(child, model=choice.model, effort=choice.effort)
 
 
 # Functions
+def flags_of(child_id: str, pool: Pool) -> list[str]:
+	""" The options of a sister session, as the job kept by the Claude account that holds it tells, empty when none does. """
+	found = (background.flags_of(child_id, {CONFIG_VAR: str(config)} if config else {}) for config in pool.configs)
+	return next((flags for flags in found if flags), list[str]())
+
+
 def account_of(conversation: str, pool: Pool) -> str:
 	""" The Claude account whose folder keeps the job of a conversation's sister session, empty when none does. """
 	child_id = job_of(conversation)

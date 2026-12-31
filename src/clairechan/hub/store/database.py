@@ -102,15 +102,19 @@ STEPS: list[tuple[str, ...]] = [
 		"WHERE json_extract(data, '$.conclusion.word') <> '' "
 		"OR EXISTS (SELECT 1 FROM json_each(data, '$.conclusion.disagreements') WHERE json_extract(value, '$.decided') <> '')",
 	),
-	(
-		"CREATE TABLE IF NOT EXISTS tokens (engine TEXT NOT NULL, session TEXT NOT NULL, day TEXT NOT NULL, model TEXT NOT NULL, "
-		"runner TEXT NOT NULL, answers INTEGER NOT NULL, input INTEGER NOT NULL, output INTEGER NOT NULL, "
-		"cache_read INTEGER NOT NULL, cache_write INTEGER NOT NULL, PRIMARY KEY (engine, session, day, model)) WITHOUT ROWID",
-		"CREATE INDEX IF NOT EXISTS tokens_by_day ON tokens (day)",
-	),
+	("CREATE TABLE IF NOT EXISTS meetings (id TEXT PRIMARY KEY, started REAL NOT NULL, data TEXT NOT NULL)",),
 ]
 """ The statements that bring the schema from a version to the next, one transaction each, `PRAGMA user_version` being the number
 of those a database went through. A fresh database starts with the columns in `SCHEMA` and applies the remaining steps. """
+UNNUMBERED: tuple[str, ...] = (
+	"CREATE TABLE IF NOT EXISTS tokens (engine TEXT NOT NULL, session TEXT NOT NULL, day TEXT NOT NULL, model TEXT NOT NULL, "
+	"runner TEXT NOT NULL, answers INTEGER NOT NULL, input INTEGER NOT NULL, output INTEGER NOT NULL, "
+	"cache_read INTEGER NOT NULL, cache_write INTEGER NOT NULL, PRIMARY KEY (engine, session, day, model)) WITHOUT ROWID",
+	"CREATE INDEX IF NOT EXISTS tokens_by_day ON tokens (day)",
+	# A database of this fork may count the tokens as its step 21, which is the one of the meetings
+	*STEPS[20],
+)
+""" What this fork adds to the schema, outside `STEPS` so that these keep the numbers they have upstream. """
 STEP_COLUMNS: tuple[tuple[str, str], ...] = (
 	("devices", "issued"), ("conversations", "pinned"), ("conversations", "child"), ("conversations", "model"),
 	("conversations", "reviewer"),
@@ -154,7 +158,8 @@ class Database:
 		for number in range(version, len(STEPS)):
 			self.step(number, number + 1)
 
-		# Outside the numbered steps, which go on being numbered without the plugins
+		for statement in UNNUMBERED:
+			self.db.execute(statement)
 		if "plugin" not in {row["name"] for row in self.db.execute("PRAGMA table_info(conversations)")}:
 			with self.db:
 				self.db.execute("ALTER TABLE conversations ADD COLUMN plugin TEXT NOT NULL DEFAULT ''")

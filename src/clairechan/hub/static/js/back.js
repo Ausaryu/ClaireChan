@@ -22,6 +22,8 @@ const LAYERS = [
 	["#live:not([hidden]) #live-panel:not([hidden])", () => $("live-panel").querySelector("button").click()],
 	["#tables:not([hidden])", () => $("close-tables").click()],
 	["#plugin:not([hidden])", () => showPage("", "leave")],
+	["#meetings:not([hidden])", () => $("close-meetings").click()],
+	["#discord:not([hidden])", () => $("close-discord").click()],
 	["#settings:not([hidden]), #consumption:not([hidden]), #maps:not([hidden]), #live:not([hidden])", () => showPage("", "leave")],
 ];
 

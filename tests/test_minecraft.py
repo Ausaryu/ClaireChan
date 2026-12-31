@@ -14,6 +14,7 @@ from typing import override
 import psutil
 import pytest
 from stouputils.typing import JsonDict
+from waiting import eventually
 
 from clairechan import hidden_desktop, minecraft_slots
 from clairechan.config import Config
@@ -150,7 +151,9 @@ def test_a_client_is_free_again_once_its_process_ended_and_a_place_nobody_waits_
 		game.communicate(b"\n")
 
 	os.utime(next((tmp_path / "slots").glob("place*")), (0, 0))
-	assert (minecraft_slots.free_client(), minecraft_slots.waiting()) == (1, [])
+	# Windows may list an ended process a moment longer
+	eventually(lambda: minecraft_slots.free_client() == 1, "the first client to be free")
+	assert minecraft_slots.waiting() == []
 
 
 def test_a_minecraft_test_client_loads_the_resource_pack_of_its_project(
@@ -167,4 +170,26 @@ def test_a_minecraft_test_client_loads_the_resource_pack_of_its_project(
 	# A call over the tool leaves out the argument it does not give
 	monkeypatch.setattr(Config, "load", lambda: settings)
 	assert str(find("minecraft_start").run({"folder": str(tmp_path / "Other")})).startswith("Test client 2 is starting")
+
+
+def test_a_session_picks_a_pack_of_its_own_and_options_for_one_start(
+	tmp_path: Path, minecraft_install: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+	settings = replace(Config.load(user=False), minecraft_install=str(minecraft_install))
+	monkeypatch.setattr(Config, "load", lambda: settings)
+	pack = tmp_path / "build" / "resource_pack"
+	pack.mkdir(parents=True)
+	(pack / "pack.mcmeta").touch()
+	options = {"key_key.attack": "key.keyboard.k", "maxFps": "60", "soundCategory_master": "1.0"}
+
+	started = find("minecraft_start").run({"folder": str(tmp_path), "pack": str(pack), "options": json.dumps(options)})
+	assert str(started).startswith("Test client 1 is starting")
+	run = tmp_path / "client" / "run"
+	assert (run / "resourcepacks" / "resource_pack" / "pack.mcmeta").exists()
+	assert (run / "options.txt").read_text(encoding="utf-8").splitlines() == [
+		"guiScale:2", "overrideWidth:1280", 'resourcePacks:["vanilla","file/resource_pack"]', "overrideHeight:720",
+		"chatLinksPrompt:false", "realmsNotifications:false", "maxFps:60", "enableVsync:false",
+		"key_key.attack:key.keyboard.k", "soundCategory_master:0.0",
+	]
+	assert "key.keyboard.k" not in (minecraft_install / "options.txt").read_text(encoding="utf-8")
 

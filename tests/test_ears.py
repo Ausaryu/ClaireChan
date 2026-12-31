@@ -52,7 +52,8 @@ def spotter(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[str]:
 def test_whisper_runs_the_model_the_config_names(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 	made: list[tuple[str, str, str]] = []
 
-	def whisper(model: str, *, device: str, compute_type: str) -> None:
+	def whisper(model: str, *, device: str, compute_type: str, cpu_threads: int) -> None:
+		assert cpu_threads == 0
 		made.append((model, device, compute_type))
 
 	config = tmp_path / "config.toml"

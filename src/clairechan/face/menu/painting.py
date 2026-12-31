@@ -2,9 +2,12 @@
 # Imports
 import ctypes
 import sys
+from functools import cache
+from pathlib import Path
 
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QGuiApplication, QLinearGradient, QPainter, QPen
+from PySide6.QtSvg import QSvgRenderer
 
 from clairechan.face.bubble.paper import GOLD
 from clairechan.face.effects import ACCENT
@@ -26,11 +29,23 @@ TRACK_LEFT: float = 132.0
 CHECKED: str = "\ue73e"
 MOUSE_BUTTONS: tuple[int, ...] = (0x01, 0x02, 0x04)
 """ The virtual keys of the left, right and middle mouse buttons. """
+LOGO_WIDTH: float = 16.0
+""" As wide as the characters of `ICONS` beside it. """
 
 
 # Functions
 def paint_icon(painter: QPainter, icon: str, box: QRectF, size: int, align: Qt.AlignmentFlag = Qt.AlignmentFlag.AlignRight) -> None:
-	""" An icon of `size` points halfway up a box, at its right end or where `align` says. """
+	""" An icon of `size` points halfway up a box, at its right end or where `align` says: a character of `ICONS`,
+	or an SVG file, which keeps its own color in the middle of the box.
+
+	Discord allows its logo in color, black or white, and never recolored: https://discord.com/branding
+	"""
+	if icon.endswith(".svg"):
+		drawing = logo(icon)
+		drawn = QRectF(0, 0, LOGO_WIDTH, LOGO_WIDTH * drawing.viewBoxF().height() / drawing.viewBoxF().width())
+		drawn.moveCenter(box.center())
+		drawing.render(painter, drawn)
+		return
 	if sys.platform == "win32":
 		painter.setFont(QFont(ICONS, size))
 		painter.drawText(box, Qt.AlignmentFlag.AlignVCenter | align, icon)
@@ -39,6 +54,12 @@ def paint_icon(painter: QPainter, icon: str, box: QRectF, size: int, align: Qt.A
 	pixels = round(size * 1.4)
 	left = box.right() - pixels if align == Qt.AlignmentFlag.AlignRight else box.center().x() - pixels / 2
 	icons.paint(painter, icon, QRectF(left, box.center().y() - pixels / 2, pixels, pixels))
+
+
+@cache
+def logo(name: str) -> QSvgRenderer:
+	""" The drawing of an SVG file of this folder. """
+	return QSvgRenderer(str(Path(__file__).with_name(name)))
 
 
 def mouse_down() -> bool:

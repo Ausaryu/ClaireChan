@@ -176,6 +176,17 @@ def test_a_debate_goes_from_blind_points_to_the_decision_of_the_user(table: Tabl
 	assert "started" not in [moment["kind"] for moment in moments if moment["conversation"] != table.convener]
 
 
+def test_a_voice_may_name_its_model_by_the_full_id_its_alias_runs_and_by_no_other(table: Table) -> None:
+	send(table.server, to_hub.Accounts(names=["pro"], versions={"haiku": "5.5"}))
+	voice = {"name": "Lecteur", "knows": "Il lit.", "defends": "La clarté.", "model": "claude-haiku-5-5"}
+	proposal: JsonDict = {"title": "Le site", "question": "Que corriger ?", "facts": FACTS}
+	assert "no model claude-haiku-4-5" in table.called(
+		"round_table_propose", **proposal, voices=[voice | {"model": "claude-haiku-4-5"}],
+	)
+	table.called("round_table_propose", **proposal, voices=[voice])
+	assert table.seat("A")["model"] == "haiku"
+
+
 def test_the_pc_is_told_that_a_synthesis_is_ready_wherever_the_debate_ran(table: Table) -> None:
 	table.debate()
 	table.answer("A", "B1")

@@ -14,6 +14,7 @@ from clairechan.claude_code import Choice, environment, instructions, stream, tr
 from clairechan.conversations.accounts import Account, Pool
 from clairechan.conversations.copies import Copies, Rules
 from clairechan.conversations.permission import ACTING_TOOLS
+from clairechan.engines import branch
 from clairechan.engines.codex_process import CodexProcess, account_list
 from clairechan.engines.engine import PROMPT, Engine, Told
 from clairechan.engines.process import Process
@@ -163,6 +164,11 @@ class Runner:
 				await own_sessions.answer(self, message)
 			case to_runner.Tasks():
 				await shell_tasks.answer(self, message)
+			case to_runner.Branch():
+				# It starts Claude Code or Codex, which holds back nothing the hub asks meanwhile
+				branching = asyncio.ensure_future(branch.tell(message, self.pool, self.machine, self.send))
+				self.telling.add(branching)
+				branching.add_done_callback(self.telling.discard)
 			case shell_asks.Ask():
 				await asyncio.to_thread(self.shells.on_message, message)
 			case to_runner.Model(conversation=conversation, account=account) if account and not sisters.held(self, conversation):
@@ -179,6 +185,7 @@ class Runner:
 				to_runner.Rename() | to_runner.Focus() | to_runner.Unqueue() | to_runner.Context() | to_runner.Uncopy()
 				| to_runner.Copy() | to_runner.MatrixSet() | to_runner.Locate() | to_runner.Reveal()
 				| to_runner.McpCall() | to_runner.Video() | to_runner.Transcribe() | to_runner.Wake() | to_runner.Concluded()
+				| to_runner.Meet() | to_runner.KeptTranscripts() | to_runner.Browse()
 			):
 				pass  # Asked of a conversation this runner has no agent for, or of the PC's app only
 			case _:

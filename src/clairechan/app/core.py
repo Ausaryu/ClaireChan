@@ -137,8 +137,8 @@ class Core(QObject):
 			case to_core.Child() | to_core.ChildRefused() | to_core.AgentsLogged() | Taken() | Untaken():
 				if self.hub:
 					sisters.on_face(self.hub, message)
-			case to_core.Free():
-				self.reload.apply_when_free()
+			case to_core.Free() | to_core.Recording():
+				self.reload.on_face(message)
 			case to_core.Quit():
 				quit_from_menu(self)
 			case to_core.RestartApp():
@@ -211,10 +211,10 @@ class Core(QObject):
 		if origin and self.hub:
 			self.hub.expect(conversation, text, origin)
 
+		self.hooks.turns.expect(conversation.id, text, origin)
 		previous = self.pool.find(conversation.account).engine
 		session = self.session_of(conversation)
-		if previous != session.account.engine:
-			text = handoff(self.turns.get(conversation.id, [])) + text
+		text = (handoff(self.turns.get(conversation.id, [])) if previous != session.account.engine else "") + text
 		self.cut.asked(conversation, text)
 		if session.busy and self.hub:
 			self.hub.hold(conversation, text)

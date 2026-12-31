@@ -327,6 +327,12 @@ button:not(:disabled):active { transform: scale(0.97); }
 .child-state.running::before { animation: blink 1.2s infinite; }
 .child-state.done { color: var(--ok); }
 .child-state.failed { color: var(--danger); }
+/* A background command: its name, time and state on a line, then the conversation that runs it */
+.item.command { flex-wrap: wrap; gap: 0 8px; padding: 4px 10px 4px 12px; }
+.item.command .label { font-size: 0.86rem; }
+.item.command .meta > :first-child { order: 0; }
+.item.command .of { flex-basis: 100%; min-width: 0; font-size: 0.75rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.no-command { margin: 0; padding: 4px 12px; font-size: 0.8rem; color: var(--muted); }
 .where .child-tag { display: inline-flex; align-items: center; gap: 4px; color: var(--child-text); border-color: oklch(from var(--child) l c h / 0.5); }
 .where .child-tag .child-icon { width: 12px; height: 12px; color: var(--child); }
 .msg.agent.child-prompt { border-color: oklch(from var(--child) l c h / 0.45); }
@@ -576,7 +582,7 @@ time.at {
 .plugin-root { display: flex; flex-direction: column; gap: 16px; }
 .plugin-root[hidden] { display: none; }
 @media (min-width: 761px) and (min-height: 461px) { .plugin-open { display: none; } }
-@media (min-width: 761px) and (min-height: 461px) { #open-live, #open-consumption, #open-settings { display: none; } }
+@media (min-width: 761px) and (min-height: 461px) { #open-meetings, #open-discord, #open-live, #open-consumption, #open-settings { display: none; } }
 .context-total { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; min-width: 0; font-size: 0.85rem; font-weight: 600; }
 .context-value, .context-share { font-variant-numeric: tabular-nums; text-align: right; }
 .context-value { color: var(--muted); font-weight: 400; }
@@ -932,7 +938,20 @@ time.at {
 /* The choices for a message held under a finger, which no longer selects its text */
 dialog.sheet { width: 100%; max-width: 100%; margin: auto 0 0; padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); border-width: 1px 0 0; border-radius: 16px 16px 0 0; background: var(--raised); }
 dialog.sheet .menu-item { width: 100%; min-height: 44px; background: none; color: var(--text); font-weight: normal; }
-@media (hover: none) { .msg.mine { user-select: none; -webkit-touch-callout: none; } }
+dialog.sheet .menu-item:hover { background: var(--panel); }
+/* The same choices for a mouse, where it asked for them */
+dialog.sheet.at-pointer { position: fixed; inset: auto; width: max-content; min-width: 200px; margin: 0; padding: 5px; border-width: 1px; border-radius: 12px; box-shadow: 0 8px 24px oklch(0 0 0 / 0.2); }
+dialog.sheet.at-pointer::backdrop { background: none; backdrop-filter: none; }
+dialog.sheet.at-pointer:focus { outline: none; }
+dialog.sheet.at-pointer .menu-item { min-height: 34px; }
+.msg.mine { position: relative; }
+/* Beside the bubble, touching it, so that the mouse reaches it without leaving the message */
+.message-more { position: absolute; top: 50%; right: 100%; translate: 0 -50%; display: flex; padding: 6px 8px; border: 0; background: none; color: var(--muted); opacity: 0; cursor: pointer; }
+.message-more svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; }
+.msg.mine:hover > .message-more, .message-more:focus-visible { opacity: 1; }
+.message-more:hover { color: var(--text); }
+.msg.mine > .message-more + * { margin-top: 0; }
+@media (hover: none) { .msg.mine { user-select: none; -webkit-touch-callout: none; } .message-more { display: none; } }
 /* A finger has no hover: the buttons always show, under the text of a reply and above the code, covering neither */
 @media (hover: none), (max-width: 760px) {
 	.copy { opacity: 0.8; }
@@ -995,7 +1014,11 @@ dialog.sheet .menu-item { width: 100%; min-height: 44px; background: none; color
 .question-dialog::backdrop { backdrop-filter: blur(1px); background: oklch(0.15 0.01 45 / 0.35); }
 .question-dialog .toggle { margin-bottom: 12px; text-align: left; font-size: 0.9rem; }
 .question-dialog .toggle input { padding: 0; }
-.question-dialog div { display: flex; gap: 10px; }
+.question-dialog div { display: flex; flex-wrap: wrap; gap: 10px; }
+.question-dialog .hint { font-size: 0.85rem; color: var(--muted); }
+.rewind-files { max-height: 30vh; overflow-y: auto; margin: 0 0 12px; padding-left: 18px; font-size: 0.85rem; text-align: left; overflow-wrap: anywhere; }
+.rewind-files:empty { display: none; }
+.note-link { padding: 0; border: 0; background: none; color: var(--accent-strong); font: inherit; text-decoration: underline; cursor: pointer; }
 .question-dialog button[type=button] { background: var(--raised); color: var(--text); }
 dialog {
 	border: 1px solid var(--line);
@@ -1070,8 +1093,10 @@ dialog button { width: 100%; padding: 13px; border: 0; border-radius: 12px; back
 /* A phone or a tablet: what starts on a line of its own, the search and the pages of the drawer sharing the one below */
 @media (max-width: 760px), (max-height: 460px), (hover: none) {
 	.drawer-actions .new { flex-basis: calc(50% - 3px); min-height: 40px; font-size: clamp(0.78rem, 5.6cqi, 0.95rem); }
-	.drawer-actions .icon.small.gear { order: 1; width: 40px; height: 40px; }
-	#search { flex-basis: 0; }
+	.drawer-actions .icon.small.gear { order: 1; width: 32px; height: 40px; }
+	#search { flex-basis: 0; padding-inline: 6px; text-overflow: ellipsis; }
+	#search::placeholder { font-size: 0.8rem; }
+	#search:placeholder-shown::-webkit-search-cancel-button { display: none; }
 }
 
 /* A tablet, a wide screen under a finger: its menu is short, and its home bar needs less room than the inset it tells */
@@ -1168,6 +1193,8 @@ dialog button { width: 100%; padding: 13px; border: 0; border-radius: 12px; back
 	.drawer > .awaiting:not([hidden]) ~ .list { grid-area: 2 / 2 / 4 / 3; }
 	.drawer > .usage { grid-area: 4 / 2; max-height: 9.5rem; }
 	.drawer > .children, .drawer > .children:has(.open) { grid-area: 3 / 1 / 5 / 2; height: auto; max-height: none; min-height: 0; margin: 0; }
+	.drawer > #commands, .drawer > #commands:has(.open) { grid-row: 4 / 5; max-height: 9.5rem; }
+	.drawer:has(> #commands:not(:empty)) > #children { grid-row: 3 / 4; }
 	.drawer > #child-grip { display: none; }
 }
 
@@ -1191,7 +1218,7 @@ dialog button { width: 100%; padding: 13px; border: 0; border-radius: 12px; back
 
 
 /* Where a conversation went, between the messages of the thread */
-.moved { margin: 10px auto; max-width: 90%; font-size: 0.8rem; line-height: 1.5; color: var(--muted); text-align: center; }
+.moved { margin: 10px auto; max-width: 90%; font-size: 0.8rem; line-height: 1.5; color: var(--muted); text-align: center; overflow-wrap: anywhere; }
 .cleared { display: flex; align-items: center; gap: 10px; margin: 14px 0; font-size: 0.8rem; color: var(--muted); }
 .cleared::before, .cleared::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
 

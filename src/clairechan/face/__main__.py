@@ -17,7 +17,7 @@ from typing import assert_never
 
 from PySide6.QtCore import QFileSystemWatcher, QMessageLogContext, QTimer, QtMsgType, qInstallMessageHandler
 from PySide6.QtNetwork import QLocalSocket
-from PySide6.QtWidgets import QApplication, QMessageBox
+from PySide6.QtWidgets import QApplication
 
 from clairechan import garbage, i18n, matrix, modules, parts
 from clairechan.config import USER_CONFIG, Config
@@ -25,6 +25,8 @@ from clairechan.face import actions, notices, reconfigure
 from clairechan.face.actions.agents import asked
 from clairechan.face.actions.agents.children import CHILDREN
 from clairechan.face.actions.desktop import approval
+from clairechan.face.actions.discord import browsing, sending as discord
+from clairechan.face.actions.discord.service import SERVICE as DISCORD
 from clairechan.face.actions.dream import load
 from clairechan.face.actions.everyday.alarms import ALARMS
 from clairechan.face.actions.report import Answer
@@ -100,7 +102,6 @@ def run(core: str) -> None:
 	CHILDREN.dreaming.connect(windows.dreams.on_started)
 	CHILDREN.changed.connect(PEER.send)
 	CHILDREN.asks.connect(partial(notices.tell_sister_asks, assistant))
-	CHILDREN.refused.connect(tell_refused)
 	CHILDREN.resume()
 	CHILDREN.keep_rescanning()
 	load.keep_journal()
@@ -110,7 +111,13 @@ def run(core: str) -> None:
 	saved.timeout.connect(partial(reconfigure.reload, watcher, assistant))
 	watcher.fileChanged.connect(saved.start)
 	matrix_watcher = watch_matrix(assistant)
+
+	DISCORD.apply(on=config.discord, transcription=config.discord_transcription)
+	DISCORD.switched.connect(lambda: PEER.send(offered(to_core.Tools)))
+	DISCORD.asked.connect(partial(notices.tell_forum_asks, assistant))
 	PEER.send(offered(to_core.Hello))
+	# The recording of a face that crashed ended with it
+	PEER.send(to_core.Recording(on=False))
 	code = app.exec()
 	del matrix_watcher
 	# Closing the interpreter while her chimes use the audio library corrupts the heap
@@ -163,10 +170,6 @@ def type_prompt(text: str, origin: str) -> None:
 	PEER.send(to_core.Type(text=text, origin=origin))
 
 
-def tell_refused(conversation: str, why: str) -> None:
-	PEER.send(to_core.ChildRefused(conversation=conversation, text=why))
-
-
 def say(text: str, style: int) -> None:
 	PEER.send(to_core.Say(text=text, style=style))
 
@@ -176,6 +179,7 @@ def on_message(assistant: Assistant, windows: Windows, message: to_face.Message)
 	# Her lines follow the language of what was just said to her, which her ears know
 	if isinstance(message, to_face.Ear):
 		i18n.heard = message.language
+		windows.tray.discord.show()
 	match message:
 		case to_face.Welcome(tools_url=tools_url, terminal=terminal, hub_servers=hub_servers):
 			CHILDREN.tools_url, CHILDREN.hub_servers = tools_url, hub_servers
@@ -198,12 +202,7 @@ def on_message(assistant: Assistant, windows: Windows, message: to_face.Message)
 		case to_face.Focus(busy=busy):
 			assistant.turn.on_focus(busy=busy)
 		case to_face.ConfirmModel(conversation=conversation, provider=provider, model=model):
-			question = i18n.tr(
-				f"Send the conversation history to {provider} and continue with {model}?",
-				f"Transférer l'historique à {provider} et continuer avec {model} ?",
-			)
-			buttons = QMessageBox.StandardButton
-			if QMessageBox.question(None, "ClaireChan", question, buttons.Yes | buttons.No, buttons.No) == buttons.Yes:
+			if notices.confirms_model(provider, model):
 				PEER.send(to_core.ConfirmModel(conversation=conversation, model=model))
 		case to_face.AccountSwitched(account=account):
 			notices.tell_account_switched(assistant, account)
@@ -232,8 +231,11 @@ def on_message(assistant: Assistant, windows: Windows, message: to_face.Message)
 			windows.avatar.speak(vowels)
 		case to_face.Tool():
 			call_tool(assistant, message)
-		case to_face.Reason(ask=ask, tool=tool, input=tool_input):
-			PEER.send(Reply(to=ask, reason=approval.permission(tool, tool_input, assistant.config.name)))
+		case to_face.Reason(ask=ask, tool=tool, input=tool_input, task=task, by_user=by_user):
+			call = tool, tool_input, task, assistant.config.name
+			PEER.send(Reply(to=ask, reason=approval.permission(*call) or discord.permission(*call, by_user=by_user)))
+		case to_face.Browse():
+			browsing.answer_soon(message, private=assistant.config.discord_hub_dms)
 		case to_face.SetAside(reason=reason):
 			notices.tell_set_aside(assistant, reason)
 		case to_face.Stopped():

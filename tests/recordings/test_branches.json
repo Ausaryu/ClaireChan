@@ -1,0 +1,5 @@
+{
+	"test_a_runner_answers_the_branch_of_the_hub": [
+		"hub runner>hub branched: {backup: str, error: str, exact: bool, files: [{action: str, path: str}], kind: str, request: str, session: str}"
+	]
+}

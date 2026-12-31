@@ -90,12 +90,12 @@ class Whisper(WhisperModel):
 
 # Functions
 @functools.cache
-def load_whisper() -> Whisper:
+def load_whisper(cpu_threads: int = 0) -> Whisper:
 	""" Whisper of the config's `whisper_model`, shared by every caller and downloaded from Hugging Face on the first call:
-	1.6 GB for `large-v3-turbo` on the GPU, 0.5 GB for `small` on the CPU.
+	1.6 GB for `large-v3-turbo` on the GPU, 0.5 GB for `small` on the CPU, where it takes `cpu_threads` cores, 0 for its default.
 	"""
 	model, device, compute_type = whisper_setup(Config.load().whisper_model)
-	return Whisper(model, device=device, compute_type=compute_type)
+	return Whisper(model, device=device, compute_type=compute_type, cpu_threads=cpu_threads)
 
 
 def whisper_setup(name: str, *, gpu: bool | None = None) -> tuple[str, str, str]:

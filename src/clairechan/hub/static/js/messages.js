@@ -15,6 +15,7 @@ import { isResting } from "./progress.js";
 import { signInStatus, machineName, renderRunners, setRunners } from "./machines.js";
 import { visited } from "./address.js";
 import { isChild, isVoice, known, loadHistory, open, renderAll, renderBar, renderList, show } from "./conversations.js";
+import { forgetCommands, renderCommands } from "./commands.js";
 import { drop, flush, onReceived } from "./outbox.js";
 import { renderTools } from "./settings.js";
 import { followMessages } from "./session-messages.js";
@@ -26,6 +27,8 @@ import { onDismissed } from "./live/model.js";
 import { onWork, setWorks } from "./live/works.js";
 import { onAlert, onOverview } from "./overview.js";
 import { followTables, onTables } from "./tables/page.js";
+import { draw as drawMeetings, onMeeting, refresh as refreshMeetings } from "./meetings/page.js";
+import { refresh as refreshDiscord } from "./discord/page.js";
 
 /** @param {Protocol.ToClient.Message} message */
 export function receive(message) {
@@ -48,6 +51,7 @@ export function receive(message) {
 			state.late = new Set(message.late || []);
 			state.busy = new Set(message.busy || []);
 			state.live = message.live || {};
+			forgetCommands();
 			setWorks(message.works || {});
 			state.matrix = message.matrix || null;
 			applyAppearance(message.appearance);
@@ -72,6 +76,8 @@ export function receive(message) {
 			onLiveHello();
 			onTables(state.tables);
 			onOverview(message.overview);
+			refreshMeetings();
+			refreshDiscord();
 			break;
 		case "conversation": {
 			followLive(message.id, message);
@@ -160,6 +166,8 @@ export function receive(message) {
 			renderList();
 			renderBar();
 			renderThread();
+			drawMeetings();
+			refreshDiscord();
 			break;
 		case "event":
 			onEvent(message);
@@ -205,6 +213,9 @@ export function receive(message) {
 			break;
 		case "alert":
 			onAlert(message);
+			break;
+		case "meeting":
+			onMeeting(message);
 			break;
 		case "dismissed":
 			onDismissed(message);
@@ -274,7 +285,9 @@ function onEvent({ conversation: id, event }) {
 	// Shown as the line of progress ticks, but for the prompts it says were not read
 	if (event.kind === "live") {
 		const rested = isResting(id);
+		const before = state.live[id];
 		state.live[id] = event;
+		if (before?.tasks !== event.tasks) renderCommands();
 		if (id === state.current) markWaiting();
 		if (id === state.current && rested !== isResting(id)) renderThread(true);
 		return;

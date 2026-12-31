@@ -15,6 +15,7 @@ from starlette.requests import HTTPConnection
 from clairechan.hub import (
 	accounts,
 	appearance,
+	branches,
 	children,
 	deliveries,
 	from_client,
@@ -26,6 +27,7 @@ from clairechan.hub import (
 	security,
 	shells,
 	sign_in,
+	titles,
 	to_client,
 	voice,
 )
@@ -80,7 +82,7 @@ async def serve(hub: Hub, socket: WebSocket, device: Device | None = None) -> No
 async def on_message(hub: Hub, socket: WebSocket, message: from_client.Message) -> None:
 	match message:
 		case from_client.Prompt():
-			kept = await deliveries.take(hub, message)
+			kept = await deliveries.take(hub, message, by_user=True)
 			await acknowledge(socket, message.id, kept)
 			await deliveries.advance(hub, kept)
 		case from_client.Speak(conversation=conversation_id):
@@ -152,10 +154,7 @@ async def on_conversation(hub: Hub, conversation: Conversation, message: from_cl
 		case from_client.Model():
 			await placement.choose_model(hub, conversation, message)
 		case from_client.Rename(title=title):
-			conversation.title = title.strip()
-			hub.store.save(conversation)
-			await hub.tell_runner(conversation, to_runner.Rename(conversation=conversation.id, title=conversation.title))
-			await hub.broadcast(to_client.changed(conversation))
+			await titles.rename(hub, conversation, title.strip())
 		case from_client.Pin(on=on):
 			conversation.top_at = time.time() if on else 0.0
 			hub.store.save(conversation)
@@ -227,6 +226,8 @@ async def verdict(hub: Hub, message: from_client.Verdict) -> None:
 
 def add_clients(app: FastAPI, authorize: Callable[[HTTPConnection, str], Device | None], hub: Hub) -> None:
 	""" Where a client connects, and what it reads of the conversations: the history of each and its pictures. """
+	branches.add_branches(app, authorize, hub)
+
 	@app.get("/api/images/{name}")
 	async def image(name: str, connection: HTTPConnection) -> Response:
 		if not authorize(connection, "client"):

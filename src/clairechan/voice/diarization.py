@@ -1,9 +1,8 @@
-""" Who speaks when in what the PC played during a meeting, by NVIDIA's Nemotron 3 Diarization (up to 8 voices),
-run by NVIDIA's NeMo-Speech.cpp as a program of its own: a crash, a hang or a memory spike ends it, never the app.
+""" Who speaks when in the sound of a meeting, by NVIDIA's Nemotron 3 Diarization (up to 8 voices),
+run by NVIDIA's NeMo-Speech.cpp as a program of its own: a crash, a hang or a memory spike ends it, never the app nor the hub.
 Experimental: on real calls it is not measured yet, and a voice it hears too little is missed. """
 # Imports
 import hashlib
-import io
 import os
 import platform
 import shutil
@@ -11,27 +10,35 @@ import subprocess
 import sys
 import tempfile
 import urllib.request
-import zipfile
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import soundfile as sf
 
 from clairechan.paths import APP_DATA
-from clairechan.voice.audio import RATE, Audio
+
+if TYPE_CHECKING:
+	from clairechan.voice.audio import Audio
 
 # Constants
+RATE: int = 16000
 VERSION: str = "0.3.1"
-PROGRAM_URL: str = (
-	f"https://github.com/NVIDIA/NeMo-Speech.cpp/releases/download/v{VERSION}/nemo-speech-{VERSION}-windows-x86_64-cpu.zip"
+WINDOWS: bool = sys.platform == "win32"
+UNPACKED: str = f"nemo-speech-{VERSION}-{'windows' if WINDOWS else 'linux'}-x86_64-cpu"
+""" The folder all the files of the archive lie in. """
+ARCHIVE: str = f"{UNPACKED}.{'zip' if WINDOWS else 'tar.gz'}"
+PROGRAM_URL: str = f"https://github.com/NVIDIA/NeMo-Speech.cpp/releases/download/v{VERSION}/{ARCHIVE}"
+""" NeMo-Speech.cpp (Apache 2.0, with ggml under MIT and KenLM under LGPL 2.1), its CPU build: 8 to 10 MB. """
+PROGRAM_SHA256: str = (
+	"18b422adc6866fcc0778c6505a5ea0bd5d4e10e4916cde6b8687b63ac25ae3c8" if WINDOWS
+	else "3613e32436ed8a760b6faafdb70121c53fe2a39341df33182fd946685d712e68"
 )
-""" NeMo-Speech.cpp (Apache 2.0, with ggml under MIT and KenLM under LGPL 2.1), its CPU build for Windows: 8.3 MB. """
-PROGRAM_SHA256: str = "18b422adc6866fcc0778c6505a5ea0bd5d4e10e4916cde6b8687b63ac25ae3c8"
 MODEL_NAME: str = "nvidia/Nemotron-3-Diarization"
 """ The weights (OpenMDW 1.1) in q8_0, 102 MB, which the program downloads at the revision and SHA-256 it pins. """
 FOLDER: Path = APP_DATA / "diarization"
-PROGRAM: Path = FOLDER / f"nemo-speech-{VERSION}" / "bin" / "nemo-speech.exe"
+PROGRAM: Path = FOLDER / f"nemo-speech-{VERSION}" / "bin" / ("nemo-speech.exe" if WINDOWS else "nemo-speech")
 MODELS: Path = FOLDER / "models"
 BRIDGE_S: float = 0.5
 """ A voice's pauses shorter than this are spoken: chosen on half of the measured calls, it lowers their error on the other half. """
@@ -60,15 +67,22 @@ class DiarizationError(Exception):
 
 # Functions
 def speaker_turns(audio: Audio) -> list[Turn]:
-	""" The turns of each speaker in 16 kHz audio, the program and the model downloaded on the first call (110 MB). """
+	""" The turns of each speaker in 16 kHz audio. """
+	with tempfile.TemporaryDirectory(prefix="clairechan-diarization-") as folder:
+		wav = Path(folder) / "meeting.wav"
+		with sf.SoundFile(wav, "w", RATE, 1) as file:
+			file.write(audio)
+		return turns_in(wav)
+
+
+def turns_in(wav: Path) -> list[Turn]:
+	""" The turns of each speaker in a 16 kHz WAV, the program and the model downloaded on the first call (110 MB). """
 	install_program()
 	pull_model()
 	with tempfile.TemporaryDirectory(prefix="clairechan-diarization-") as folder:
-		wav, rttm = Path(folder) / "meeting.wav", Path(folder) / "meeting.rttm"
-		with sf.SoundFile(wav, "w", RATE, 1) as file:
-			file.write(audio)
+		rttm = Path(folder) / "meeting.rttm"
 		run("diarize", str(wav), "--model", MODEL_NAME, "--device", "cpu", *DIARIZE_OPTIONS, "--format", "rttm",
-			"--output", str(rttm), limit=time_limit(len(audio) / RATE))
+			"--output", str(rttm), limit=time_limit(sf.info(wav).duration))
 		if not rttm.exists():
 			raise DiarizationError("NeMo-Speech.cpp wrote no speaker turns")
 		return bridged(read_rttm(rttm.read_text(encoding="utf-8")), BRIDGE_S)
@@ -123,33 +137,22 @@ def install_program() -> None:
 	""" Downloads the program's archive, checks it, and unpacks it beside then into place, unless it is there. """
 	if PROGRAM.exists():
 		return
-	if sys.platform != "win32" or platform.machine().lower() not in ("amd64", "x86_64"):
-		raise DiarizationError("NeMo-Speech.cpp is set up here for Windows on x86-64 only")
+	if sys.platform not in ("win32", "linux") or platform.machine().lower() not in ("amd64", "x86_64"):
+		raise DiarizationError("NeMo-Speech.cpp is set up here for Windows and Linux on x86-64 only")
 	data = downloaded(PROGRAM_URL, PROGRAM_SHA256)
 	installed = PROGRAM.parent.parent
 	partial = installed.with_name(f"{installed.name}.part")
 	shutil.rmtree(partial, ignore_errors=True)
 	partial.mkdir(parents=True)
-	unpack(data, partial)
+	(partial / ARCHIVE).write_bytes(data)
+	shutil.unpack_archive(partial / ARCHIVE, partial)
 
-	if not (partial / "bin" / PROGRAM.name).exists():
+	if not (partial / UNPACKED / "bin" / PROGRAM.name).exists():
 		raise DiarizationError(f"{PROGRAM_URL} holds no {PROGRAM.name}")
 	# A folder left without its program, by an antivirus for one, would stop the move: Windows never moves a folder onto another
 	shutil.rmtree(installed, ignore_errors=True)
-	partial.replace(installed)
-
-
-def unpack(archive_data: bytes, folder: Path) -> None:
-	""" Writes the archive's files into the folder, without the folder they all lie in.
-	Its `bin` holds the program and its libraries, its `share` the index of the models it may pull and the licences. """
-	with zipfile.ZipFile(io.BytesIO(archive_data)) as archive:
-		for member in archive.infolist():
-			parts = Path(member.filename).parts[1:]
-			if member.is_dir() or not parts or ".." in parts or Path(member.filename).is_absolute():
-				continue
-			target = folder.joinpath(*parts)
-			target.parent.mkdir(parents=True, exist_ok=True)
-			target.write_bytes(archive.read(member))
+	(partial / UNPACKED).replace(installed)
+	shutil.rmtree(partial)
 
 
 def downloaded(url: str, sha256: str) -> bytes:

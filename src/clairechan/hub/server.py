@@ -27,11 +27,13 @@ from clairechan.hub import (
 	appearance,
 	calls,
 	clients,
+	discord,
 	from_client,
 	imports,
 	live_view,
 	maps,
 	mcp,
+	meetings,
 	notifications,
 	overview,
 	pc_ears,
@@ -53,6 +55,7 @@ from clairechan.hub.ears import Ears, Transcriber, add_ears
 from clairechan.hub.notifications import Notifications, Notifier
 from clairechan.hub.store import Conversation, Device, Store
 from clairechan.hub.store.session_messages import SessionMessage
+from clairechan.hub.titles import Titles
 from clairechan.hub.voice import Speaker
 from clairechan.hub.writing import Writing
 from clairechan.hub_protocol import PROTOCOL, to_hub, to_runner
@@ -79,7 +82,7 @@ class Hub:
 	""" The loop that owns what the hub keeps, set as it starts to serve: another thread asks through it. """
 
 	def __init__(self, store: Store, machines: Path = MACHINES) -> None:
-		self.store, self.machines, self.grace = store, machines, GRACE
+		self.store, self.machines, self.grace, self.shells = store, machines, GRACE, shells.Terminals()
 		self.runners: dict[str, WebSocket] = {}
 		self.clients: set[WebSocket] = set()
 		self.sign_ins: dict[WebSocket, tuple[str, str]] = {}
@@ -127,13 +130,15 @@ class Hub:
 		""" What last filled each conversation's context, as its runner told it. """
 		self.live: dict[str, to_hub.Live] = {}
 		""" How far each conversation's turn is, as its runner last told it. """
-		self.writing = Writing(self)
+		self.writing, self.titles, self.meetings = Writing(self), Titles(self), meetings.Meetings(self)
 		self.written: list[SessionMessage] | None = None
 		""" What the sessions wrote to one another, as the live view last read it: None once a step that may hold a message came. """
 		self.to_wake: set[str] = set()
 		""" The names and addresses of the sessions written to while the PC, which opens their conversations, was away. """
-		self.asked: dict[str, asyncio.Future[to_hub.Tasks | to_hub.Transcribed | to_hub.SessionSteps]] = {}
-		""" The answers waited for of the runners asked for background commands or for the words of a dictation, by request. """
+		self.asked: dict[str, asyncio.Future[
+			to_hub.Tasks | to_hub.Transcribed | to_hub.SessionSteps | to_hub.Branched | to_hub.Browsed
+		]] = {}
+		""" The answers waited for of the runners, by request: background commands, the words of a dictation, a fork, Discord. """
 		self.videos: weakref.WeakValueDictionary[str, asyncio.Queue[to_hub.VideoPiece]] = weakref.WeakValueDictionary()
 		""" The pieces of the videos the runners send, by request, kept while a client's answer reads them. """
 		self.matrix = appearance.read(appearance.matrix_file(self), to_client.Switches)
@@ -159,9 +164,9 @@ class Hub:
 		return self.notifications
 
 	async def working(self, runner: str) -> bool:
-		""" Whether a restart would cut a voice call, a turn of this runner, or a command a conversation left in the background.
-		A sister session, which may work for days, holds no restart back. """
-		return bool(self.calls) or runner in self.busy.values() or any(
+		""" Whether a restart would cut a voice call, a meeting, a turn of this runner, or a command a conversation left in the
+		background. A sister session, which may work for days, holds no restart back. """
+		return bool(self.calls) or self.meetings.working or runner in self.busy.values() or any(
 			live.tasks and (conversation := self.store.conversation(name)) and conversation.runner == runner and not conversation.child
 			for name, live in self.live.items()
 		)
@@ -194,11 +199,8 @@ class Hub:
 			await socket.send_text(to_runner.ENCODER.encode(message).decode())
 		except clients.SOCKET_ERRORS as error:
 			LOG.warning("Runner %s unreachable: %s", name, error)
-			match message:
-				case to_runner.About(conversation=conversation) if conversation:
-					await self.broadcast(to_client.Error(conversation=conversation, text=f"The {name} runner is unreachable."))
-				case _:
-					pass
+			if isinstance(message, to_runner.About) and message.conversation:
+				await self.broadcast(to_client.Error(conversation=message.conversation, text=f"The {name} runner is unreachable."))
 			return False
 		return True
 
@@ -234,13 +236,12 @@ class Hub:
 		return to_client.Hello(
 			conversations=[conversation.public() for conversation in self.store.conversations()], runners=sorted(self.runners),
 			limits=self.limits, voice=self.voice, busy=sorted(self.busy), machines=self.machine_names(),
-			speech=self.speaker is not None,
 			queues={
 				conversation: queue for conversation in sorted({prompt.conversation for prompt in self.store.prompts()})
 				if (queue := queues.queue_of(self, conversation))
 			},
 			late=sorted(self.late), matrix=self.matrix, appearance=self.appearance, accounts=accounts.listed(self), protocol=PROTOCOL,
-			live=self.live, works=self.store.works(), tables=round_table.course.listing(self).tables,
+			live=self.live, works=self.store.works(), tables=round_table.course.listing(self).tables, speech=self.speaker is not None,
 			overview=self.glance.told(),
 		)
 
@@ -287,11 +288,10 @@ def create_app(
 
 	clients.add_clients(app, authorize, hub)
 	clients.add_usage(app, store, authorize)
-	shell_tasks.add_tasks(app, authorize, hub)
+	for add in (shell_tasks.add_tasks, discord.add_discord, maps.add_maps, round_table.add_tables, live_view.add_live_view):
+		add(app, authorize, hub)
 	videos.add_videos(app, authorize, hub, allowed)
-	maps.add_maps(app, authorize, hub)
-	round_table.add_tables(app, authorize, hub)
-	live_view.add_live_view(app, authorize, hub)
+	meetings.add_meetings(app, authorize, hub, ears)
 	overview.add_sessions(app, authorize, hub)
 	security.add_tokens(app, store, authorize)
 	runners.add_runners(app, authorize, hub)

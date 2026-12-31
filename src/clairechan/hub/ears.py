@@ -8,7 +8,6 @@ Parakeet guesses the language as it goes, at times turning French into English h
 import asyncio
 import logging
 import threading
-import urllib.request
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Protocol
@@ -30,9 +29,6 @@ type Samples = np.ndarray[tuple[int], np.dtype[np.float32]]
 DICTATE_URL: str = "/ws/dictate"
 MODEL: Path = APP_DATA / "dictation" / "sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8"
 """ Parakeet TDT 0.6b v3 (CC-BY-4.0, 490 MB to download): 25 European languages, punctuated, 5 s of speech in under a second. """
-VAD_URL: str = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx"
-""" Silero VAD (MIT, 0.6 MB), which tells whether a stretch of sound holds a voice. """
-VAD_MODEL: Path = APP_DATA / "dictation" / "silero_vad.onnx"
 VAD_WINDOW: int = 512
 NAMES: tuple[str, ...] = ("Claude", "Claude Opus", "Claude Sonnet", "Claude Haiku", "Claude Fable")
 """ What Parakeet mishears unless told to expect it, as it is told her name and the PC's glossary. """
@@ -120,15 +116,7 @@ class Ears:
 		if self.model:
 			return self.model
 		models.fetched("asr-models", MODEL)
-		if not VAD_MODEL.exists():
-			partial = VAD_MODEL.with_suffix(".part")
-			urllib.request.urlretrieve(VAD_URL, partial)
-			partial.rename(VAD_MODEL)
-
-		config = sherpa_onnx.VadModelConfig()
-		# Under its default of 0.5, so that a quiet voice is kept
-		config.silero_vad.model, config.silero_vad.threshold, config.sample_rate = str(VAD_MODEL), 0.3, RATE
-		self.detector = sherpa_onnx.VoiceActivityDetector(config, buffer_size_in_seconds=SETTLE_BYTES // BYTES_S + 1)
+		self.detector = models.voice_detector(SETTLE_BYTES // BYTES_S + 1)
 
 		# To expect words, sherpa wants a SentencePiece vocabulary with scores: the earlier a token, the likelier
 		tokens = (MODEL / "tokens.txt").read_text(encoding="utf-8").splitlines()

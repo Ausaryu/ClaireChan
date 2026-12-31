@@ -12,6 +12,7 @@ from stouputils.typing import JsonDict
 import clairechan.app.core as app_module
 import clairechan.app.permissions as permissions_module
 from clairechan.app.sessions import cut
+from clairechan.app.sessions.user_turns import UserTurns
 from clairechan.claude_code import hooks
 from clairechan.config import Config
 from clairechan.conversations.accounts import Account, Pool
@@ -98,8 +99,10 @@ class Stub(QObject):
 		super().__init__()
 		self.config = Config.load()
 		self.corrector = Corrector()
+		self.turns = UserTurns()
 		self.applied = 0
 		self.compactions: set[str] = set()
+		self.running: list[str] = []
 
 	def apply_changes(self) -> None:
 		self.applied += 1

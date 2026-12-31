@@ -2,9 +2,12 @@
 # Imports
 import logging
 
+from PySide6.QtWidgets import QMessageBox
+
 from clairechan.conversations.permission import QUESTION_TOOL, questions_of
 from clairechan.face import avatar as avatar_module
 from clairechan.face.actions.agents.ending import Ending
+from clairechan.face.actions.discord.forum.orders import Request
 from clairechan.face.assistant import Assistant
 from clairechan.face.permission.view import bubble_markdown, escaped
 from clairechan.face.presence import HEARD_MS, reading_ms
@@ -16,6 +19,16 @@ LOG: logging.Logger = logging.getLogger("clairechan")
 
 
 # Functions
+def confirms_model(provider: str, model: str) -> bool:
+	""" Whether the user lets the conversation's history go to another provider, which `model` needs. """
+	question = tr(
+		f"Send the conversation history to {provider} and continue with {model}?",
+		f"Transférer l'historique à {provider} et continuer avec {model} ?",
+	)
+	buttons = QMessageBox.StandardButton
+	return QMessageBox.question(None, "ClaireChan", question, buttons.Yes | buttons.No, buttons.No) == buttons.Yes
+
+
 def tell_unheard(assistant: Assistant) -> None:
 	""" Whisper did not transcribe what the keys held in time, most often as another program saturates the GPU. """
 	said = tr(
@@ -69,6 +82,19 @@ def tell_sister_asks(assistant: Assistant, name: str, request: Asked) -> None:
 		said = tr(f"{name} needs your OK.", f"{name} a besoin de ton accord.")
 		asked = bubble_markdown(request.tool, tool_input)
 	shown = f"{said}\n\n{asked}\n\n{tr('Answer it on the hub.', 'Réponds-lui sur le hub.')}"
+	avatar_module.chime("done")
+	assistant.appear("present", bubble=shown)
+	assistant.presence.stay(reading_ms(shown))
+	assistant.say_aloud(said)
+
+
+def tell_forum_asks(assistant: Assistant, request: Request) -> None:
+	""" Someone on Discord wants something of this PC: she shows up beside the window that asks, which alone takes the answer. """
+	LOG.info("A Discord forum asks: %s", request.order.kind)
+	if assistant.asking:
+		return
+	said = tr("Someone on Discord asks something of this PC.", "Quelqu'un sur Discord demande quelque chose à ce PC.")
+	shown = f"{said}\n\n{tr('Answer in the window.', 'Réponds dans la fenêtre.')}"
 	avatar_module.chime("done")
 	assistant.appear("present", bubble=shown)
 	assistant.presence.stay(reading_ms(shown))

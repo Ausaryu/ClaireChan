@@ -2,6 +2,7 @@
 # Imports
 import sys
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -18,11 +19,12 @@ from clairechan.app import spoken_conversations
 from clairechan.app.hub_link.bridge import HubBridge
 from clairechan.app.hub_link.link import HubLink
 from clairechan.app.sessions import cut, session
+from clairechan.app.sessions.mcp_server import ActionServer
 from clairechan.claude_code import hooks, stream
 from clairechan.conversations.accounts import Account
 from clairechan.hub_protocol import to_hub
 from clairechan.hub_protocol.events import asked_of
-from clairechan.link import to_core, to_face
+from clairechan.link import Link, to_core, to_face
 from clairechan.voice.meeting import MEETING
 
 
@@ -207,6 +209,19 @@ def test_a_conversation_that_only_waits_for_a_permission_does_not_hold_back_a_ch
 	assert face.applied == 1 and core_.reload.waiting
 
 
+def test_a_change_of_code_waits_for_the_end_of_the_recording_of_a_voice_channel(core: tuple[app_module.Core, Peer]) -> None:
+	core_, _peer = core
+	face = core_.face
+	assert isinstance(face, Stub)
+	core_.on_message(to_core.Recording(on=True))
+	core_.on_message(to_core.Free())
+	assert face.applied == 0
+	core_.on_message(to_core.Recording(on=False))
+	assert face.applied == 1
+	core_.on_message(to_core.Recording(on=False))
+	assert face.applied == 1
+
+
 def test_a_change_of_code_waits_for_the_stop_hooks_of_a_turn_that_ended(core: tuple[app_module.Core, Peer]) -> None:
 	core_, _peer = core
 	face = core_.face
@@ -217,6 +232,23 @@ def test_a_change_of_code_waits_for_the_stop_hooks_of_a_turn_that_ended(core: tu
 	assert face.applied == 0
 
 	ended.hooks_running = False
+	eventually(lambda: face.applied, "the change to be applied")
+
+
+def test_a_change_of_code_waits_for_the_tool_her_face_runs_for_a_sister_session(core: tuple[app_module.Core, Peer]) -> None:
+	core_, _peer = core
+	face, line = core_.face, Link()
+	assert isinstance(face, Stub)
+	core_.tools = ActionServer(line)
+	with ThreadPoolExecutor() as pool:
+		call = pool.submit(core_.tools.call, "minecraft_start", {})
+		eventually(lambda: line.asked, "the call to reach her face")
+		core_.reload.apply_when_free()
+		applied = face.applied
+		line.fail_asked()
+		call.result()
+
+	assert applied == 0
 	eventually(lambda: face.applied, "the change to be applied")
 
 

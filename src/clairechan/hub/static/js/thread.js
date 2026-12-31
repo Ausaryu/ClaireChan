@@ -4,6 +4,7 @@ import { state, unfolded } from "./state.js";
 import { $, element } from "./dom.js";
 import { confirmAction } from "./dialog.js";
 import { wireMessageMenu } from "./message-menu.js";
+import { branchedNote } from "./branches.js";
 import { faceImage, hubText, moment, stamp, t } from "./i18n.js";
 import { send } from "./hub.js";
 import { FOREIGN, copyButton, foreign, rich } from "./markdown.js";
@@ -159,7 +160,7 @@ function renderEvent(event, next, brief) {
 			const node = element("div", "msg mine");
 			if (event.images?.length) node.append(pictureRow(event.images));
 			const text = event.text || "";
-			wireMessageMenu(node, text, event.images);
+			wireMessageMenu(node, event);
 			if (event.heard) {
 				const heard = element("div", "heard");
 				heard.append(element("div", "version", t("heardAs")), element("div", "", event.heard));
@@ -200,6 +201,8 @@ function renderEvent(event, next, brief) {
 			return element("div", "moved", t("madeSister"));
 		case "cleared":
 			return element("div", "cleared", t("cleared"));
+		case "branched":
+			return branchedNote(event);
 		default:
 			return null;
 	}
@@ -308,7 +311,8 @@ function heardMark(node, event) {
 function written(event) {
 	const node = element("div", "msg written");
 	const label = element("div", "from");
-	label.append(faceImage(), element("span", "", t({ app: "toldAgain", table: "table", terminal: "shell", plugin: "fromPlugin" }[event.origin] || "fromChild")));
+	const names = { app: "toldAgain", table: "table", made: "madeConversation", terminal: "shell", plugin: "fromPlugin" };
+	label.append(faceImage(), element("span", "", t(names[event.origin] || "fromChild")));
 	node.append(label);
 	rich(node, event.text || "");
 	if (event.origin === "terminal") foldPrinted(node, `${state.current}:printed:${event.at}`);

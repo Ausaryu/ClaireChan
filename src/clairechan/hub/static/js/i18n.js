@@ -51,6 +51,8 @@ const HUB_TEXTS = {
 	"A picture could not be read.": "pictureUnreadable",
 	"It runs a turn: move it once done.": "turnRunning",
 	"It runs a turn: clear it once done.": "turnRunningClear",
+	"It runs a turn: rewind once done.": "turnRunningRewind",
+	"Its machine is out of reach: rewind once back.": "awayRewind",
 	"Its session stopped twice before it answered.": "queuedCut",
 	"Its machine is out of reach: clear it once back.": "awayClear",
 	"Its machine is out of reach: undo once back.": "awayUnclear",
@@ -64,6 +66,18 @@ const HUB_TEXTS = {
 	"a table seats 8 voices at most": "tableFull",
 	"the synthesis changed meanwhile": "tableChanged",
 	"It ended its turn without writing on the table.": "tableSilent",
+	"This meeting is not over.": "meetingNotOver",
+	"Nothing was heard.": "meetingNothingHeard",
+	"The voices could not be told apart.": "meetingVoicesFailed",
+	"The report could not be written.": "meetingReportFailed",
+	"The hub has no Claude account to write the report.": "meetingNoAccount",
+	"The meeting could not be closed.": "meetingCloseFailed",
+	"The PC is not connected.": "meetingPcOff",
+	"The PC did not answer.": "meetingPcSilent",
+	"The Discord bot is off on the PC.": "discordBotOff",
+	"This channel is gone.": "discordRoomGone",
+	"This file is gone.": "discordFileGone",
+	"This file is too large to go through the hub.": "discordFileLarge",
 };
 export const hubText = (text) => (HUB_TEXTS[text] ? t(HUB_TEXTS[text]) : text);
 
@@ -87,6 +101,7 @@ function clocks() {
 	return {
 		day: new Intl.DateTimeFormat(LOCALE, { timeZone }), date: new Intl.DateTimeFormat(LOCALE, date), time,
 		today: new Intl.DateTimeFormat(LOCALE, short), earlier: new Intl.DateTimeFormat(LOCALE, { ...short, ...date }),
+		old: new Intl.DateTimeFormat(LOCALE, { ...short, ...date, year: "numeric" }),
 	};
 }
 
@@ -125,10 +140,11 @@ export function ago(seconds) {
 	return ELAPSED.format(-Math.floor(minutes / length), unit);
 }
 
-/** The time of a moment in the chosen time zone, with its day when it is not today. */
+/** The time of a moment in the chosen time zone, with its day when it is not today and its year when it is another. */
 export function moment(seconds) {
 	const date = new Date(seconds * 1000);
-	return (today(date) ? clock.today : clock.earlier).format(date);
+	if (today(date)) return clock.today.format(date);
+	return (date.getFullYear() === new Date().getFullYear() ? clock.earlier : clock.old).format(date);
 }
 
 export function stamp(at) {

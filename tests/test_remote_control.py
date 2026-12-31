@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 import stouputils as stp
-from claude_hooks import body, event
+from claude_hooks import body, event, never_ask
 from fake_terminal import FakePty
 from PySide6.QtCore import QObject
 from PySide6.QtWidgets import QApplication
@@ -46,9 +46,6 @@ READY: str = "Remote Control active https://claude.ai/code/session_01AbC\r\n"
 
 
 # Functions
-def never_ask(_tool: str, _tool_input: JsonDict) -> str | None:
-	return None
-
 
 def kill_nothing(_pid: int) -> None:
 	""" Stands in for `stp.kill_process_tree`, the fake terminal having no process. """

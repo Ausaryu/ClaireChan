@@ -2,12 +2,15 @@
 "src/clairechan/app/core.py" = 421
 "src/clairechan/app/hub_link/bridge.py" = 359
 "src/clairechan/claude_code/stream.py" = 307
-"src/clairechan/face/actions/desktop/service.py" = 300
+"src/clairechan/config.py" = 302
+"src/clairechan/engines/codex_process.py" = 309
+"src/clairechan/face/__main__.py" = 302
 "src/clairechan/face/avatar/__init__.py" = 520
 "src/clairechan/face/bubble/__init__.py" = 306
 "src/clairechan/face/markdown.py" = 384
 "src/clairechan/face/menu/__init__.py" = 571
-"src/clairechan/face/tray/__init__.py" = 427
+"src/clairechan/face/tray/__init__.py" = 382
+"src/clairechan/runner/client.py" = 301
 "src/clairechan/voice/listener.py" = 356
 
 [cast]
@@ -18,10 +21,10 @@
 [Any]
 "src/clairechan/claude_code/transcripts.py" = 1
 "src/clairechan/conversations/permission.py" = 1
-"src/clairechan/face/actions/desktop/service.py" = 1
 "src/clairechan/face/actions/hidden/__init__.py" = 1
 "src/clairechan/face/avatar/__init__.py" = 1
 "src/clairechan/face/bubble/__init__.py" = 1
+"src/clairechan/hub/meetings/recording.py" = 1
 "src/clairechan/hub/push.py" = 1
 "src/clairechan/runner/client.py" = 2
 "src/clairechan/voice/core_audio.py" = 5
@@ -29,8 +32,7 @@
 [JsonDict]
 "src/clairechan/app/core.py" = 3
 "src/clairechan/app/hub_link/bridge.py" = 3
-"src/clairechan/app/process.py" = 2
-"src/clairechan/app/sessions/hook_server.py" = 3
+"src/clairechan/app/sessions/hook_server.py" = 2
 "src/clairechan/app/sessions/mcp_server.py" = 10
 "src/clairechan/app/sessions/remote/session.py" = 3
 "src/clairechan/app/sessions/session.py" = 5

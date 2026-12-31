@@ -18,6 +18,7 @@
 		"hub runner>hub event/reply: {conversation: str, event: {kind: str, text: str}, kind: str}",
 		"hub runner>hub event/said: {conversation: str, event: {kind: str, text: str}, kind: str}",
 		"hub runner>hub event/session: {conversation: str, event: {account: str, kind: str, session: str}, kind: str}",
+		"hub runner>hub event/thought: {conversation: str, event: {kind: str, text: str}, kind: str}",
 		"hub runner>hub taken: {done: [str], kind: str}",
 		"hub runner>hub taken: {kind: str, prompts: [str]}"
 	],

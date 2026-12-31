@@ -48,6 +48,7 @@ dev = [
 	"pytest-timeout>=2.4.0",
 	"pytest-xdist",
 	"ruff",
+	{ include-group = "discord-voice" },
 ]
 # The voice app of the PC: her ears, her voice, the windows of other applications, the terminal of the remote control mode
 pc = [
@@ -74,11 +75,24 @@ hub = [
 	"pywinpty>=2.0; sys_platform == 'win32'",
 	"qrcode",
 	"sherpa-onnx>=1.13",
+	"soundfile",
 	"uvicorn",
+]
+# Her Discord tools, off until the user turns them on, which the app runs without
+discord = ["discord.py>=2.7.1"]
+# The transcription of a Discord voice channel. discord.py cannot hear a channel, and the released discord-ext-voice-recv cannot
+# decrypt one since Discord encrypts calls end to end (DAVE): this commit of a fork does, until its pull request #54 is merged
+discord-voice = [
+	{ include-group = "discord" },
+	"davey>=0.1.4,<0.2",
+	"discord-ext-voice-recv @ git+https://github.com/rdphillips7/discord-ext-voice-recv@e0cc062ee2fe10311ffacdd4a4d00de707d6b1a7",
+	"discord.py[voice]>=2.7.1",
 ]
 
 [tool.uv]
 default-groups = ["dev", "pc", "hub"]
+# discord.py asks for PyNaCl below 1.6, whose libsodium has the flaws PYSEC-2026-1448 and PYSEC-2026-3002
+override-dependencies = ["pynacl>=1.6.2"]
 
 [tool.pytest.ini_options]
 # A test that hangs fails with its stack instead of blocking the whole run, the stacks of all its threads written at 60 s

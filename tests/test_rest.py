@@ -148,6 +148,28 @@ def test_a_turn_whose_end_no_hook_told_ends_on_the_hub_too(bench: Bench) -> None
 	assert isinstance(bench.events()[-1].event, to_hub.Failed)
 
 
+@pytest.mark.parametrize("during_a_turn", [False, True])
+def test_a_text_that_starts_with_an_unknown_command_is_typed_again_as_a_prompt_once_claude_code_rests(
+	bench: Bench, monkeypatch: pytest.MonkeyPatch, *, during_a_turn: bool,
+) -> None:
+	monkeypatch.setattr(typed_into, "COMMAND_WAIT_MS", 50)
+	session, terminal = bench.session, FakePty.spawned[-1]
+	terminal.show_box()
+	if during_a_turn:
+		bench.hook("UserPromptSubmit", prompt="Range.")
+	session.send("/site is down")
+	eventually(lambda: terminal.sent == ["/site is down"], "the text to be entered")
+	terminal.output.put("\r\nUnknown command: /site\r\nArgs from unknown skill: is down\r\n")
+	if during_a_turn:
+		eventually(lambda: session.refused, "the refusal to be read")
+		assert terminal.sent == ["/site is down"]
+		bench.write(user("Range."), {"type": "assistant"})
+		bench.hook("Stop", last_assistant_message="Rangé.")
+
+	eventually(lambda: terminal.sent == ["/site is down", " /site is down"], "the text to be entered as a prompt")
+	assert session.occupied and "Unknown" not in str(bench.told)
+
+
 def test_a_compaction_is_left_to_run_though_the_transcript_tells_nothing_of_it(bench: Bench) -> None:
 	bench.write(user("Range."), {"type": "assistant"}, ENDED)
 	bench.hook("PreCompact", trigger="manual", custom_instructions="")

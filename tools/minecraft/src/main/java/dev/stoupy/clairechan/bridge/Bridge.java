@@ -82,8 +82,8 @@ public final class Bridge implements ClientModInitializer {
 			route(server, "/record_start", Recording::start);
 			server.createContext("/record_stop", exchange -> answer(exchange, Recording.stop()));
 			server.start();
-			// Its dispatcher thread would keep the game from exiting.
-			ClientLifecycleEvents.CLIENT_STOPPING.register(client -> server.stop(0));
+			// Its dispatcher thread would keep the game from exiting. The answer to /quit, still being written, has a second to leave.
+			ClientLifecycleEvents.CLIENT_STOPPING.register(client -> server.stop(1));
 		} catch (IOException e) {
 			throw new IllegalStateException("The bridge cannot listen on port " + PORT, e);
 		}

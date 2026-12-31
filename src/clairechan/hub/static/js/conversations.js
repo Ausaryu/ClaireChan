@@ -18,6 +18,7 @@ import { renderCall } from "./call.js";
 import { nameTab, visited } from "./address.js";
 import { post, settle } from "./outbox.js";
 import { renderAwaiting, seen, terminalSection } from "./overview.js";
+import { renderCommands } from "./commands.js";
 import { showTables } from "./tables/page.js";
 import { editRow, editedIn, leaveTitle, secondClick } from "./retitle.js";
 
@@ -38,17 +39,20 @@ function childState(conversation) {
 	return element("span", `child-state ${conversation.child}`, t(CHILD_STATES[conversation.child] || "childDone"));
 }
 
-// A branch leaving the main line, the mark of a child session in the list and the bar
-function childIcon() {
+/** @param {string} lines The path it draws */
+export function sectionIcon(lines) {
 	const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
 	icon.setAttribute("viewBox", "0 0 24 24");
 	icon.setAttribute("aria-hidden", "true");
 	icon.classList.add("child-icon");
 	const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-	path.setAttribute("d", "M6 3v12M6 15a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 9c0 5-12 4-12 6");
+	path.setAttribute("d", lines);
 	icon.append(path);
 	return icon;
 }
+
+// A branch leaving the main line, the mark of a child session in the list and the bar
+const childIcon = () => sectionIcon("M6 3v12M6 15a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 9c0 5-12 4-12 6");
 
 // The conversation the PC's voice talks to, which its push to talk goes to
 function voiceBadge() {
@@ -70,7 +74,7 @@ export function title(conversation) {
  */
 export function showPage(page, how) {
 	state.page = page;
-	for (const id of ["settings", "consumption", "maps", "live", "tables", "plugin"]) $(id).hidden = id !== page;
+	for (const id of ["settings", "consumption", "maps", "live", "tables", "plugin", "meetings", "discord"]) $(id).hidden = id !== page;
 	document.querySelector("main").hidden = Boolean(page);
 	for (const button of $("views").querySelectorAll("button")) {
 		if (button.dataset.view === (page === "plugin" ? `p:${state.plugin}` : page)) button.setAttribute("aria-current", "page");
@@ -182,7 +186,7 @@ export function search() {
 	const query = /** @type {HTMLInputElement} */ ($("search")).value.trim();
 	const results = $("matches");
 	results.hidden = !query;
-	$("list").hidden = $("children").hidden = Boolean(query);
+	$("list").hidden = $("children").hidden = $("commands").hidden = Boolean(query);
 	results.replaceChildren();
 	renderAwaiting();
 	if (!query) return;
@@ -296,29 +300,41 @@ function childShown(child, open, current) {
 	return open || child.child === "running" || child.id === current;
 }
 
+/**
+ * The head of a section at the foot of the drawer, which folds what ended
+ * @param {{icon: SVGElement, name: string, hint: string, open: boolean, running: number, toggle: () => void}} section
+ */
+export function sectionHead({ icon, name, hint, open, running, toggle }) {
+	const head = element("button", `section-head${open ? " open" : ""}`);
+	head.type = "button";
+	head.title = hint;
+	head.setAttribute("aria-expanded", String(open));
+	head.append(icon, element("span", "section-name", name));
+	if (running) head.append(element("span", "busy", t("childCount", running)));
+	head.onclick = toggle;
+	return head;
+}
+
 // The child sessions sit under the conversations, at the foot of the drawer: those running or open always, those ended once unfolded
 function childSection(children) {
 	const running = children.filter((child) => child.child === "running").length;
 	const shown = (child) => childShown(child, state.childrenOpen, state.current);
 	const folded = children.filter((child) => !shown(child));
 	const hidden = folded.length;
-	const head = element("button", `section-head${state.childrenOpen ? " open" : ""}`);
-	head.type = "button";
-	head.title = t("childSessionTitle");
-	head.setAttribute("aria-expanded", String(state.childrenOpen));
-	head.append(childIcon(), element("span", "section-name", t("childSessions")));
-	if (running) head.append(element("span", "busy", t("childCount", running)));
-	if (hidden) head.append(element("span", "count", t("childHidden", hidden)));
-	if (folded.some((child) => state.unread.has(child.id))) head.append(element("span", "unread", t("fresh")));
-	head.onclick = () => {
+	const toggle = () => {
 		state.childrenOpen = !state.childrenOpen;
 		save(CHILDREN_KEY, state.childrenOpen ? "1" : "");
 		renderChildren();
 	};
+	const head = sectionHead({
+		icon: childIcon(), name: t("childSessions"), hint: t("childSessionTitle"), open: state.childrenOpen, running, toggle,
+	});
+	if (hidden) head.append(element("span", "count", t("childHidden", hidden)));
+	if (folded.some((child) => state.unread.has(child.id))) head.append(element("span", "unread", t("fresh")));
 	return [head, ...children.filter(shown).map(conversationItem)];
 }
 
-const newest = (a, b) => b.updated - a.updated;
+export const newest = (a, b) => b.updated - a.updated;
 
 function renderChildren() {
 	if (editedIn($("children"))) return;
@@ -339,6 +355,7 @@ export function renderList() {
 	renderChildren();
 	renderPluginTalks();
 	renderAwaiting();
+	renderCommands();
 }
 
 // The conversations the plugin shown started, folded above its tab

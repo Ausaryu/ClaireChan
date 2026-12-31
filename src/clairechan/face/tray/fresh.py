@@ -36,6 +36,7 @@ def show(tray: Tray, config: Config) -> None:
 		tray.styles = [(config.voice_style, f"#{config.voice_style}"), *tray.styles]
 		tray.voice_style.options = tuple(text for _, text in tray.styles)
 	tray.voice_style.index = [style for style, _ in tray.styles].index(config.voice_style)
+	tray.discord.after.on, tray.discord.hub_dms.on = config.discord_transcribe_after, config.discord_hub_dms
 	pages = {
 		"Appearance": tray.appearance, "Voice": tray.voice, "Listening": tray.listening, "Meetings": tray.meetings,
 		"Controls": tray.controls,
