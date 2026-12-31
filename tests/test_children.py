@@ -7,6 +7,7 @@ from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from functools import partial
 from pathlib import Path
+from types import SimpleNamespace
 
 import psutil
 import pytest
@@ -16,12 +17,12 @@ from stouputils.typing import JsonDict
 
 from clairechan.claude_code import attached, background, terminal, transcripts
 from clairechan.conversations.accounts import Pool
-from clairechan.face import notices
+from clairechan.face import notices, turn
 from clairechan.face.actions.agents import asked, children, ending, service as agents
 from clairechan.face.assistant import Assistant
 from clairechan.hub_protocol import sister_asks, sister_jobs
 from clairechan.hub_protocol.events import asked_of
-from clairechan.hub_protocol.session_messages import session_prompt
+from clairechan.hub_protocol.session_messages import session_prompt, started_by
 from clairechan.link import to_core, to_face
 
 
@@ -448,18 +449,49 @@ def test_a_sister_end_she_has_not_learned_yet_survives_her_face_starting_again(a
 	assert sent == ["ouvre Spotify"]
 
 
-def test_a_sister_she_asked_to_be_woken_for_starts_a_turn_with_its_report_already_read(assistant: Assistant) -> None:
-	sent: list[tuple[str, str]] = []
+@pytest.mark.parametrize("wake", [True, False])
+def test_the_end_of_a_sister_goes_to_the_conversation_that_started_it_and_not_to_the_one_she_talks_to(
+	assistant: Assistant, monkeypatch: pytest.MonkeyPatch, *, wake: bool,
+) -> None:
+	sent = sent_by(assistant)
+	ended: list[to_core.SisterEnded] = []
+	monkeypatch.setattr(turn, "PEER", SimpleNamespace(send=ended.append))
 
-	def keep(text: str, origin: str) -> None:
-		sent.append((text, origin))
+	notices.tell_sister_ended(assistant, sister_ending(wake=wake, parent="c-post", report="C:/reports/rapport.md"))
+	assert not sent and "Ils passent" in assistant.avatar.bubble.text
+	assistant.on_command("ouvre Spotify")
 
-	assistant.turn.send.connect(keep)
+	[message] = ended
+	assert (message.parent, message.wake) == ("c-post", wake)
+	assert "Ils passent." in message.text and "C:/reports/rapport.md" in message.text
+	assert "Ils passent" not in sent[0]
 
+
+def test_a_sister_no_conversation_started_wakes_nobody_but_for_the_dream(assistant: Assistant) -> None:
+	sent = sent_by(assistant)
 	notices.tell_sister_ended(assistant, sister_ending(wake=True))
+	assert not sent and "Ils passent" in assistant.avatar.bubble.text
+	notices.tell_sister_ended(assistant, sister_ending(wake=True, dream=True))
+	assert "Patch : à appliquer." in sent[0]
 
-	assert [origin for _text, origin in sent] == ["child"]
-	assert "Patch : à appliquer." in sent[0][0]
+
+def test_the_transcript_of_a_sister_tells_who_started_it_and_where_its_report_is(
+	tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+	report = tmp_path / "rapport.md"
+	report.write_text("# Lot\n\n🟢 Fini.\n", encoding="utf-8")
+	brief = f"Fais le lot. Le rapport est dans {report}." + started_by("Un post (Discord)", "c-post")
+	rows = [
+		{"type": "user", "timestamp": "2026-01-01T00:00:00Z", "message": {"content": brief}},
+		{"type": "assistant", "message": {"content": [{"type": "text", "text": "Fini."}]}},
+	]
+	(tmp_path / "project").mkdir()
+	(tmp_path / "project" / "ab12-0000.jsonl").write_text("\n".join(json.dumps(row) for row in rows), encoding="utf-8")
+	monkeypatch.setattr(transcripts, "PROJECTS", tmp_path)
+
+	told = ending.read("Lot", "ab12", "ab12-0000", failed=False, quiet=False, wake=True)
+
+	assert (told.parent, told.report) == ("c-post", str(report))
 
 
 def test_what_the_user_asked_a_sister_themselves_reaches_her_next_turn_and_is_not_announced(assistant: Assistant) -> None:

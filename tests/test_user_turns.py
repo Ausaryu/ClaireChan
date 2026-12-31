@@ -12,6 +12,7 @@ from stouputils.typing import JsonDict
 from waiting import eventually
 
 from clairechan.app.sessions.hook_server import HookServer
+from clairechan.app.sessions.sister_notes import SisterNotes
 from clairechan.app.sessions.stream import StreamSession
 from clairechan.app.sessions.user_turns import SEND, TRANSCRIPTION, UserTurns
 from clairechan.claude_code import NOTES_OPEN
@@ -158,6 +159,42 @@ def test_a_subagent_or_an_unreadable_transcript_leaves_a_doubt(conversation: Con
 	assert not conversation.sends(agent_id="a1")
 	assert not conversation.sends(transcript_path=str(tmp_path / "none.jsonl"))
 	assert conversation.sends()
+
+
+def test_the_end_of_a_sister_joins_the_next_prompt_of_its_parent_once_which_is_no_longer_the_users_alone(
+	app: QApplication, tmp_path: Path,
+) -> None:
+	conversation = Conversation(tmp_path / "s1.jsonl")
+	judged: list[bool] = []
+
+	def ask_first(tool: str, tool_input: JsonDict, task: str, *, by_user: bool) -> str | None:
+		judged.append(by_user)
+		return None
+
+	# Another process of the app kept it, before a restart
+	SisterNotes().add("c1", "Tests ended.")
+	server = HookServer(ask_first, StreamSession)
+	SERVERS.append(server)
+
+	def post(to: str, name: str, **fields: object) -> bytes:
+		with urlopen(Request(f"{server.url}/{to}", body(name, transcript_path=str(conversation.transcript), **fields))) as reply:
+			return reply.read()
+
+	def turns() -> list[bytes]:
+		learned = [post("c2", "UserPromptSubmit", prompt=ASKED), post("c1", "UserPromptSubmit", prompt="/compact")]
+		for _ in range(2):
+			server.turns.expect("c1", ASKED, "")
+			learned.append(post("c1", "UserPromptSubmit", prompt=ASKED))
+			post("c1", "PreToolUse", tool_name=SEND, tool_input={})
+			post("c1", "Stop")
+		return learned
+
+	with ThreadPoolExecutor() as pool:
+		posted = pool.submit(turns)
+		eventually(posted.done, "the hooks to be answered")
+		learned = posted.result()
+	assert [b"Tests ended." in reply for reply in learned] == [False, False, True, False]
+	assert judged == [False, True]
 
 
 def test_the_hook_server_tells_who_judges_a_call_that_the_user_asked_for_it(app: QApplication, tmp_path: Path) -> None:
