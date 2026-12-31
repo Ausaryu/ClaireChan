@@ -4,6 +4,7 @@ import base64
 import binascii
 import hashlib
 import json
+import mimetypes
 import struct
 import time
 from pathlib import Path
@@ -39,6 +40,8 @@ NOT_LOADED: frozenset[str] = frozenset({
 itself, the licences of what it vendors and the types of its terminal. """
 ROUTES: dict[str, str] = {"index.html": "/", "manifest.webmanifest": "/manifest.webmanifest"}
 """ The files of `STATIC` the hub serves at the root, which the service worker keeps under that address. """
+# The registry of Windows may give these modules another type, with which a browser refuses them and the page never starts
+mimetypes.add_type("text/javascript", ".mjs")
 
 
 # Functions
