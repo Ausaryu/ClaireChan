@@ -74,6 +74,11 @@ def test_the_gear_turns_the_allowlist_on_and_answers_a_request(server: FakeDisco
 	page, service = bot
 	page.press("document.getElementById('discord-gear')")
 	in_gear(page, "The bot is online.")
+	folds = f"[...{CHOICES}.querySelectorAll('details')]"
+	assert page.run(f"{folds}.map((each) => [each.querySelector('h3').textContent, each.open])") == [
+		["Address book", False], ["Allowlist", False], ["Blocklist", False],
+	]
+	page.run(f"{folds}.forEach((each) => each.querySelector('summary').click())")
 	assert not service.kept.now.allowlist
 	page.run("document.getElementById('discord-allowlist').click()")
 	eventually(lambda: service.kept.now.allowlist, "the allowlist")
@@ -87,13 +92,24 @@ def test_the_gear_turns_the_allowlist_on_and_answers_a_request(server: FakeDisco
 	press(page, "Remove")
 	eventually(lambda: not service.kept.now.may_talk(ADA), "Ada off the allowlist")
 
-	press(page, "Block someone")
+	page.run(f"{CHOICES}.querySelector('button[aria-label=\"Block someone (Blocklist)\"]').click()")
+	assert page.run("document.activeElement.id") == "discord-find"
 	press(page, "Block")
 	eventually(lambda: page.run("Boolean(document.querySelector('dialog.question-dialog[open]'))"), "the question")
 	page.run("document.querySelector('dialog.question-dialog[open] [value=accept]').click()")
 	eventually(lambda: service.kept.now.blocks(ADA), "Ada on the blocklist")
 	in_gear(page, "Blocklist (1)")
+	assert page.run(f"{folds}.every((each) => each.open)"), "what the user unfolded stays so as the lists change"
 	assert "Address book (" not in str(page.run(f"{CHOICES}.innerText")), "nobody is there without a nickname nor a note"
+	lens = f"{CHOICES}.querySelector('button[aria-label=\"Search here (Blocklist)\"]')"
+	page.run(f"{lens}.click()")
+	assert page.run("document.activeElement.id") == "discord-sift"
+	page.type("nobody")
+	in_gear(page, "Nobody has this name.")
+	page.run(f"{lens}.click()")
+	eventually(lambda: "Nobody has this name." not in str(page.run(f"{CHOICES}.innerText")), "the whole list")
+	page.run(f"{lens}.click()")
+	page.type("ada")
 	press(page, "Unblock")
 	eventually(lambda: not service.kept.now.blocks(ADA), "Ada off the blocklist")
 
