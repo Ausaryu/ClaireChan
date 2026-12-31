@@ -53,7 +53,7 @@ def sendable(text: str) -> Path:
 	>>> sendable("//server/share/notes.txt")
 	Traceback (most recent call last):
 	...
-	clairechan.face.actions.discord.service.RefusedError: Give the whole path of a file of this PC: //server/share/notes.txt
+	clairechan.discord_bot.refusals.RefusedError: Give the whole path of a file of this PC: //server/share/notes.txt
 	"""
 	if not PLAIN_PATH.fullmatch(text):
 		raise RefusedError(tr(
