@@ -76,6 +76,16 @@ def test_a_command_runs_until_its_notice_tells_its_status_exit_code_and_time(tmp
 	assert (other.id, other.status, other.code) == ("b2", RUNNING, None)
 
 
+def test_a_command_the_session_stopped_ends_there_as_no_notice_tells_it(tmp_path: Path) -> None:
+	stopped = {
+		"type": "user", "timestamp": LATER.format(5), "message": {"content": [{"type": "tool_result", "tool_use_id": "use-stop"}]},
+		"toolUseResult": {"message": "Successfully stopped task: b1 (npm run dev)", "task_id": "b1", "task_type": "local_bash"},
+	}
+	transcript = write(tmp_path / "s1.jsonl", *launched("b1", "npm run dev", tmp_path), *launched("b2", "sleep 9", tmp_path), stopped)
+	_tokens, [task, other] = Work(transcript).read(0)
+	assert (task.status, task.ended - task.started, other.status) == ("stopped", 3, RUNNING)
+
+
 def test_a_command_of_a_claude_code_that_stopped_before_telling_its_end_is_not_shown_as_running(tmp_path: Path) -> None:
 	transcript = write(tmp_path / "s1.jsonl", *launched("b1", "npm run dev", tmp_path, LONG_AGO), *launched("b2", "sleep 9", tmp_path))
 	work = Work(transcript)

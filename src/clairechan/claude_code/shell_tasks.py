@@ -63,10 +63,14 @@ class Origin(msgspec.Struct, frozen=True):
 	kind: str = "human"
 
 
-class Launch(msgspec.Struct, frozen=True, rename={"task": "backgroundTaskId", "output": "backgroundOutputPath"}):
-	""" What a tool returned, with the background command it left running, if any. """
+class Launch(msgspec.Struct, frozen=True, rename={
+	"task": "backgroundTaskId", "output": "backgroundOutputPath", "stopped": "task_id",
+}):
+	""" What a tool returned, with the background command it left running or stopped, if any. """
 	task: str = ""
 	output: str = ""
+	stopped: str = ""
+	""" The one `TaskStop` stopped, whose end Claude Code tells nowhere else. """
 
 
 class Row(msgspec.Struct, frozen=True, rename={
@@ -141,7 +145,7 @@ class Work:
 						break
 					self.offset += len(line)
 					# Most of a transcript is tool results, which only a background command makes worth decoding
-					if b'"tool_result"' not in line or b'"backgroundTaskId"' in line:
+					if b'"tool_result"' not in line or b'"backgroundTaskId"' in line or b'"task_id"' in line:
 						with suppress(msgspec.DecodeError):
 							self.follow(DECODER.decode(line))
 			tasks = [
@@ -157,6 +161,9 @@ class Work:
 			case Row(type="assistant", message=Message(id=message, content=list(blocks), usage=Usage(output_tokens=tokens))):
 				self.written[message] = tokens
 				self.calls |= {block.id: block for block in blocks if block.name in SHELLS}
+			case Row(type="user", result=Launch(stopped=str(stopped))) if stopped:
+				if (task := self.tasks.get(stopped)) and not task.ended:
+					self.tasks[stopped] = replace(task, ended=at, status="stopped")
 			case Row(type="user", result=Launch(task=task, output=output), message=Message(content=[Block(tool_use_id=use), *_])):
 				if task and (call := self.calls.get(use)):
 					command, description = (str(call.input.get(key) or "") for key in ("command", "description"))
