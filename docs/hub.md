@@ -256,7 +256,7 @@ A dot beats on the button, from every page, while the bot works in a conversatio
 A bot connects from one place at a time: turn off *Discord integration* on the PC before you choose the server, or give each its own bot. [Create the bot](configuration.md#your-discord-bot) as for the PC, up to its token, then on the server:
 
 1. Write the token in `~/.local/share/ClaireChan/discord/token`, a file only your user reads (`chmod 600`), or give it to the hub's service as `CLAIRECHAN_DISCORD_TOKEN`.
-2. On the page, press the gear, then **On the server**. The line below tells that the bot is online, or what is missing.
+2. On the page, press the gear, then **On the server**. The line below tells that the bot is online, or what is missing. The *Presence* intent is optional here: without it, the page does not show who is connected.
 
 - **You write as the bot** under a conversation it may write in, with 10 files of 8 MB in all at most.
 - **A private message waits for you**, with a notification and its count in the list. **Give to Claire** has it, and all that follows, go to a conversation, a new one or one you already have, which answers with the `discord_*` tools.
