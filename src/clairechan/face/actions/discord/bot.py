@@ -15,13 +15,15 @@ from typing import override
 import aiohttp
 import discord
 
-from clairechan.face.actions.discord import audience, posting
-from clairechan.face.actions.discord.catching_up import Reader
+from clairechan.discord_bot import audience
+from clairechan.discord_bot.catching_up import Reader
+from clairechan.discord_bot.history import Channel, History, Message, Recipient
+from clairechan.discord_bot.refusals import RefusedError
+from clairechan.face.actions.discord import posting
 from clairechan.face.actions.discord.forum import on_discord, settings
 from clairechan.face.actions.discord.forum.agent import Agent
-from clairechan.face.actions.discord.history import Channel, History, Message, Recipient
 from clairechan.face.actions.discord.recording import Transcriptions
-from clairechan.face.actions.discord.service import SERVICE, RefusedError, State, unanswered
+from clairechan.face.actions.discord.service import SERVICE, State, unanswered
 from clairechan.hub_protocol.discord import Content, Members
 from clairechan.i18n import tr
 

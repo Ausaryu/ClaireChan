@@ -6,7 +6,8 @@ from pathlib import Path
 
 import msgspec
 
-from clairechan.face.actions.discord.service import RefusedError
+from clairechan.discord_bot.private_names import PRIVATE_NAME
+from clairechan.discord_bot.refusals import RefusedError
 from clairechan.i18n import tr
 from clairechan.paths import APP_DATA, CAPTURES
 
@@ -16,12 +17,6 @@ FILES_BYTES: int = 8 * 1024 * 1024
 """ The most the files of a message weigh together, under the limit of a server without boosts. """
 PLAIN_PATH: re.Pattern[str] = re.compile(r"[A-Za-z]:[\\/][^:*?\"<>|]+")
 """ A file of a drive of this PC: neither a network share, to which Windows would sign in, nor a device, nor a hidden stream. """
-PRIVATE_NAME: re.Pattern[str] = re.compile(
-	r"\.(?:env|envrc|npmrc|pypirc|netrc|git-credentials)(?:\..*)?|\.(?:ssh|gnupg|aws|azure|kube|docker|git|claude.*|codex.*)"
-	r"|id_(?:rsa|dsa|ecdsa|ed25519).*|.*\.(?:env|pem|key|pfx|p12|ppk|kdbx|jks|keystore|ovpn|rdp)|.*(?:credential|secret|password|passwd).*",
-	re.IGNORECASE,
-)
-""" The names of the files and folders that hold keys and passwords, never sent whatever the user is asked. """
 
 
 # Functions
@@ -58,7 +53,7 @@ def sendable(text: str) -> Path:
 	>>> sendable("//server/share/notes.txt")
 	Traceback (most recent call last):
 	...
-	clairechan.face.actions.discord.service.RefusedError: Give the whole path of a file of this PC: //server/share/notes.txt
+	clairechan.discord_bot.refusals.RefusedError: Give the whole path of a file of this PC: //server/share/notes.txt
 	"""
 	if not PLAIN_PATH.fullmatch(text):
 		raise RefusedError(tr(

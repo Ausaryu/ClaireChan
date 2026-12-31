@@ -11,10 +11,11 @@ from pathlib import Path
 
 from PySide6.QtCore import QStandardPaths
 
-from clairechan.face.actions.discord.history import Attached
+from clairechan.discord_bot.history import Attached
+from clairechan.discord_bot.refusals import RefusedError
 from clairechan.face.actions.discord.reading import described, found, told
 from clairechan.face.actions.discord.sending import Arguments, number, refusing
-from clairechan.face.actions.discord.service import SERVICE, RefusedError
+from clairechan.face.actions.discord.service import SERVICE
 from clairechan.i18n import tr
 
 # Constants

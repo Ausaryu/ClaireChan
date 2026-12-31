@@ -14,13 +14,13 @@ import discord
 import msgspec
 
 from clairechan.conversations.public_text import public
-from clairechan.face.actions.discord.catching_up import Reader
+from clairechan.discord_bot.catching_up import Reader
+from clairechan.discord_bot.history import History, Message
 from clairechan.face.actions.discord.forum import links, on_discord, rights, settings, wording
 from clairechan.face.actions.discord.forum.on_discord import Stage
 from clairechan.face.actions.discord.forum.posts import Post, Posts
 from clairechan.face.actions.discord.forum.settings import Guild, Mode
 from clairechan.face.actions.discord.forum.wording import Kind
-from clairechan.face.actions.discord.history import History, Message
 from clairechan.face.actions.discord.service import SERVICE
 from clairechan.link import PEER, to_core, to_face
 

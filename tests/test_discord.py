@@ -19,10 +19,10 @@ from stouputils.typing import JsonDict
 from waiting import WAIT_S, eventually
 
 from clairechan.claude_code import DISCORD_TOKEN, environment, hooks
+from clairechan.discord_bot.history import DM, SENDS, Channel, History, Message, Recipient
 from clairechan.face.actions import discord as group, tools
 from clairechan.face.actions.discord import downloading, reading, sending, sent_files, service
 from clairechan.face.actions.discord.bot import Bot
-from clairechan.face.actions.discord.history import DM, SENDS, Channel, History, Message, Recipient
 from clairechan.face.actions.discord.service import SERVICE, State
 from clairechan.face.actions.report import Picture
 

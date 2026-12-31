@@ -9,9 +9,10 @@ from PySide6.QtWidgets import QInputDialog, QSystemTrayIcon
 
 from clairechan.claude_code import MODELS, catalog
 from clairechan.conversations.accounts import Pool
+from clairechan.discord_bot.refusals import RefusedError
 from clairechan.face.actions.discord.forum import settings
 from clairechan.face.actions.discord.forum.settings import Forum, Guild, Mode
-from clairechan.face.actions.discord.service import SERVICE, RefusedError
+from clairechan.face.actions.discord.service import SERVICE
 from clairechan.face.menu.rows import Entry, Row, Submenu
 from clairechan.face.tray.choices import EFFORT_CHOICES, picker
 from clairechan.i18n import tr

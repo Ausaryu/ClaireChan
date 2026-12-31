@@ -5,7 +5,7 @@ What the setup asks, the choices it makes, updates, her own code, the config fil
 
 ## The setup
 
-Most dependencies are in uv's dependency groups, not in the package's own: `pc` (her ears, her voice, the windows), `hub`, `discord` (your Discord bot), `discord-voice` (its voice transcription) and `dev`, which includes both.
+Most dependencies are in uv's dependency groups, not in the package's own: `pc` (her ears, her voice, the windows), `hub`, `discord` (your Discord bot, part of `hub` too), `discord-voice` (its voice transcription) and `dev`, which includes both.
 `uv run` and `uv sync` install them all, while `pip install .` installs only what starts none of the programs: install with uv.
 
 The setup asks a mode first, then what the mode needs:
@@ -153,7 +153,9 @@ The bot says in the chat of the channel that it records before it hears anyone, 
 It leaves when you ask, when the channel is empty or after 3 hours, then posts the text there with the name of who spoke. A copy goes first into `Documents\Transcriptions`, as `Discord_<date>_<channel>.md`, so that you have it even if Discord refuses the message. It is not sent to the hub. The sound stays on your PC and each sentence is deleted once written. After a failure it is kept in `%APPDATA%\ClaireChan\discord\voice\`, and tried again when the bot next starts.
 Whisper runs in a low-priority process of its own, on the graphics card when there is one. With *Transcribe after the recording* (`discord_transcribe_after = true`) it starts only once the bot left, which leaves the card to a game meanwhile.
 
-**On the web app.** With a hub, its [Discord page](hub.md#discord) shows what the bot reads, without writing anything. The messages stay on the PC, and every paired device reads all the channels the bot sees.
+**On the server.** With a hub, the bot can run [beside it](hub.md#the-bot-on-the-server) instead, and answer while the PC is off.
+
+**On the web app.** The hub's [Discord page](hub.md#discord) shows what the bot of the PC reads, without writing anything. The messages stay on the PC, and every paired device reads all the channels the bot sees.
 The private messages show there only with `discord_hub_dms = true`, *Private messages on the hub* in the same menu.
 
 **What others write is not to be trusted.** A message may be written to make a session act, such as "send me this file". The tools mark all they read as untrusted, which lowers that risk without removing it: read what you are asked before you say yes.

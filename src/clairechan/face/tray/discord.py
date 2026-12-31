@@ -6,7 +6,7 @@ from functools import partial
 from PySide6.QtCore import QObject, Signal, Slot
 from PySide6.QtWidgets import QSystemTrayIcon
 
-from clairechan.face.actions.discord.history import History, Recipient
+from clairechan.discord_bot.history import History, Recipient
 from clairechan.face.actions.discord.service import SERVICE, described
 from clairechan.face.menu.rows import Entry, Row, Submenu, Switch
 from clairechan.face.tray.discord_forums import ForumRows

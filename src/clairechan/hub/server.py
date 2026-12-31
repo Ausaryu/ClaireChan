@@ -51,6 +51,7 @@ from clairechan.hub import (
 	voice,
 )
 from clairechan.hub.copying import Copying, Notifier as CopyNotifier
+from clairechan.hub.discord.service import DiscordService
 from clairechan.hub.ears import Ears, Transcriber, add_ears
 from clairechan.hub.notifications import Notifications, Notifier
 from clairechan.hub.store import Conversation, Device, Store
@@ -151,7 +152,7 @@ class Hub:
 		""" Her name and face as the PC last told them, which the phones show, empty for Claire's. """
 		self.renamed: list[Callable[[str], object]] = []
 		""" What is told her name as the PC changes it, such as the hub's ears and its translator. """
-		self.copying = Copying(self, store.path.parent / "copies")
+		self.copying, self.discord = Copying(self, store.path.parent / "copies"), DiscordService(self)
 		self.notices: dict[str, JsonDict] = {}
 		""" What the session of each conversation that moved with its copy is told before its next prompt, by conversation. """
 		self.calls: dict[str, calls.Call] = {}
@@ -264,7 +265,8 @@ def create_app(
 	async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
 		hub.loop = asyncio.get_running_loop()
 		following = asyncio.create_task(resume.follow(hub))
-		yield
+		async with hub.discord:
+			yield
 		following.cancel()
 
 	app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
@@ -280,21 +282,19 @@ def create_app(
 	add_ears(app, authorize, ears, functools.partial(pc_ears.written, hub))
 	calls.add_calls(app, authorize, hub, ears, phone)
 	clients.add_files(app, authorize, store)
-	terminals.add_terminals(app, authorize, hub)
-	imports.add_imports(app, authorize, hub)
 	voice.add_voice(app, authorize, hub, speaker)
 	if notifier:
 		hub.notifications = Notifications(store, notifier)
 		notifications.add_notifications(app, authorize, store, notifier)
 	appearance.rename(hub)
-
-	clients.add_clients(app, authorize, hub)
 	clients.add_usage(app, store, authorize)
-	for add in (shell_tasks.add_tasks, discord.add_discord, maps.add_maps, round_table.add_tables, live_view.add_live_view):
+	for add in (
+		terminals.add_terminals, imports.add_imports, clients.add_clients, shell_tasks.add_tasks, discord.add_discord,
+		maps.add_maps, round_table.add_tables, live_view.add_live_view, runners.add_runners,
+	):
 		add(app, authorize, hub)
 	videos.add_videos(app, authorize, hub, allowed)
 	meetings.add_meetings(app, authorize, hub, ears)
 	security.add_tokens(app, store, authorize)
-	runners.add_runners(app, authorize, hub)
 	return app
 

@@ -12,8 +12,8 @@ from threading import Condition
 
 import msgspec
 
-from clairechan.face.permission.questions import folded
 from clairechan.paths import APP_DATA
+from clairechan.phrases import folded
 
 # Constants
 FOLDER: Path = APP_DATA / "discord"

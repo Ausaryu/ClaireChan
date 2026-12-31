@@ -8,7 +8,7 @@ from pathlib import Path
 import msgspec
 import stouputils as stp
 
-from clairechan.face.actions.discord.reading import EPOCH_MS
+from clairechan.discord_bot.pages import EPOCH_MS
 from clairechan.paths import APP_DATA
 
 # Constants

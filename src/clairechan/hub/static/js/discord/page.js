@@ -7,19 +7,20 @@ import { api, reason } from "../hub.js";
 import { showPage } from "../conversations.js";
 import { nameTab } from "../address.js";
 import { showActs } from "./acts.js";
-import { drawMessage } from "./message.js";
-import { watchFaces } from "./faces.js";
+import { drawAmong } from "./message.js";
 import { showMembers } from "./members.js";
+import { bot, choose, reachable, readBot } from "./bot.js";
+import { showPlug } from "./plug.js";
+import { showSettings, wireSettings } from "./settings.js";
+import { writer } from "./write.js";
 import { byNewest, drawRooms, drawRow, label, threadsOf } from "./rooms.js";
 
-// The Discord page, which only reads: the conversations the user's bot sees, the messages of one or those a search found, and who reads it.
-// The PC keeps them all and answers each time, so that nothing shows while it is off but what the page already had
+// The Discord page: the conversations the user's bot sees, the messages of one or those a search found, and who reads it.
+// The machine where the bot runs keeps them all and answers each time. That of the server also writes, and is plugged to Claire
 
 /** @typedef {import("./message.js").Message} Message */
 
 const PAGE = 50;
-/** The messages one person writes within this time of one another go under one name */
-const TOGETHER_S = 420;
 /** How wide the page is, in pixels, for the messages to stand beside the conversations, and the members beside both */
 const PAIR = 620;
 const WIDE = 900;
@@ -42,6 +43,7 @@ let asks = 0;
 let peopled = null;
 /** @type {Map<string, HTMLElement>} The messages drawn, by all they show, so that a picture opened in one stays there */
 let drawn = new Map();
+let showWrite = (/** @type {string} */ _room) => {};
 
 export function wireDiscord() {
 	$("open-discord").onclick = () => showDiscord();
@@ -56,6 +58,12 @@ export function wireDiscord() {
 		search(FIELD.value.trim());
 		FIELD.blur();
 	};
+	wireSettings(showDiscord, draw);
+	showWrite = writer(/** @type {HTMLFormElement} */ ($("discord-write")), $("discord"), (failure = "") => {
+		error = failure;
+		if (failure) draw();
+		else refresh();
+	});
 	document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
 	new ResizeObserver(() => arrange(false)).observe($("discord"));
 }
@@ -64,7 +72,7 @@ const wide = () => $("discord").clientWidth >= WIDE;
 const alone = () => $("discord").clientWidth < PAIR;
 
 /** Whether the members may show: a conversation is read, and the PC knows how to tell them */
-const tellable = () => Boolean(state.discord && !words && listing?.members && state.runners.includes("pc"));
+const tellable = () => Boolean(state.discord && !words && listing?.members && reachable());
 const peopleShow = () => tellable() && (peopled ?? wide());
 
 function back() {
@@ -118,7 +126,10 @@ function ask() {
 
 async function list() {
 	try {
-		if (state.runners.includes("pc")) listing = await (await api("/api/discord/rooms")).json();
+		// Both at once but on a first visit with the PC away, when only the first tells whether the bot can be asked
+		const rooms = reachable() ? api("/api/discord/rooms") : null;
+		await Promise.all([readBot(), rooms]);
+		if (rooms || reachable()) listing = await (await (rooms || api("/api/discord/rooms"))).json();
 	} catch (failure) {
 		error = reason(failure);
 	}
@@ -127,12 +138,13 @@ async function list() {
 
 /** @param {string} [before] the message whose older ones are asked for, else the last ones */
 async function load(before = "") {
-	if (!state.runners.includes("pc")) return;
+	if (bot && !reachable()) return;
 	const asked = ++asks;
 	const from = before || (aimed && !words ? String(BigInt(aimed) + 1n) : "0");
 	const body = $("discord-body");
 	const bottom = body.scrollHeight - body.scrollTop;
 	const first = !read;
+	const ended = bottom - body.clientHeight < 2;
 	try {
 		const query = new URLSearchParams({ room: state.discord || "0", before: from, words });
 		const page = await (await api(`/api/discord/messages?${query}`)).json();
@@ -148,7 +160,7 @@ async function load(before = "") {
 	draw();
 	if (words) return;
 	// A channel opens on its last message, and what is read stays in place as older ones come above it
-	if (first) body.scrollTop = body.scrollHeight;
+	if (first || (ended && !before)) body.scrollTop = body.scrollHeight;
 	else if (before) body.scrollTop = body.scrollHeight - bottom;
 }
 
@@ -174,11 +186,19 @@ function draw() {
 	$("discord-title").textContent = room ? label(room) : t("discord");
 	FIELD.placeholder = t(room ? "discordSearchRoom" : "discordSearch");
 	nameTab();
-	const off = !state.runners.includes("pc");
+	const off = Boolean(bot) && !reachable();
 	$("discord-told").textContent = off ? t("discordPcOff") : error || (listing && !listing.online ? t("discordOffline") : "");
 	$("discord").classList.toggle("reading", Boolean(state.discord || words));
 	arrange(false);
-	if (listing) drawRooms(listing, state.discord, showDiscord);
+	if (listing) drawRooms(listing, state.discord, showDiscord, bot?.where === "server" ? bot.unread : {});
+	const reading = Boolean(room && !words && room.kind !== "forum");
+	showPlug(words ? undefined : room, (failure = "") => {
+		error = failure;
+		draw();
+	});
+	showWrite(reading ? state.discord : "");
+	showSettings();
+	if (reading && bot?.unread[state.discord] && !document.hidden) choose("read", { room: state.discord }).catch(() => {});
 	const nodes = words ? drawFound() : state.discord ? drawRoom() : [element("p", "live-note", listing?.rooms.length ? t("discordPick") : "")];
 	$("discord-body").replaceChildren(...nodes);
 	showActs();
@@ -226,19 +246,7 @@ function drawFound() {
  * @param {Message} message
  * @param {Message} [previous] the one shown just above it
  */
-function drawOne(message, previous) {
-	const people = new Map(messages.map(({ author, name }) => [author, name]));
-	const rooms = new Map(listing?.rooms.map(({ id, name }) => [id, name]));
-	const answered = message.quoted || messages.find(({ id }) => id === message.reply_to);
-	const follows = previous?.author === message.author && message.at - previous.at < TOGETHER_S && message.reply_to === "0";
-	const fresh = drawMessage(message, { people, rooms }, answered, follows);
-	fresh.classList.toggle("aimed", message.id === aimed);
-	const key = fresh.outerHTML;
-	const node = drawn.get(key) || fresh;
-	drawn.set(key, node);
-	if (node === fresh && listing?.members) watchFaces(node);
-	return node;
-}
+const drawOne = (message, previous) => drawAmong(drawn, { messages, listing }, message, previous, message.id === aimed);
 
 /**
  * @param {string} word

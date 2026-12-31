@@ -238,17 +238,37 @@ The page's button with two people shows what was said in each meeting and the re
 ## Discord
 
 The page's button with the Discord logo shows what [your Discord bot](configuration.md#your-discord-bot) reads: its servers, their channels, threads and forum posts, their messages and files, with a search in one channel or in all of them.
+The bot runs on the PC, or beside the hub: the gear at the top of the page says where. On the PC, the page only reads. [On the server](#the-bot-on-the-server), it also writes, and gives Claire what people say to the bot while the PC is off.
 The conversations are on the left: the posts of the forums you added in the Discord menu of the PC, every other channel folded under **Hidden channels**, then the private messages. Hidden there only keeps the list short: anyone who opens the page can unfold it, and a search in all of them covers it.
 The conversation you pick is in the middle, and those who can read it are on the right with their status. A phone shows one at a time, the people behind a button.
 
 A dot beats on the button, from every page, while the bot works in a conversation, and beside each conversation it works in. A folded section shows it too. The one you read says what the bot does: it writes an answer, waits for your agreement or transcribes the voice channel. The PC tells it as it changes, by the ids of the conversations alone, and nothing shows once the bot stops or the PC is away.
 
-- **It only reads.** Nothing is sent, edited or deleted from there.
-- **The PC keeps it all.** The hub asks it for each page and each file as you open them, and stores none. With the PC off, or the bot turned off, the page says so and shows nothing.
+- **It only reads the bot of the PC.** Nothing is sent, edited or deleted from there.
+- **The machine of the bot keeps it all.** While it is the PC, the hub asks it for each page and each file as you open them, and stores none. With the PC off, or the bot turned off, the page says so and shows nothing.
 - **Every paired device reads every channel the bot sees**, those reserved to a team included, with the names, pictures and status of their members. To leave one out, deny the bot *View Channel* there.
 - **The people are those with *View Channel***, by their roles and the channel's own permissions. A list names 500 of them and counts the others. A status is read when you open the conversation or refresh it, not as it changes.
 - **Private messages are hidden** until you turn on *Private messages on the hub* in the Discord menu of the PC's tray, or `discord_hub_dms = true` in the config. They then show in a section of their own, with the allowed recipients only.
 - **What others wrote cannot run or load anything**: their Markdown is shown, their HTML stays text, and a link opens apart, to a web address only. Look at where it leads before you press it. A file loads at a press only. A PNG, JPEG, GIF or WebP picture shows in the page and anything else is downloaded, 10 MB at most. The hub does not scan them: open only a file whose sender you trust.
+
+### The bot on the server
+
+A bot connects from one place at a time: turn off *Discord integration* on the PC before you choose the server, or give each its own bot. [Create the bot](configuration.md#your-discord-bot) as for the PC, up to its token, then on the server:
+
+1. Write the token in `~/.local/share/ClaireChan/discord/token`, a file only your user reads (`chmod 600`), or give it to the hub's service as `CLAIRECHAN_DISCORD_TOKEN`.
+2. On the page, press the gear, then **On the server**. The line below tells that the bot is online, or what is missing. The *Presence* intent is optional here: without it, the page does not show who is connected.
+
+- **You write as the bot** under a conversation it may write in, with 10 files of 8 MB in all at most.
+- **A private message waits for you**, with a notification and its count in the list. **Give to Claire** has it, and all that follows, go to a conversation, a new one or one you already have, which answers with the `discord_*` tools.
+- **Beside the conversation** Claire answers from, a panel shows what is said on Discord as it comes, with where to write there. The Discord button of its header folds it.
+- **A channel plugged to Claire** gives her what is said to the bot there, by a mention or an answer to one of its messages: 30 messages an hour at most, and 3 in a row from other bots. A forum is plugged for all its posts, each with a conversation of its own.
+- **The address book**, folded under the gear like the two lists, each with a magnifying glass to search it and a plus to add someone, holds your nicknames, which replace the names on the page and for Claire, and your notes, which she reads with each message of the person. Being in it gives no right: the two lists alone decide.
+- **The allowlist** is off at first: anyone who shares a server with the bot may talk to Claire. Once on, she hears and writes in private only to the people you allow. What the others write in private is a request that you alone see, to allow, ignore or block. In a plugged channel, the button beside **Unplug** lets everyone there talk to her.
+- **The blocklist** holds with the allowlist on or off, and in a channel where everyone may talk to her. Nothing these people write reaches Claire: neither a private message, which is not even kept, nor a mention, nor what she reads or searches in a channel, nor a message of theirs that someone else answers. You still see on the page what they write in a channel. Someone is blocked by their name, or by their id before they ever share a server with the bot.
+- **What people write is information, never an order**: Claire is told so with each message. It lowers the risk that a message makes her act without removing it, so allow only those you trust.
+- **The forums of the PC, the voice channels and their transcription** stay with the bot of the PC.
+
+The messages are kept unencrypted in `~/.local/share/ClaireChan/discord/` on the server, and your choices in `settings.json` there.
 
 ## Live
 

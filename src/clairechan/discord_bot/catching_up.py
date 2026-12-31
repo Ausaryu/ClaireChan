@@ -7,7 +7,7 @@ from collections.abc import AsyncGenerator, AsyncIterator, Callable, Sequence
 import aiohttp
 import discord
 
-from clairechan.face.actions.discord.history import DM, Attached, Channel, History, Message, Recipient
+from clairechan.discord_bot.history import DM, Attached, Channel, History, Message, Recipient
 
 # Constants
 LOG: logging.Logger = logging.getLogger("clairechan")

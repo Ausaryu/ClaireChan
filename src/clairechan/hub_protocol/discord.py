@@ -107,7 +107,7 @@ class Member(msgspec.Struct, frozen=True):
 
 class Group(msgspec.Struct, frozen=True):
 	kind: Literal["role", "online", "offline", "members"]
-	""" `members` are the two of a private conversation. """
+	""" `members` are the two of a private conversation, or those without a role for a bot that is not told who is connected. """
 	name: str
 	""" The name of the role, empty for the other kinds. """
 	count: int
@@ -143,6 +143,12 @@ class Browsed(msgspec.Struct, frozen=True, tag_field="kind", tag="browsed"):
 class BotActs(msgspec.Struct, frozen=True, tag_field="kind", tag="bot_acts"):
 	""" What the bot does now in each conversation where it works, by id, told by the PC at each change. """
 	rooms: dict[str, Act] = {}
+
+
+class DiscordChanged(msgspec.Struct, frozen=True, tag_field="kind", tag="discord_changed"):
+	""" What the hub tells the page once something of the bot it runs changed, which the page then asks again. """
+	links: dict[str, str]
+	""" The conversation of Claire each Discord conversation is given to. """
 
 
 # Constants

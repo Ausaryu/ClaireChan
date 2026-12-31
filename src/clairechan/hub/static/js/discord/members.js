@@ -59,7 +59,7 @@ function drawMember({ id, name, bot, status }) {
 	dot.title = dot.getAttribute("aria-label");
 	const person = element("span", "discord-name", name);
 	person.title = name;
-	row.append(drawFace(id, name), dot, person);
+	row.append(drawFace(id, name), ...(status ? [dot] : []), person);
 	if (bot) row.append(element("span", "discord-bot", t("discordBot")));
 	return row;
 }

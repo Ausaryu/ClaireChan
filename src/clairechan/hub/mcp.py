@@ -17,6 +17,7 @@ import stouputils as stp
 
 from clairechan.claude_code import hooks
 from clairechan.hub import becoming, shells
+from clairechan.hub.discord import tools as discord_tools
 from clairechan.hub.maps import tools
 from clairechan.hub.round_table import tools as table_tools
 from clairechan.hub_protocol import to_hub, to_runner
@@ -53,6 +54,9 @@ async def on_message(hub: Hub, machine: str, message: to_hub.Mcp | to_runner.Mcp
 			offered = (tools.TOOLS, table_tools.TOOLS, shells.TOOLS, becoming.TOOLS)
 			listed = [each for some in offered for each in tools.described(some)]
 			instructions = f"{becoming.INSTRUCTIONS} {shells.INSTRUCTIONS} {table_tools.INSTRUCTIONS}"
+			if hub.discord.kept.now.server:
+				listed += tools.described(discord_tools.TOOLS)
+				instructions += f" {discord_tools.INSTRUCTIONS}"
 			own = Server("clairechan-maps", listed, partial(call, hub, machine), instructions)
 			answer = await answer_rpc(own, message.request)
 		case to_hub.Mcp():
@@ -69,6 +73,8 @@ async def call(hub: Hub, machine: str, name: str, arguments: dict[str, object]) 
 	""" What a tool of the hub itself answers. """
 	if name in becoming.TOOLS:
 		return await becoming.call(hub, name, arguments)
+	if name in discord_tools.TOOLS:
+		return await discord_tools.call(hub.discord, name, arguments, machine)
 	answer = shells.call if name in shells.TOOLS else table_tools.call if name in table_tools.TOOLS else tools.call
 	return await answer(hub, name, arguments, machine)
 
