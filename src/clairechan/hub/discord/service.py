@@ -18,6 +18,7 @@ from clairechan.hub import deliveries, to_client
 from clairechan.hub.discord import wording
 from clairechan.hub.discord.hearing import Hearing
 from clairechan.hub.discord.settings import KEPT_OUT, Kept, Plug
+from clairechan.hub.discord.steps import Steps
 from clairechan.hub.push import notification
 from clairechan.hub_protocol.discord import DiscordChanged
 
@@ -48,7 +49,7 @@ class DiscordService:
 		""" Why the bot cannot connect: `token`, `intents` or `refused`, empty while nothing is wrong. """
 		self.presences = True
 		""" Whether the bot asks who is connected, which it goes without once Discord refused. """
-		self.hearing = Hearing(self)
+		self.hearing, self.steps = Hearing(self), Steps()
 		self.tasks: set[asyncio.Task[None]] = set()
 		self.telling = False
 
@@ -176,6 +177,17 @@ class DiscordService:
 		""" A channel Claire may read and write in: a private conversation only with whom the user lets her talk to. """
 		if not room.guild_id and not self.kept.now.may_talk(room.parent):
 			raise RefusedError(KEPT_OUT)
+		return room
+
+	def reads(self, room: Channel) -> bool:
+		""" Whether Claire may read what is kept of a channel, which the bot may have lost the right to see since. """
+		if not room.guild_id:
+			return self.kept.now.may_talk(room.parent)
+		return bool(self.bot and self.bot.readable(room))
+
+	def legible(self, room: Channel) -> Channel:
+		if not self.reads(self.allowed(room)):
+			raise RefusedError("The bot may not read this channel now.")
 		return room
 
 	def link(self, room: int, conversation: str) -> None:

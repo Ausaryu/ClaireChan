@@ -48,21 +48,29 @@ class Hearing:
 				await self.forget(room)
 				return
 
-			settings, key = self.kept.now, str(room)
-			plug = settings.plugs.get(key) or settings.plugs.get(str(known.parent)) if known.guild_id else None
-			since = plug.since if plug else settings.since
-			if known.guild_id and not plug:
-				self.service.tell()
-				return
-
-			after = max(settings.given.get(key, 0), since)
-			for message in self.service.seen().latest(room, READ):
-				if message.id > after:
-					# Kept before it is given, so that a hub stopped in between gives none twice
-					settings.given[key] = message.id
-					self.kept.save()
-					await (self.in_channel(known, plug, message) if plug else self.in_private(known, message))
+			while (after := self.read_to(known)) is not None and (news := self.service.seen().following(room, after, READ)):
+				for message in news:
+					# The user may have unplugged the channel, or plugged it again, while the message before was given
+					if (after := self.read_to(known)) is None:
+						break
+					if message.id > after:
+						# Kept before it is given, so that a hub stopped in between gives none twice
+						self.kept.now.given[str(room)] = message.id
+						self.kept.save()
+						plug = self.plug(known)
+						await (self.in_channel(known, plug, message) if plug else self.in_private(known, message))
 		self.service.tell()
+
+	def plug(self, room: Channel) -> Plug | None:
+		plugs = self.kept.now.plugs
+		return plugs.get(str(room.id)) or plugs.get(str(room.parent)) if room.guild_id else None
+
+	def read_to(self, room: Channel) -> int | None:
+		""" The message of a channel after which nothing was looked at yet, None for one that is not plugged. """
+		plug = self.plug(room)
+		if room.guild_id and not plug:
+			return None
+		return max(self.kept.now.given.get(str(room.id), 0), plug.since if plug else self.kept.now.since)
 
 	async def forget(self, room: int) -> None:
 		""" Unplugs a channel deleted on Discord. Its conversation stays. """
@@ -82,7 +90,8 @@ class Hearing:
 		name, text = settings.shown(message.author, message.name), message.text or "📎"
 		if not settings.may_talk(message.author):
 			# Once for all they write until the user answers their request
-			if len(self.asked_since(room)) == 1:
+			first = next((each.id for each in self.asked_since(room) if each.id > settings.since), message.id)
+			if message.id == first:
 				await self.service.notify(f"{name} (Discord)", text, room.id)
 			return
 
@@ -106,7 +115,9 @@ class Hearing:
 		prompt = self.told(room, message)
 		link = settings.links.get(str(room.id)) or settings.links.get(str(room.parent), "")
 		if not link or not await self.service.give(link, prompt):
-			self.service.link(room.id, await self.service.converse(f"Discord · #{room.name}", prompt))
+			made = await self.service.converse(f"Discord · #{room.name}", prompt)
+			if self.plug(room):
+				self.service.link(room.id, made)
 
 	def calls(self, room: Channel, message: Message) -> bool:
 		""" Whether a message speaks to the bot: it names it or one of its roles, or answers it. """
@@ -145,10 +156,7 @@ class Hearing:
 	def asked_since(self, room: Channel) -> list[Message]:
 		""" What someone who is not on the allowlist wrote since the user last ignored them. """
 		person = self.kept.now.people.get(str(room.parent))
-		return [
-			message for message in self.service.seen().latest(room.id, READ)
-			if message.author == room.parent and message.id > (person.answered if person else 0)
-		]
+		return self.service.seen().written_by(room.parent, room.id, person.answered if person else 0, READ)
 
 	def requests(self) -> list[tuple[Channel, list[Message]]]:
 		if not self.service.history or not self.kept.now.allowlist:

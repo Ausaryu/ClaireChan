@@ -219,7 +219,7 @@ async def on_event(hub: Hub, runner: str, conversation_id: str, event: to_hub.Ev
 	await queues.follow_turn(hub, conversation.id, kind, runner, str(fields.get("text", "")))
 	await course.follow(hub, conversation.id, {"kind": kind} | told)
 	await shells.follow(hub, runner, conversation.id, event)
-	await discord_tools.follow(hub.discord, conversation.id, event)
+	await discord_tools.follow(hub.discord, runner, conversation.id, event)
 
 
 async def on_context(hub: Hub, conversation_id: str, event: to_hub.Context) -> None:
