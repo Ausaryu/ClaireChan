@@ -109,10 +109,9 @@ def modes(headless: Headless) -> list[str]:
 
 def test_claude_code_asks_when_no_hook_answers_but_in_the_turns_of_the_owner(headless: Headless) -> None:
 	call(headless, "work", owned=True)
-	eventually(lambda: sessions(headless).busy, "the turn of the owner")
+	eventually(lambda: modes(headless) == ["auto"], "the turn of the owner")
 	start = headless.starts()[-1]
 	assert start[start.index("--permission-mode") + 1] == "default" and "--allowedTools" not in start
-	assert modes(headless) == ["auto"]
 
 	headless.peer.received.emit(to_core.ForumTaint(post=POST))
 	eventually(lambda: modes(headless) == ["auto", "default"], "the turn to lose its right")

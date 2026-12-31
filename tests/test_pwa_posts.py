@@ -48,7 +48,7 @@ def test_the_posts_are_a_list_of_their_own_above_the_sister_sessions_that_folds(
 		listed(page, "newer post", 4, post="901")
 		if touch:
 			page.run("document.getElementById('menu').click()")
-			page.frames()
+			eventually(lambda: box(page, "document.getElementById('drawer')")["x"] == 0, "the menu to open")
 		assert page.run(TITLES % "posts") == ["newer post", "older post"]
 		assert "post" not in str(page.run(TITLES % "list"))
 		assert page.run(f"Boolean({HEAD}.querySelector('.discord-logo'))")
