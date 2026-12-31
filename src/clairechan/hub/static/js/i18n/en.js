@@ -207,6 +207,8 @@ export const en = {
 	toAnotherSession: "To another session",
 	messageRefused: "Not delivered: {0}",
 	tasks: "Background commands",
+	commandsTitle: "The shell commands Claude Code left running in the background, in every conversation: press one for its output",
+	noEndedCommands: "No ended command in the latest conversations.",
 	shell: "Terminal",
 	endShell: "End the terminal",
 	shellEnded: "Terminal ended",

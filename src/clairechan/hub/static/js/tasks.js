@@ -13,8 +13,11 @@ const REFRESH_MS = 2000;
 // What a terminal would show of an output: without its colour codes, nor the lines a progress bar wrote over
 const printed = (text) => text.replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, "").replace(/\r+\n/g, "\n").replace(/[^\n]*\r/g, "");
 
-/** @param {string} id */
-export function showTasks(id) {
+/**
+ * @param {string} id
+ * @param {string} [task] The command to unfold, none by default
+ */
+export function showTasks(id, task = "") {
 	const dialog = element("dialog", "tasks-dialog");
 	dialog.ariaLabel = t("tasks");
 	const note = element("p", "", t("loading"));
@@ -23,7 +26,7 @@ export function showTasks(id) {
 	close.onclick = () => dialog.close();
 	dialog.append(element("h1", "", t("tasks")), note, list, close);
 	const rows = new Map();
-	let opened = "";
+	let opened = task;
 	let timer = 0;
 	let asked = 0;
 
@@ -35,8 +38,10 @@ export function showTasks(id) {
 		summary.append(command, state);
 		const output = element("div", "task-output");
 		details.append(summary, output);
+		details.open = task.id === opened;
 		details.ontoggle = () => {
 			if (details.open) {
+				if (opened === task.id) return;
 				for (const other of rows.values()) if (other.details !== details) other.details.open = false;
 				opened = task.id;
 				refresh();
@@ -53,6 +58,7 @@ export function showTasks(id) {
 			const told = await (await api(`/api/conversations/${encodeURIComponent(id)}/tasks?task=${encodeURIComponent(opened)}`)).json();
 			if (request !== asked || !dialog.isConnected) return;
 			note.textContent = told.tasks.length ? "" : t("noTasks");
+			const first = !rows.size;
 			for (const task of told.tasks) {
 				if (!rows.has(task.id)) rows.set(task.id, row(task));
 				const { state, output } = rows.get(task.id);
@@ -60,6 +66,7 @@ export function showTasks(id) {
 				state.dataset.status = task.status;
 				if (task.id === opened) renderOutput(output, told.files);
 			}
+			if (first) rows.get(opened)?.details.scrollIntoView();
 			if (told.tasks.some((task) => task.status === "running")) timer = setTimeout(refresh, REFRESH_MS);
 		} catch (error) {
 			if (request === asked) note.textContent = reason(error);
@@ -74,7 +81,7 @@ export function showTasks(id) {
 	refresh();
 }
 
-function stateOf(task) {
+export function stateOf(task) {
 	const end = task.ended || (task.status === "running" ? Date.now() / 1000 : 0);
 	return [
 		t(`task_${task.status}`) + (task.code ? ` (${task.code})` : ""), end && clock(end - task.started), when(task.started), task.description,

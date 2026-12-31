@@ -132,9 +132,10 @@ GROUPS: list[tuple[Group, list[Action]]] = loaded_groups()
 ACTIONS: list[Action] = combined(GROUPS)
 """ Every action, switched on or not, tried in order. """
 PHRASES: dict[str, re.Pattern[str]] = {
-	action.name: re.compile(action.phrases, re.IGNORECASE) for action in ACTIONS if action.phrases
+	action.name: re.compile(re.sub(r"-(?=(?:toi|moi|il)\b)", "[- ]", action.phrases), re.IGNORECASE)
+	for action in ACTIONS if action.phrases
 }
-""" The phrase of each action that can be said aloud, by its name. """
+""" The phrase of each action that can be said aloud, by its name. Whisper may write "redémarre-toi" without its hyphen. """
 SERVERS: dict[str, list[str]] = {}
 """ The MCP servers of the user the sessions load, with their tools, as the core last told them. """
 CURRENT: list[matrix.Matrix] = [matrix.Matrix()]

@@ -14,6 +14,7 @@ import { open, pin, prompt, remove, rename, renderAll, search, showPage } from "
 import { languagePicker, showSettings, showSubscription, subscribe, unsubscribe, zonePicker } from "./settings.js";
 import { wireBackdrop } from "./dialog.js";
 import { showMessages } from "./session-messages.js";
+import { renderCommands } from "./commands.js";
 import { showTasks } from "./tasks.js";
 import { toggleShell, wireShell } from "./shell.js";
 import { listen, unlockVoice } from "./voice.js";
@@ -84,6 +85,8 @@ function wire() {
 		showJump();
 	};
 	document.addEventListener("visibilitychange", follow);
+	document.addEventListener("visibilitychange", renderCommands);
+	PHONE.addEventListener("change", renderCommands);
 	$("jump").onclick = toBottom;
 	thread.addEventListener("load", () => state.stick && toBottom(), true);
 	new ResizeObserver(() => state.stick && toBottom()).observe(thread);
@@ -93,6 +96,7 @@ function wire() {
 	$("menu").onclick = () => {
 		$("drawer").classList.add("open");
 		$("scrim").classList.add("open");
+		renderCommands();
 	};
 	$("scrim").onclick = closeDrawer;
 	onSwipe(document.querySelector(".app"), { right: swipeRight, left: swipeLeft, drag: swipedPanel });

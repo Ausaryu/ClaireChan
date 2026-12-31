@@ -13,6 +13,7 @@ import { $ } from "./dom.js";
 import { signInStatus, machineName, renderRunners, setRunners } from "./machines.js";
 import { visited } from "./address.js";
 import { isChild, isVoice, known, loadHistory, open, renderAll, renderBar, renderList, show } from "./conversations.js";
+import { forgetCommands, renderCommands } from "./commands.js";
 import { drop, flush, onReceived } from "./outbox.js";
 import { renderTools } from "./settings.js";
 import { followMessages } from "./session-messages.js";
@@ -47,6 +48,7 @@ export function receive(message) {
 			state.late = new Set(message.late || []);
 			state.busy = new Set(message.busy || []);
 			state.live = message.live || {};
+			forgetCommands();
 			setWorks(message.works || {});
 			state.matrix = message.matrix || null;
 			applyAppearance(message.appearance);
@@ -271,7 +273,9 @@ function onEvent({ conversation: id, event }) {
 	}
 	// Shown as the line of progress ticks, but for the prompts it says were not read
 	if (event.kind === "live") {
+		const before = state.live[id];
 		state.live[id] = event;
+		if (before?.tasks !== event.tasks) renderCommands();
 		if (id === state.current) markWaiting();
 		return;
 	}
