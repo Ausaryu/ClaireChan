@@ -23,9 +23,22 @@ Then it prepares what she needs:
 2. It downloads the wake phrase spotter (18 MB).
 3. It downloads [AivisSpeech](https://aivis-project.com/), her voice (0.5 GB), unless `voice = false` in her config.
 4. When Claude Code is not signed in, it opens its sign-in page.
-5. When Claude Code does not trust her folder yet, it opens Claude Code in `%APPDATA%\ClaireChan\home`: pick *Yes, I trust this folder*, then type `/exit`. This dialog is Claude Code's own safety check, so the app never answers it for you.
+5. When Claude Code does not trust her folder yet, it opens Claude Code in `%APPDATA%\ClaireChan\home`, or `~/.local/share/ClaireChan/home` on Linux: pick *Yes, I trust this folder*, then type `/exit`. This dialog is Claude Code's own safety check, so the app never answers it for you.
 
-Then start her with `uv run clairechan`. Optionally, drag her tray icon next to the clock, as Windows hides new ones behind the `^` arrow, and turn on *Start with Windows* in her tray menu.
+Then start her with `uv run clairechan`. Optionally, drag her tray icon next to the clock, as Windows hides new ones behind the `^` arrow, and turn on *Start with Windows* in her tray menu, *Start with the session* on Linux.
+
+## On Linux
+
+The app runs on a desktop with the portals of `xdg-desktop-portal`, and was tried on GNOME under Wayland. Some of it works another way than on Windows:
+
+- The desktop itself asks you to agree to her shortcuts, once, as Wayland lets no program read the keyboard of the others. It also asks before her first screenshot.
+- A side button of the mouse, from the fourth, may be a shortcut too, alone or with other side buttons. The desktop does not watch those, so she reads the mouse herself, once `deploy/70-clairechan-mouse.rules` lets you: its header gives the command. The button keeps what it does elsewhere, such as going back in a browser.
+- A call such as Discord's sees no key of yours while its window is not in front. `push_to_talk_mutes = ["Discord"]` closes its microphone while you hold her keys, through `pactl`. It takes a few hundredths of a second after the press, and the log tells when it failed.
+- The microphone is open only while you hold the keys when `wake_phrase = false`.
+- She types your dictations through `/dev/uinput`, which your user must be able to write to, and reads the layout of the keyboard from XWayland.
+- A file dropped into the hub's page is looked for by its name, size and date in your home folder and your disks. A folder is found only on the desktop, in the downloads, in your home folder or where the file manager is open.
+- She reads and presses in the other applications through their accessibility. Chromium and Electron ones may need `gsettings set org.gnome.desktop.interface toolkit-accessibility true`, then to be started again.
+- Not there: the voices of Windows, the pictures of a single window, the programs on a hidden desktop, the Minecraft clients and the names of the voices in a meeting.
 
 ## With or without an NVIDIA GPU
 

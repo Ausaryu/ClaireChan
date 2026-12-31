@@ -24,7 +24,7 @@ from clairechan.config import USER_CONFIG, Config
 from clairechan.face import actions, notices, reconfigure
 from clairechan.face.actions.agents import asked
 from clairechan.face.actions.agents.children import CHILDREN
-from clairechan.face.actions.desktop import service as desktop
+from clairechan.face.actions.desktop import approval
 from clairechan.face.actions.discord import browsing, sending as discord
 from clairechan.face.actions.discord.service import SERVICE as DISCORD
 from clairechan.face.actions.dream import load
@@ -34,6 +34,7 @@ from clairechan.face.actions.tools import content, listed, remote
 from clairechan.face.assistant import Assistant
 from clairechan.face.windows import Windows
 from clairechan.link import PEER, Reply, to_core, to_face
+from clairechan.linux import icons
 from clairechan.modules import skins
 from clairechan.paths import APP_DATA
 from clairechan.voice import mixer
@@ -54,8 +55,11 @@ def run(core: str) -> None:
 	qInstallMessageHandler(log_qt_message)
 	faulthandler.enable()
 	app = QApplication(sys.argv)
+	i18n.read_english_dates()
+	app.setApplicationName("Claire")  # the name of her icon in the tray
 	garbage.collect_on_qt_thread()
 	app.setQuitOnLastWindowClosed(False)
+	icons.use_fonts()
 	socket = QLocalSocket()
 	socket.connectToServer(core)
 	if not socket.waitForConnected(CONNECT_MS):
@@ -225,7 +229,7 @@ def on_message(assistant: Assistant, windows: Windows, message: to_face.Message)
 			call_tool(assistant, message)
 		case to_face.Reason(ask=ask, tool=tool, input=tool_input, task=task, by_user=by_user):
 			call = tool, tool_input, task, assistant.config.name
-			PEER.send(Reply(to=ask, reason=desktop.permission(*call) or discord.permission(*call, by_user=by_user)))
+			PEER.send(Reply(to=ask, reason=approval.permission(*call) or discord.permission(*call, by_user=by_user)))
 		case to_face.ForumAnswer() | to_face.ForumWaits():
 			DISCORD.on_forum(message)
 		case to_face.Browse():

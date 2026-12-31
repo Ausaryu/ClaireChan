@@ -10,16 +10,14 @@ from typing import TYPE_CHECKING
 import comtypes.client
 import uiautomation as auto
 
+from clairechan.face.actions.desktop import approval
+from clairechan.face.actions.desktop.approval import ELEMENTS, NUMBERS
 from clairechan.i18n import tr
 
 if TYPE_CHECKING:
 	from comtypes.gen.UIAutomationClient import IUIAutomation, IUIAutomationCondition, IUIAutomationElement
 
 # Constants
-ELEMENTS: dict[str, Element] = {}
-""" What the last read of each window listed, by the number it gave. """
-NUMBERS: itertools.count[int] = itertools.count(1)
-""" Never gives a number twice: another conversation may read a window between the question and the action. """
 BROWSERS: tuple[str, ...] = ("Chrome_WidgetWin_1", "MozillaWindowClass")
 """ Window classes of Chromium and Electron (Edge, VS Code, Discord), and of Firefox, which build a page once asked, in about 3 s. """
 AWAKE: set[int] = set()
@@ -53,13 +51,8 @@ SCROLL_PART: float = 0.4
 
 # Classes
 @dataclass(frozen=True)
-class Element:
-	""" Something a window shows, which `press` and `fill` act on by its number. """
+class Element(approval.Element):
 	control: auto.Control
-	app: str
-	""" File name of its application's program, in lower case. """
-	label: str
-	""" Its type, name and value, as listed. """
 	window: int = 0
 	""" Handle of the window that shows it. """
 	runtime_id: tuple[int, ...] = ()
@@ -81,7 +74,7 @@ def changes(window: int, app: str) -> str:
 	if not control:
 		return tr("Its window is closed.", "Sa fenêtre est fermée.")
 
-	before = {number for number, element in ELEMENTS.items() if element.window == window}
+	before = {number for number, element in ELEMENTS.items() if isinstance(element, Element) and element.window == window}
 	settle(control)
 	after = number_elements(control, app)
 	new = {number: label for number, label in after.items() if number not in before}
@@ -103,7 +96,7 @@ def number_elements(control: auto.Control, app: str) -> dict[str, str]:
 	window = control.NativeWindowHandle
 	known: dict[tuple[tuple[int, ...], str], str] = {}
 	for number, element in list(ELEMENTS.items()):
-		if element.window == window or not windll.user32.IsWindow(element.window):
+		if isinstance(element, Element) and (element.window == window or not windll.user32.IsWindow(element.window)):
 			known[element.runtime_id, element.label] = number
 			del ELEMENTS[number]
 

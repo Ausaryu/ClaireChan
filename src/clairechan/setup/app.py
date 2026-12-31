@@ -1,4 +1,4 @@
-""" The Windows app's switches, and what it needs before it starts: Whisper, her voice and Claude Code's sign-in. """
+""" The app's switches, and what it needs before it starts: Whisper, her voice and Claude Code's sign-in. """
 # Imports
 import json
 import shutil
@@ -18,7 +18,7 @@ CLAUDE_DESKTOP: str = "claude.exe"
 
 # Functions
 def set_up_app(choices: setup.Choices) -> None:
-	""" The Windows app's choices, then what it downloads and Claude Code's sign-in. """
+	""" The app's choices, then what it downloads and Claude Code's sign-in. """
 	current = Config.load()
 	remote = choices.decide(
 		"remote_control", "Run each conversation as a claude --remote-control session, which claude.ai and the Claude app list "

@@ -5,6 +5,7 @@ import os
 import sqlite3
 import sys
 from collections.abc import Callable, Iterator
+from importlib.util import find_spec
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -35,8 +36,11 @@ from clairechan.hub_protocol import events, receipts, sister_asks, sisters
 from clairechan.link import Link
 
 # Constants
-pytest_plugins: list[str] = ["pc_app"] if sys.platform == "win32" else []
-""" The fixtures of the PC app, which runs on Windows only: the server runs the other tests with this file. """
+if sys.argv == ["-c"]:
+	# A worker of pytest-xdist, whose program soundcard names on Linux by what follows `-c`
+	sys.argv.append("pytest")
+pytest_plugins: list[str] = ["pc_app"] if find_spec("faster_whisper") else []
+""" The fixtures of the PC app, whose packages a machine that only runs a hub or a runner lacks: it runs the other tests. """
 collect_ignore_glob: list[str] = ["fake_*.py"]
 """ The fakes of the tests, which hold no doctest: those started as programs read their arguments as they load. """
 
@@ -45,7 +49,9 @@ collect_ignore_glob: list[str] = ["fake_*.py"]
 @pytest.fixture(scope="session")
 def app() -> Iterator[QApplication]:
 	os.environ["QT_QPA_PLATFORM"] = "offscreen"
-	yield QApplication([])
+	application = QApplication([])
+	i18n.read_english_dates()
+	yield application
 
 
 @pytest.fixture(scope="session")

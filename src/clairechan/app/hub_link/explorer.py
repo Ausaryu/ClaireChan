@@ -33,7 +33,8 @@ CLOCK_MS: float = 2000.0
 def shown() -> tuple[list[Path], list[Path]]:
 	""" The items selected in File Explorer's windows, and the folders it shows, none outside Windows or when it fails. """
 	if sys.platform != "win32":
-		return [], []
+		from clairechan.linux import files
+		return files.recent(), files.shown()
 	try:
 		result = subprocess.run(
 			["powershell", "-NoProfile", "-NonInteractive", "-Command", SHOWN],
@@ -71,14 +72,28 @@ def locate(items: list[Dropped], selected: list[Path], folders: list[Path]) -> l
 
 def locate_shown(items: list[Dropped]) -> list[str]:
 	""" Where the dropped items lie among what File Explorer shows now. """
-	return locate(items, *shown())
+	paths = locate(items, *shown())
+	return [path or searched(item) for path, item in zip(paths, items, strict=True)]
+
+
+def searched(item: Dropped) -> str:
+	""" Where an item is on Linux, whose file managers do not tell what they show: the home folder is looked through for a file. """
+	# Nothing but its name tells a folder from another one
+	if sys.platform == "win32" or item.folder:
+		return ""
+	from clairechan.linux import files
+	found = (files.searched(lambda path: matches(path, item), root) for root in files.roots())
+	return next((str(path) for path in found if path), "")
 
 
 def reveal(path: str) -> bool:
 	""" Opens File Explorer on the folder of a file, the file selected: whether there is one. """
 	file = Path(path)
-	if sys.platform != "win32" or not file.is_file():
+	if not file.is_file():
 		return False
+	if sys.platform != "win32":
+		from clairechan.linux import files
+		return files.reveal(file)
 	# One string, as Explorer does not read a `/select,` argument quoted whole
 	subprocess.Popen(f'explorer.exe /select,"{file}"')
 	return True

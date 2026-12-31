@@ -20,9 +20,9 @@ import psutil
 import uiautomation as auto
 from PySide6.QtGui import QImage
 
-from clairechan.conversations.permission import ACTING_TOOLS
-from clairechan.face.actions.desktop.consent import APPROVED, access, executable, question, usable
-from clairechan.face.actions.desktop.elements import ELEMENTS, Element, beyond, changes, listing, tabs
+from clairechan.face.actions.desktop.approval import FIREFOX, RefusedError, allowed, approve, listed
+from clairechan.face.actions.desktop.consent import access, executable
+from clairechan.face.actions.desktop.elements import Element, beyond, changes, listing, tabs
 from clairechan.face.actions.desktop.presence import full_screen, idle_s, window_pid
 from clairechan.face.actions.report import Picture
 from clairechan.i18n import tr
@@ -31,9 +31,6 @@ from clairechan.paths import CAPTURES
 # Constants
 COM: ThreadPoolExecutor = ThreadPoolExecutor(max_workers=1, initializer=auto.InitializeUIAutomationInCurrentThread)
 """ UI Automation's objects only work on the thread that made them, so every call goes through this one. """
-JUDGED: dict[str, tuple[str, str]] = {}
-""" The turn and the application of each element number or address `permission` judged, without which nothing is done. """
-FIREFOX: str = "firefox.exe"
 WEB_ADDRESS: re.Pattern[str] = re.compile(r"https?://\S+")
 """ What `open_page` takes, never an option of Firefox's command line nor a file of the PC. """
 TAB_WAIT_S: float = 3.0
@@ -48,11 +45,6 @@ WINDOW_VISITOR = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARA
 """ The callback `EnumWindows` takes. """
 PW_RENDERFULLCONTENT: int = 2
 """ Has `PrintWindow` draw what Chromium and Firefox render with the GPU, which it leaves black otherwise. """
-
-
-# Classes
-class RefusedError(Exception):
-	""" Why she cannot do what the tool asks, told to the session as the tool's answer. """
 
 
 # Functions
@@ -96,14 +88,14 @@ def read_window(window: str) -> str:
 
 @com
 def read_element(element: str) -> str:
-	control = listed(element).control
+	control = listed(element, Element).control
 	value = control.GetPattern(auto.PatternId.ValuePattern)
 	return value.Value if isinstance(value, auto.ValuePattern) and value.Value else control.Name
 
 
 @com
 def scroll(element: str, direction: str) -> str:
-	found = listed(element)
+	found = listed(element, Element)
 	target = beyond(found, down=direction == "down")
 	item = target.GetPattern(auto.PatternId.ScrollItemPattern) if target else None
 	if not isinstance(item, auto.ScrollItemPattern):
@@ -146,7 +138,7 @@ def look_window(window: str) -> Picture:
 
 @com
 def press(element: str) -> str:
-	found = allowed(element)
+	found = allowed(element, Element)
 	done = tr(f"Pressed {found.label}.", f"J'ai appuyé sur {found.label}.")
 	if found.control.FrameworkId == "Gecko":
 		found.control.GetLegacyIAccessiblePattern().DoDefaultAction(waitTime=0)
@@ -157,7 +149,7 @@ def press(element: str) -> str:
 
 @com
 def fill(element: str, text: str) -> str:
-	found = allowed(element)
+	found = allowed(element, Element)
 	done = tr(f"Wrote into {found.label}.", f"J'ai écrit dans {found.label}.")
 	hwnd = found.control.NativeWindowHandle
 	value = found.control.GetPattern(auto.PatternId.ValuePattern)
@@ -171,27 +163,6 @@ def fill(element: str, text: str) -> str:
 	else:
 		in_front(lambda: value.SetValue(text))
 	return f"{done}\n{changes(found.window, found.app)}"
-
-
-def permission(tool: str, tool_input: dict[str, object], task: str, name: str = "Claire") -> str | None:
-	""" Why the session must ask the user before this tool call: the first action of a turn in an application, or a sensitive one.
-
-	Args:
-		task: What names the turn, empty when nothing does, and the user is then asked each time.
-		name: Her name, which the reason starts with.
-	"""
-	if tool not in ACTING_TOOLS:
-		return None
-	if tool.endswith("open_page"):
-		target = label = str(tool_input.get("address"))
-		app = FIREFOX
-	elif found := ELEMENTS.get(target := str(tool_input.get("element"))):
-		app, label = found.app, found.label
-	else:
-		return None
-
-	JUDGED[target] = task, app
-	return question(task, app, label, name)
 
 
 def open_window(window: str) -> tuple[auto.Control, str]:
@@ -225,27 +196,6 @@ def draw(hwnd: int) -> QImage:
 	windll.gdi32.DeleteDC(memory)
 	windll.user32.ReleaseDC(0, screen)
 	return image
-
-
-def allowed(element: str) -> Element:
-	""" The element `read_window` listed under this number, for a call `permission` judged and the user accepted if they had to. """
-	found = listed(element)
-	approve(element, found.app)
-	return found
-
-
-def listed(element: str) -> Element:
-	if not (found := ELEMENTS.get(element)):
-		raise RefusedError(tr("No element has this number: read the window again.", "Aucun élément n'a ce numéro, relis la fenêtre."))
-	return found
-
-
-def approve(target: str, app: str) -> None:
-	""" Lets one action through on what `permission` judged, and records the yes that covers the rest of the turn. """
-	judged = JUDGED.pop(target, None)
-	if not judged or not usable(app):
-		raise RefusedError(tr(f"The user did not let me act in {app}.", f"L'utilisateur ne me laisse pas agir dans {app}."))
-	APPROVED.add(judged)
 
 
 def in_front(act: Callable[[], object]) -> None:

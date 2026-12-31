@@ -1,6 +1,5 @@
 """ The rows of the tray menu about the Discord forums she answers in: a menu for each server, a forum to add and the prompt. """
 # Imports
-import os
 import threading
 
 from PySide6.QtCore import Signal, Slot
@@ -14,6 +13,7 @@ from clairechan.face.actions.discord.forum.settings import Forum, Guild, Mode
 from clairechan.face.actions.discord.service import SERVICE, RefusedError
 from clairechan.face.menu.rows import Entry, Row, Submenu
 from clairechan.face.tray.choices import EFFORT_CHOICES, picker
+from clairechan.face.tray.startup import open_file
 from clairechan.i18n import tr
 from clairechan.paths import FORUM_PROMPT
 
@@ -136,5 +136,5 @@ def removing(forum: Forum) -> str:
 def edit_prompt() -> None:
 	FORUM_PROMPT.parent.mkdir(parents=True, exist_ok=True)
 	FORUM_PROMPT.touch()
-	os.startfile(FORUM_PROMPT)
+	open_file(FORUM_PROMPT)
 

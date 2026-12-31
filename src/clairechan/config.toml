@@ -154,7 +154,11 @@ fps = "VSync"
 # Keys to hold while you speak to her, without the wake phrase: she listens from the press and sends what you said on the release.
 # Held with Ctrl as well, what you said is typed where the keyboard focus is instead of being sent.
 # Windows virtual key codes, such as [17, 130] for Ctrl + F19. "Push to talk" in her tray menu records them as you press them.
+# The side buttons of the mouse are keys too: 5 and 6 for its buttons 4 and 5, and on Linux 136 to 138 for its buttons 6 to 8.
 push_to_talk = []
+
+# Applications that do not hear you while you hold those keys, by a part of their names, such as ["Discord"]. On Linux only.
+push_to_talk_mutes = []
 
 # Whether she listens for the wake phrase. False with `push_to_talk` keys set makes those keys the only way to speak to her:
 # the microphone then feeds nothing to the wake spotter, the voice detector or Whisper between two presses, which frees the CPU and the GPU.

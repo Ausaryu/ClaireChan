@@ -65,7 +65,7 @@ class FakePty(FakeTerminal):
 		self.pid = 0
 
 	@classmethod
-	def spawn(cls, argv: list[str], **_options: object) -> Self:
+	def spawn(cls, argv: list[str], *_options: object) -> Self:
 		pty = cls(argv)
 		cls.spawned.append(pty)
 		return pty

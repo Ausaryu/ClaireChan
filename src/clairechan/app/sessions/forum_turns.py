@@ -10,6 +10,7 @@ and sends it to its own post.
 # Imports
 import os
 import re
+import sys
 import tempfile
 import time
 from collections.abc import Iterator, Mapping
@@ -42,7 +43,9 @@ FREE: frozenset[str] = frozenset({
 """ What strangers may have her do: search the web, which opens no page from this PC, and keep her own list. """
 CHANNEL: re.Pattern[str] = re.compile(r"(?:.+ \((?:[0-9]+/)?)?([0-9]+)\)?")
 """ A channel as the tools take it: its id, alone or after its name. """
-NAMED: re.Pattern[str] = re.compile(r"`([A-Za-z]:[\\/][^`\n]+)`|([A-Za-z]:[\\/][^\s`\"'<>|*?]+)")
+ROOT: str = r"[A-Za-z]:[\\/]" if sys.platform == "win32" else "/"
+ALONE: str = "" if sys.platform == "win32" else r"(?<![\w`:/.])"
+NAMED: re.Pattern[str] = re.compile(rf"`({ROOT}[^`\n]+)`|{ALONE}({ROOT}[^\s`\"'<>|*?]+)")
 """ A path a report names, between backquotes when it holds spaces. """
 
 

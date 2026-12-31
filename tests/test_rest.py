@@ -68,7 +68,7 @@ def bench(app: QApplication, tmp_path: Path, session_files: None, monkeypatch: p
 	def kill_nothing(_pid: int) -> None:
 		""" The fake terminal has no process. """
 
-	monkeypatch.setattr(remote_module, "PtyProcess", FakePty)
+	monkeypatch.setattr(remote_module, "spawn", FakePty.spawn)
 	monkeypatch.setattr(stp, "kill_process_tree", kill_nothing)
 	monkeypatch.setattr(typed_into, "REST_S", 0.0)
 	core, _peer = started_core(tmp_path, monkeypatch)

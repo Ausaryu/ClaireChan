@@ -1,7 +1,6 @@
 """ The menu of her tray icon, on the warm paper of her bubble, which slides out by the icon and fades away once a row is picked.
 Its submenus slide out beside it, and a row says what it does as the cursor stays on it. """
 # Imports
-import ctypes
 import weakref
 from collections.abc import Mapping
 from typing import override
@@ -46,6 +45,7 @@ from clairechan.face.menu.painting import (
 	MAX_OPTIONS,
 	MUTED,
 	OPTION,
+	mouse_down,
 	option_rects,
 	paint_hover,
 	paint_icon,
@@ -56,7 +56,7 @@ from clairechan.face.menu.painting import (
 	slider_track,
 )
 from clairechan.face.menu.rows import Checklist, Choice, Entry, KeyPicker, Listed, Row, Slider, Submenu, Switch
-from clairechan.voice.push_to_talk import KEYS_PER_SLOT, POLL_S, keys_down, shortcut_name
+from clairechan.voice.push_to_talk import KEYS_PER_SLOT, POLL_S, holdable, keys_down, shortcut_name
 
 # Constants
 WIDTH: float = 270.0
@@ -79,8 +79,6 @@ SLIDE_PX: float = 10.0
 HOVER_MS: int = 120
 WATCH_MS: int = 30
 """ How often the mouse buttons are read while the menu is up, to close it on a click anywhere else. """
-MOUSE_BUTTONS: tuple[int, ...] = (0x01, 0x02, 0x04)
-""" The virtual keys of the left, right and middle mouse buttons. """
 ESCAPE: tuple[int, ...] = (0x1B,)
 """ Pressed alone while a shortcut is recorded, it keeps the shortcut it had. """
 ERASERS: tuple[tuple[int, ...], ...] = ((0x08,), (0x2E,))
@@ -149,8 +147,8 @@ class Menu(QWidget):
 		self.recording: KeyPicker | None = None
 		self.recorded: set[int] = set()
 		""" Every key held since the recording started, whatever the window with the focus. """
-		self.too_many = False
-		""" Whether the keys last released were more than a shortcut may hold, which the recording row tells. """
+		self.refused = ""
+		""" Why the keys last released make no shortcut, which the recording row tells. """
 		self.listen = QTimer(self, interval=round(POLL_S * 1000))
 		self.listen.timeout.connect(self.record_keys)
 
@@ -299,9 +297,9 @@ class Menu(QWidget):
 		if not self.recording or not self.recorded:
 			return
 		keys = tuple(sorted(self.recorded))
-		if len(keys) > KEYS_PER_SLOT:
+		if len(keys) > KEYS_PER_SLOT or (keys not in (ESCAPE, *ERASERS) and not holdable(keys)):
 			self.recorded = set()
-			self.too_many = True
+			self.refused = f"At most {KEYS_PER_SLOT} keys..." if len(keys) > KEYS_PER_SLOT else "One key besides Ctrl, Shift, Alt..."
 			self.update()
 			return
 		if keys != ESCAPE:
@@ -311,7 +309,7 @@ class Menu(QWidget):
 
 	def stop_recording(self) -> None:
 		self.recording = None
-		self.too_many = False
+		self.refused = ""
 		self.listen.stop()
 		self.update()
 
@@ -386,7 +384,7 @@ class Menu(QWidget):
 		if on_cross or not (self.box.contains(point) or self.opened):
 			self.first_menu().close()
 			return
-		self.pressed = True
+		self.pressed = event.button().value <= Qt.MouseButton.MiddleButton.value  # The others may be a shortcut being recorded
 		if self.opened:
 			return
 
@@ -540,7 +538,8 @@ class Menu(QWidget):
 
 	@stp.overridable
 	def paint_row(self, painter: QPainter, row: Row, rect: QRectF, *, hovered: bool) -> None:
-		paint_icon(painter, QRectF(rect.left() + 6, rect.top(), 24, rect.height()), row.glyph, hovered=hovered)
+		painter.setPen(ACCENT if hovered else MUTED)
+		paint_icon(painter, row.glyph, QRectF(rect.left() + 6, rect.top(), 24, rect.height()), 11, Qt.AlignmentFlag.AlignHCenter)
 		painter.setPen(INK)
 		painter.setFont(QFont("Segoe UI", 10))
 		painter.drawText(rect.adjusted(38, 0, 0, 0), Qt.AlignmentFlag.AlignVCenter, row.label)
@@ -558,7 +557,7 @@ class Menu(QWidget):
 			case KeyPicker():
 				painter.setPen(ACCENT if row is self.recording else MUTED)
 				painter.setFont(QFont("Segoe UI", 9))
-				asked = f"At most {KEYS_PER_SLOT} keys..." if self.too_many else "Press the keys..."
+				asked = self.refused or "Press the keys..."
 				shown = asked if row is self.recording else shortcut_name(row.keys) or "None"
 				painter.drawText(rect.adjusted(0, 0, -8, 0), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight, shown)
 			case Choice():
@@ -569,10 +568,4 @@ class Menu(QWidget):
 				paint_value(painter, "", rect, CHEVRON_RIGHT, hovered=hovered)
 			case Entry():
 				pass
-
-
-# Functions
-def mouse_down() -> bool:
-	""" Whether a mouse button is down, wherever the cursor is, which Qt only tells of its own windows. """
-	return any(ctypes.windll.user32.GetAsyncKeyState(button) & 0x8000 for button in MOUSE_BUTTONS)
 

@@ -18,7 +18,7 @@ from numpy.typing import NDArray
 from PySide6.QtCore import QObject, Signal
 
 from clairechan.parts import part
-from clairechan.voice import engines
+from clairechan.voice import engines, mixer
 from clairechan.voice.engines import Spoken, Synthesizer
 from clairechan.voice.japanese import Translator, spoken, to_translate
 
@@ -210,11 +210,13 @@ class Voice(QObject):
 			if not pending:
 				return
 			first = pending[0].result()
-			with sd.OutputStream(samplerate=first.rate, channels=1, dtype="float32") as stream:
+			with sd.OutputStream(samplerate=first.rate, channels=1, dtype="float32", latency=mixer.LATENCY) as stream:
 				for future in pending:
 					if not self.play(future.result(), first.rate, stream, hushes):
 						synthesizer.shutdown(cancel_futures=True)
 						return
+				if mixer.TAIL_S:
+					stream.write(np.zeros(round(mixer.TAIL_S * first.rate), np.float32))
 
 	def play(self, sentence: Spoken, rate: int, stream: sd.OutputStream, hushes: int) -> bool:
 		""" Plays a sentence at `rate` on `stream`, False once she was hushed while saying it, its sound faded out. """

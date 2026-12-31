@@ -52,7 +52,7 @@ def test_a_change_under_face_restarts_her_face_alone_and_one_elsewhere_the_app()
 		"config = reach_this_process([str(PACKAGE / 'config.py')])",
 		"print(json.dumps({'face': face, 'reached': reach_this_process(face), 'config': config}))",
 	))
-	run = subprocess.run([sys.executable, "-c", probe], capture_output=True, text=True, check=False, env=plain)
+	run = subprocess.run([sys.executable, "-c", probe, "probe"], capture_output=True, text=True, check=False, env=plain)
 	assert run.returncode == 0, run.stderr[-2000:]
 	result = json.loads(run.stdout.splitlines()[-1])
 	assert result["face"]

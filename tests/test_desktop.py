@@ -11,7 +11,7 @@ import uiautomation as auto
 from waiting import eventually
 
 from clairechan import config
-from clairechan.face.actions.desktop import elements, service as desktop
+from clairechan.face.actions.desktop import approval, consent, elements, service as desktop
 
 # Constants
 SW_SHOWNOACTIVATE: int = 4
@@ -34,13 +34,13 @@ def test_she_reads_and_fills_an_app_until_it_is_closed_to_her(tmp_path: Path, mo
 		)
 
 		field = edit_number(desktop.read_window(window))
-		assert desktop.permission("mcp__clairechan__fill", {"element": field}, "t1")
+		assert approval.permission("mcp__clairechan__fill", {"element": field}, "t1")
 		desktop.fill(field, "Bonjour")
 		assert '= "Bonjour"' in (listing := desktop.read_window(window))
 
 		assert desktop.fill(field, "Au revoir") == "No element has this number: read the window again."
 		user_config.write_text("apps = {}\n", encoding="utf-8")
-		assert desktop.permission("mcp__clairechan__fill", {"element": edit_number(listing)}, "t1") is None
+		assert approval.permission("mcp__clairechan__fill", {"element": edit_number(listing)}, "t1") is None
 		assert desktop.fill(edit_number(listing), "Au revoir") == "The user did not let me act in notepad.exe."
 	finally:
 		notepad.kill()
@@ -63,24 +63,24 @@ def firefox(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 		"1": desktop.Element(auto.Control(), "firefox.exe", "Edit Search"),
 		"2": desktop.Element(auto.Control(), "firefox.exe", "Button Envoyer"),
 	}
-	monkeypatch.setattr(desktop, "ELEMENTS", elements)
-	monkeypatch.setattr(desktop, "JUDGED", {})
-	desktop.APPROVED.clear()
+	monkeypatch.setattr(approval, "ELEMENTS", elements)
+	monkeypatch.setattr(approval, "JUDGED", {})
+	consent.APPROVED.clear()
 
 
 @pytest.mark.usefixtures("firefox")
 def test_the_users_yes_lasts_for_the_task_that_asked_except_for_a_sensitive_element() -> None:
 	def asked(element: str, task: str) -> bool:
-		return desktop.permission("mcp__clairechan__press", {"element": element}, task) is not None
+		return approval.permission("mcp__clairechan__press", {"element": element}, task) is not None
 
 	assert asked("1", "t1") and asked("1", "t1")
-	desktop.allowed("1")
+	desktop.allowed("1", desktop.Element)
 	assert not asked("1", "t1")
 	assert asked("2", "t1")
 	assert asked("1", "t2")
 
 	assert asked("1", "")
-	desktop.allowed("1")
+	desktop.allowed("1", desktop.Element)
 	assert asked("1", "")
 
 
@@ -89,15 +89,15 @@ def test_an_action_nobody_was_asked_about_is_refused() -> None:
 	refusal = "The user did not let me act in firefox.exe."
 	assert desktop.press("1") == refusal
 
-	assert desktop.permission("mcp__clairechan__press", {"element": "2"}, "t1")
-	desktop.allowed("2")
+	assert approval.permission("mcp__clairechan__press", {"element": "2"}, "t1")
+	desktop.allowed("2", desktop.Element)
 	assert desktop.press("2") == refusal
 
 
 @pytest.mark.usefixtures("firefox")
 def test_a_page_opens_only_for_a_web_address_the_user_was_asked_about() -> None:
 	def asked(address: str) -> str | None:
-		return desktop.permission("mcp__clairechan__open_page", {"address": address}, "t1")
+		return approval.permission("mcp__clairechan__open_page", {"address": address}, "t1")
 
 	assert desktop.open_page("https://example.com") == "The user did not let me act in firefox.exe."
 
@@ -108,7 +108,7 @@ def test_a_page_opens_only_for_a_web_address_the_user_was_asked_about() -> None:
 
 @pytest.mark.usefixtures("firefox")
 def test_an_address_beside_an_element_does_not_hide_the_element_from_the_user() -> None:
-	reason = desktop.permission("mcp__clairechan__press", {"element": "2", "address": "https://example.com"}, "t1")
+	reason = approval.permission("mcp__clairechan__press", {"element": "2", "address": "https://example.com"}, "t1")
 	assert reason and "Button Envoyer" in reason
 
 
@@ -134,7 +134,7 @@ def test_an_element_keeps_its_number_until_its_text_changes(monkeypatch: pytest.
 
 @pytest.mark.usefixtures("firefox")
 def test_a_desktop_permission_starts_with_her_name() -> None:
-	reason = desktop.permission("mcp__clairechan__press", {"element": "2"}, "t1", "Ana")
+	reason = approval.permission("mcp__clairechan__press", {"element": "2"}, "t1", "Ana")
 	assert reason
 	assert reason.startswith("Ana acts on a sensitive element in firefox.exe")
 

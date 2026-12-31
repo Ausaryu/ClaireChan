@@ -1,4 +1,4 @@
-""" Setup, run with `uv run clairechan-setup` and again whenever you want another mode: the Windows app, the hub, or both,
+""" Setup, run with `uv run clairechan-setup` and again whenever you want another mode: the app of a PC, the hub, or both,
 the machines that run her conversations, how she runs Claude Code, her voice, how you speak to her and her accounts.
 It also prepares Whisper, the CPU's wake phrase spotter, her voice and Claude Code.
 
@@ -8,6 +8,7 @@ Without arguments in a terminal, it asks. With `--mode` or without a terminal, a
 import argparse
 import sys
 from dataclasses import dataclass
+from importlib.util import find_spec
 from pathlib import Path
 
 from clairechan.console import enable_colors
@@ -16,8 +17,8 @@ from clairechan.setup import app, hub
 
 # Constants
 MODES: dict[str, str] = {
-	"app": "Windows app: her voice and her avatar on this PC, nothing reachable from elsewhere.",
-	"both": "Windows app and hub: the same, followed and driven from another device too, through a hub here or on a server.",
+	"app": "App: her voice and her avatar on this PC, nothing reachable from elsewhere.",
+	"both": "App and hub: the same, followed and driven from another device too, through a hub here or on a server.",
 	"hub": "Hub only: this machine serves the hub to your devices, and may run conversations, without her voice app.",
 }
 
@@ -102,10 +103,11 @@ def parse() -> Choices:
 
 
 def current_mode() -> str:
-	""" The mode the files show: a hub's settings mean the app and the hub, or the hub alone off Windows, where the app cannot run. """
+	""" The mode the files show: a hub's settings mean the app and the hub, or the hub alone
+	where the app's packages are not installed, as on a server. """
 	if not HubSettings.load(SETTINGS).url:
 		return "app"
-	return "both" if sys.platform == "win32" else "hub"
+	return "both" if find_spec("faster_whisper") else "hub"
 
 
 def choose_mode() -> str:

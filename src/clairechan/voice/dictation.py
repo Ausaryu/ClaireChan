@@ -4,6 +4,8 @@ import ctypes
 import difflib
 import itertools
 import re
+import sys
+import time
 from collections.abc import Callable
 from concurrent.futures import Future, ThreadPoolExecutor, wait
 from ctypes import wintypes
@@ -13,7 +15,7 @@ import numpy as np
 
 from clairechan.config import TRANSCRIBING_S
 from clairechan.voice.audio import Audio, ends_silent, has_voice
-from clairechan.voice.push_to_talk import CTRL, CTRL_KEYS, DOWN
+from clairechan.voice.push_to_talk import CTRL, CTRL_KEYS, DOWN, POLL_S, ctrl_down
 
 # Constants
 INPUT_KEYBOARD: int = 1
@@ -33,6 +35,10 @@ DICTATION_PROMPT: str = "Claude, Claude Code, Opus, Sonnet, Haiku, Claire."
 """ Given to Whisper as the sentence before a dictated phrase, so that it spells these names this way. """
 NAMES_ECHO: re.Pattern[str] = re.compile(r",? *\bSonnet,? Haiku,? Claire\b")
 """ The end of that list, which Whisper goes on writing after one of its names is said. """
+HANDS_OFF: ThreadPoolExecutor = ThreadPoolExecutor(1, "typing")
+""" Where the texts wait on Linux for the keys to be let go, one after the other. """
+RELEASED_S: float = 0.15
+""" How long the last of the keys takes to come up after the shortcut ended. """
 
 
 # Classes
@@ -166,12 +172,23 @@ def type_corrected(correct: Callable[[str], str], text: str) -> None:
 	type_text(f"{correct(text)} ")
 
 
+def type_released(text: str) -> None:
+	from clairechan.linux import typing
+	while ctrl_down():
+		time.sleep(POLL_S)
+	time.sleep(RELEASED_S)
+	typing.write(text)
+
+
 def type_text(text: str) -> None:
 	""" Types `text` into the focused window.
 
 	A Ctrl held would turn the characters into shortcuts, so it is lifted and put back around them,
-	in a single `SendInput`, which lets no other input in between.
+	in a single `SendInput`, which lets no other input in between. Linux lifts no key of another keyboard, so it waits for them there.
 	"""
+	if sys.platform != "win32":
+		HANDS_OFF.submit(type_released, text)
+		return
 	held = [key for key in CTRL_KEYS - {CTRL} if ctypes.windll.user32.GetAsyncKeyState(key) & DOWN]
 	sides = [(key, KEYEVENTF_EXTENDEDKEY if key == RIGHT_CTRL else 0) for key in held]
 	events = [

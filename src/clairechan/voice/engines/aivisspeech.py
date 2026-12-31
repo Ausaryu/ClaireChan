@@ -7,6 +7,7 @@ import io
 import os
 import shutil
 import subprocess
+import sys
 import time
 import urllib.request
 from pathlib import Path
@@ -22,14 +23,18 @@ from clairechan.voice.engines.base import Spoken, Synthesizer, Vowels, shared_vo
 from clairechan.voice.japanese import API, Engine
 
 # Constants
-ENGINE_URL: str = "https://github.com/Aivis-Project/AivisSpeech-Engine/releases/download/1.2.0/AivisSpeech-Engine-Windows-x64-1.2.0.7z.001"
-ENGINE: Path = Path(os.environ["LOCALAPPDATA"]) / "ClaireChan" / "aivisspeech"
+SYSTEM: str = "Windows" if sys.platform == "win32" else "Linux"
+ENGINE_URL: str = (
+	f"https://github.com/Aivis-Project/AivisSpeech-Engine/releases/download/1.2.0/AivisSpeech-Engine-{SYSTEM}-x64-1.2.0.7z.001"
+)
+DATA: Path = Path.home() / ".local" / "share"
+ENGINE: Path = Path(os.environ.get("LOCALAPPDATA") or DATA) / "ClaireChan" / "aivisspeech"
 """ The engine unpacked (0.8 GB), kept out of the roaming `APP_DATA`. """
-RUN: Path = ENGINE / "Windows-x64" / "run.exe"
+RUN: Path = ENGINE / f"{SYSTEM}-x64" / ("run.exe" if sys.platform == "win32" else "run")
 MODEL_ID: str = "e9339137-2ae3-4d41-9394-fb757a7e61e6"
 """ Her voice on AivisHub: Mai, by MAHOPROGRAM, under the ACML 1.0 license, found at hub.aivis-project.com/aivm-models/. """
 MODEL_URL: str = f"https://api.aivis-project.com/v1/aivm-models/{MODEL_ID}/download?model_type=AIVMX"
-MODEL: Path = Path(os.environ["APPDATA"]) / "AivisSpeech-Engine" / "Models" / f"{MODEL_ID}.aivmx"
+MODEL: Path = Path(os.environ.get("APPDATA") or DATA) / "AivisSpeech-Engine" / "Models" / f"{MODEL_ID}.aivmx"
 """ Where the engine looks for the voices it offers. """
 STARTUP_S: float = 180.0
 """ The first start loads the speech models, which takes longer than the next ones. """
@@ -138,7 +143,7 @@ def start_engine() -> subprocess.Popen[bytes]:
 		install_engine()
 	engine = subprocess.Popen(
 		[str(RUN), "--port", API.rsplit(":", 1)[-1]],
-		stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=subprocess.CREATE_NO_WINDOW,
+		stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
 	)
 	deadline = time.monotonic() + STARTUP_S
 	while engine.poll() is None and not ENGINE_API.answers() and time.monotonic() < deadline:
@@ -159,4 +164,5 @@ def install_engine() -> None:
 	with py7zr.SevenZipFile(package) as archive:
 		archive.extractall(ENGINE)
 	package.unlink()
+	RUN.chmod(0o755)
 
