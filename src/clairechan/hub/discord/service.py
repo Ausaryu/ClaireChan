@@ -180,10 +180,11 @@ class DiscordService:
 		return room
 
 	def reads(self, room: Channel) -> bool:
-		""" Whether Claire may read what is kept of a channel, which the bot may have lost the right to see since. """
+		""" Whether Claire may read what is kept of a channel, which the bot may have lost the right to see since.
+		Away from Discord, it is not told so. """
 		if not room.guild_id:
 			return self.kept.now.may_talk(room.parent)
-		return bool(self.bot and self.bot.readable(room))
+		return bool(self.bot and self.bot.online and self.bot.readable(room))
 
 	def legible(self, room: Channel) -> Channel:
 		if not self.reads(self.allowed(room)):

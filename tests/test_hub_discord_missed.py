@@ -12,6 +12,7 @@ from clairechan.hub.discord import choices, hearing, reader, tools
 from clairechan.hub.discord.service import DiscordService
 from clairechan.hub.store import Store
 from clairechan.hub_protocol import to_hub
+from clairechan.hub_protocol.events import tool_of
 
 # Constants
 __all__: list[str] = ["server"]
@@ -36,10 +37,9 @@ def test_a_call_that_fails_or_is_refused_takes_no_conversation(server: FakeDisco
 
 		# Codex tells its step once the call ended, without an id
 		await tools.follow(service, "server", mine.id, to_hub.Tool(tool="maps.discord_send", input=hello))
-		long: dict[str, object] = {"user": str(ADA), "text": "x" * 900}
+		long: dict[str, object] = {"user": str(ADA), "text": "é" * 60}
 		await tools.call(service, "discord_send", long, "server")
-		cut = long | {"text": "x" * 300 + "..."}
-		await tools.follow(service, "server", other.id, to_hub.Tool(tool="maps.discord_send", input=cut))
+		await tools.follow(service, "server", other.id, tool_of("maps.discord_send", long))
 		assert service.kept.now.links == {str(LETTERS): other.id}
 
 		await tools.call(service, "discord_follow", {"room": str(GENERAL)}, "server")
@@ -117,6 +117,11 @@ def test_what_the_bot_may_no_longer_see_is_not_read_to_claire(server: FakeDiscor
 		await asyncio.to_thread(server.say, ADA, "a plan of the post", post)
 		await until(lambda: len(service.seen().search("plan", "", 0, 0, 9)) == 2, "both messages")
 		assert "of the post" in await tools.call(service, "discord_read", {"words": "plan"}, "server")
+
+		assert service.bot
+		service.bot.online = False
+		assert "plan" not in await tools.call(service, "discord_read", {"words": "plan"}, "server")
+		service.bot.online = True
 
 		closed = [{"id": str(GUILD), "type": 0, "allow": "0", "deny": READ_AND_WRITE}]
 		for room in (GENERAL, FORUM):

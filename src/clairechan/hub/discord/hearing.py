@@ -116,7 +116,8 @@ class Hearing:
 		link = settings.links.get(str(room.id)) or settings.links.get(str(room.parent), "")
 		if not link or not await self.service.give(link, prompt):
 			made = await self.service.converse(f"Discord · #{room.name}", prompt)
-			if self.plug(room):
+			# The user may have unplugged the channel meanwhile, or given it to another conversation
+			if self.plug(room) is plug and settings.links.get(str(room.id), "") in {"", link}:
 				self.service.link(room.id, made)
 
 	def calls(self, room: Channel, message: Message) -> bool:
