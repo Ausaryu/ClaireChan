@@ -28,6 +28,7 @@ from clairechan.claude_code import (
 	instructions,
 	is_claude,
 	resume,
+	secret_files,
 	stream,
 	transcripts,
 	trust,
@@ -79,6 +80,8 @@ class Session(QObject):
 	""" What the engine adds to the session's `--settings`. """
 	terminal: bool = False
 	""" Whether prompts are typed into a terminal, where the keys would pick an option of a dialog Claude Code shows. """
+	guarded: bool = False
+	""" Whether the hook server judges each of its calls: no tool is allowed ahead, and Claude Code asks when no hook answers. """
 	hub_listens: bool = False
 	""" Whether the hub follows the conversation, which the core sets: what only the hub needs is not read when it does not. """
 
@@ -121,6 +124,7 @@ class Session(QObject):
 		""" The hooks that take longer than `HOOK_TIMEOUT_S` to answer, with the seconds Claude Code waits for each. """
 		return {}
 
+
 	@stp.overridable
 	def write_settings(self, config: Config) -> None:
 		""" Writes the session's `--settings`: its hooks posting to the address of its conversation, and RTK's when it is on. """
@@ -132,12 +136,12 @@ class Session(QObject):
 		}
 		user_settings = (self.account.config or CONFIG) / "settings.json"
 		has_rtk = user_settings.exists() and RTK_COMMAND in user_settings.read_text(encoding="utf-8")
-		if config.rtk and shutil.which("rtk") and not has_rtk:
+		if config.rtk and shutil.which("rtk") and not has_rtk and not self.guarded:
 			events["PreToolUse"].append(RTK_HOOK)
 		# Without the skill, Claude Code never offers its auto mode setup, a dialog that would take a prompt's Enter
 		settings = {"hooks": events, "skillOverrides": {"auto-mode-setup": "off"}} | self.engine_settings
-		if DENIED:
-			settings["permissions"] = {"deny": list(DENIED)}
+		if denied := [*DENIED, *(secret_files.RULES if self.guarded else ())]:
+			settings["permissions"] = {"deny": denied}
 		with stp.super_open(self.settings, "w") as file:
 			file.write(json.dumps(settings))
 
@@ -173,8 +177,9 @@ class Session(QObject):
 		if picked[1] == "opus" and not chosen.effort and self.account.effort:
 			picked.extend(["--effort", self.account.effort])
 		self.options = [
-			"--permission-mode", "auto", *picked,
-			"--mcp-config", json.dumps({"mcpServers": servers}), "--allowedTools", ",".join(f"mcp__{name}" for name in servers),
+			"--permission-mode", "default" if self.guarded else "auto", *picked,
+			"--mcp-config", json.dumps({"mcpServers": servers}),
+			*([] if self.guarded else ["--allowedTools", ",".join(f"mcp__{name}" for name in servers)]),
 			"--settings", str(self.settings), "--append-system-prompt-file", str(self.prompt),
 			"--add-dir", str(ROOT), str(CAPTURES), str(SCREENSHOTS),
 			*self.extra_arguments(config),
@@ -289,12 +294,4 @@ class Session(QObject):
 		stp.kill_process_tree(self.pid())
 		for file in (self.settings, self.prompt):
 			file.unlink(missing_ok=True)
-
-
-# Functions
-def forget_files() -> None:
-	""" Removes the settings and prompts of the sessions a past run left, such as one that crashed. """
-	(APP_DATA / "session_prompt.md").unlink(missing_ok=True)
-	for file in (APP_DATA / "sessions").glob("*.*"):
-		file.unlink(missing_ok=True)
 

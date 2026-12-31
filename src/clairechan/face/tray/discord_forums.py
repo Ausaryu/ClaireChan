@@ -14,8 +14,8 @@ from clairechan.face.actions.discord.forum.settings import Forum, Guild, Mode
 from clairechan.face.actions.discord.service import SERVICE, RefusedError
 from clairechan.face.menu.rows import Entry, Row, Submenu
 from clairechan.face.tray.choices import EFFORT_CHOICES, picker
-from clairechan.face.tray.discord_requests import RequestWindow
 from clairechan.i18n import tr
+from clairechan.paths import FORUM_PROMPT
 
 # Constants
 HOURLY: tuple[tuple[str, str], ...] = tuple((str(count), str(count)) for count in (5, 10, 20, 40, 80))
@@ -32,7 +32,6 @@ class ForumRows(QInputDialog):
 	def __init__(self, tray: QSystemTrayIcon) -> None:
 		super().__init__()
 		self.tray = tray
-		self.requests = RequestWindow(tray)
 		self.resize(520, self.height())
 		self.textValueSelected.connect(self.check)
 		self.checked.connect(self.add)
@@ -57,12 +56,10 @@ class ForumRows(QInputDialog):
 		modes = (
 			(Mode.OFF, tr("Off", "Désactivé")), (Mode.PASSIVE, tr("Passive", "Passif")), (Mode.ACTIVE, tr("Active", "Actif")),
 		)
-		acts = (("false", tr("No", "Non")), ("true", tr("Yes", "Oui")))
 		return Submenu(guild.name, "\ue902", [
 			[
 				picker(save, tr("Mode", "Mode"), "\ue7b3", "mode", guild.mode, modes),
 				picker(save, tr("Replies per hour", "Réponses par heure"), "\ue916", "hourly", str(guild.hourly), HOURLY),
-				picker(save, tr("Acts for me", "Agit pour moi"), "\ue7ef", "acts", str(guild.acts).lower(), acts),
 			],
 			[
 				picker(save, tr("Account", "Compte"), "\ue77b", "account", guild.account, accounts),
@@ -75,8 +72,8 @@ class ForumRows(QInputDialog):
 	def hints(self) -> dict[str, str]:
 		return {
 			tr("Add a forum", "Ajouter un forum"): tr(
-				"Lets Claire answer in a forum, from its link. Anyone who writes there can call her.",
-				"Laisse Claire répondre dans un forum, à partir de son lien. Quiconque y écrit peut l'appeler.",
+				"Lets Claire answer in a forum, from its link. Anyone can call her there: she asks you before she acts for them.",
+				"Laisse Claire répondre dans un forum, à partir de son lien. Tous peuvent l'y appeler : elle te demande avant d'agir.",
 			),
 			tr("Edit the prompt", "Modifier le prompt"): tr(
 				"Opens the text added to her instructions in every forum, which those who write there can make her tell.",
@@ -90,13 +87,9 @@ class ForumRows(QInputDialog):
 				"The most replies in this server. A call over it is answered later.",
 				"Le plus de réponses dans ce serveur. Un appel de trop reçoit sa réponse plus tard.",
 			),
-			tr("Acts for me", "Agit pour moi"): tr(
-				"Risky: from Discord, your messages act on this PC without a question, and those of others after your yes here.",
-				"Risqué : depuis Discord, tes messages agissent sur ce PC sans question, et ceux des autres après ton oui ici.",
-			),
 			tr("Account", "Compte"): tr(
-				"The Claude account she answers on. The model knows its e-mail address and its organization's instructions.",
-				"Le compte Claude avec lequel elle répond. Le modèle connaît son adresse e-mail et les consignes de son organisation.",
+				"The Claude account new posts start on. The model knows its e-mail address and its organization's instructions.",
+				"Le compte Claude des nouveaux posts. Le modèle connaît son adresse e-mail et les consignes de son organisation.",
 			),
 		} | {
 			removing(forum): tr("She answers there no more.", "Elle n'y répond plus.")
@@ -141,7 +134,7 @@ def removing(forum: Forum) -> str:
 
 
 def edit_prompt() -> None:
-	settings.PROMPT.parent.mkdir(parents=True, exist_ok=True)
-	settings.PROMPT.touch()
-	os.startfile(settings.PROMPT)
+	FORUM_PROMPT.parent.mkdir(parents=True, exist_ok=True)
+	FORUM_PROMPT.touch()
+	os.startfile(FORUM_PROMPT)
 

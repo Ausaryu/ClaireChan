@@ -1148,6 +1148,9 @@
 						"default": "",
 						"type": "string"
 					},
+					"post": {
+						"type": "string"
+					},
 					"resume_at": {
 						"default": 0,
 						"type": "integer"
@@ -1820,6 +1823,9 @@
 					},
 					"model": {
 						"default": "",
+						"type": "string"
+					},
+					"post": {
 						"type": "string"
 					},
 					"resume_at": {
@@ -2958,6 +2964,9 @@
 						"enum": [
 							"adopt"
 						]
+					},
+					"post": {
+						"type": "string"
 					},
 					"runs": {
 						"$ref": "#/$defs/Choice"
@@ -5738,6 +5747,9 @@
 						"default": "",
 						"type": "string"
 					},
+					"post": {
+						"type": "string"
+					},
 					"resume_at": {
 						"default": 0,
 						"type": "integer"
@@ -6130,6 +6142,9 @@
 					},
 					"model": {
 						"default": "",
+						"type": "string"
+					},
+					"post": {
 						"type": "string"
 					},
 					"resume_at": {

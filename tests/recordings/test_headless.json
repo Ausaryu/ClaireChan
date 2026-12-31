@@ -1,6 +1,6 @@
 {
 	"test_a_background_model_change_and_stop_only_affect_the_caller": [
-		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}",
+		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, owed: str, parent: str, peers: bool, pending: str, picked: str, post: number, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}",
 		"hub runner>hub accounts: {kind: str, models: {plus: []}, names: [str]}",
 		"hub runner>hub adopt: {conversation: str, kind: str, title: str}",
 		"hub runner>hub event/failed: {conversation: str, event: {kind: str, text: str}, kind: str}",
@@ -11,7 +11,7 @@
 		"hub runner>hub focus: {conversation: str, kind: str}"
 	],
 	"test_a_claude_code_that_dies_in_a_turn_ends_it_on_the_hub_and_starts_again_on_the_same_session": [
-		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}",
+		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, owed: str, parent: str, peers: bool, pending: str, picked: str, post: number, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}",
 		"file hook_payloads: {*: [str]}",
 		"file stream_lines: {*: [str]}",
 		"hub runner>hub adopt: {conversation: str, kind: str, title: str}",
@@ -27,37 +27,37 @@
 		"hub runner>hub focus: {conversation: str, kind: str}"
 	],
 	"test_a_claude_session_reaches_every_tool_that_acts[discord_allow_recipient]": [
-		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [str], updated: number}], focused: str}"
+		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, owed: str, parent: str, peers: bool, pending: str, picked: str, post: number, reviewer: str, session: str, taken: {}, title: str, unanswered: [str], updated: number}], focused: str}"
 	],
 	"test_a_claude_session_reaches_every_tool_that_acts[discord_create_post]": [
-		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [str], updated: number}], focused: str}"
+		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, owed: str, parent: str, peers: bool, pending: str, picked: str, post: number, reviewer: str, session: str, taken: {}, title: str, unanswered: [str], updated: number}], focused: str}"
 	],
 	"test_a_claude_session_reaches_every_tool_that_acts[discord_send_channel]": [
-		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [str], updated: number}], focused: str}"
+		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, owed: str, parent: str, peers: bool, pending: str, picked: str, post: number, reviewer: str, session: str, taken: {}, title: str, unanswered: [str], updated: number}], focused: str}"
 	],
 	"test_a_claude_session_reaches_every_tool_that_acts[discord_send_dm]": [
-		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [str], updated: number}], focused: str}"
+		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, owed: str, parent: str, peers: bool, pending: str, picked: str, post: number, reviewer: str, session: str, taken: {}, title: str, unanswered: [str], updated: number}], focused: str}"
 	],
 	"test_a_claude_session_reaches_every_tool_that_acts[discord_transcription_start]": [
-		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [str], updated: number}], focused: str}"
+		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, owed: str, parent: str, peers: bool, pending: str, picked: str, post: number, reviewer: str, session: str, taken: {}, title: str, unanswered: [str], updated: number}], focused: str}"
 	],
 	"test_a_claude_session_reaches_every_tool_that_acts[discord_transcription_stop]": [
-		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [str], updated: number}], focused: str}"
+		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, owed: str, parent: str, peers: bool, pending: str, picked: str, post: number, reviewer: str, session: str, taken: {}, title: str, unanswered: [str], updated: number}], focused: str}"
 	],
 	"test_a_claude_session_reaches_every_tool_that_acts[discord_trust_recipient]": [
-		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [str], updated: number}], focused: str}"
+		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, owed: str, parent: str, peers: bool, pending: str, picked: str, post: number, reviewer: str, session: str, taken: {}, title: str, unanswered: [str], updated: number}], focused: str}"
 	],
 	"test_a_claude_session_reaches_every_tool_that_acts[fill]": [
-		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [str], updated: number}], focused: str}"
+		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, owed: str, parent: str, peers: bool, pending: str, picked: str, post: number, reviewer: str, session: str, taken: {}, title: str, unanswered: [str], updated: number}], focused: str}"
 	],
 	"test_a_claude_session_reaches_every_tool_that_acts[open_page]": [
-		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [str], updated: number}], focused: str}"
+		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, owed: str, parent: str, peers: bool, pending: str, picked: str, post: number, reviewer: str, session: str, taken: {}, title: str, unanswered: [str], updated: number}], focused: str}"
 	],
 	"test_a_claude_session_reaches_every_tool_that_acts[press]": [
-		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [str], updated: number}], focused: str}"
+		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, owed: str, parent: str, peers: bool, pending: str, picked: str, post: number, reviewer: str, session: str, taken: {}, title: str, unanswered: [str], updated: number}], focused: str}"
 	],
 	"test_a_codex_sister_reports_its_tools_and_cumulative_usage": [
-		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}",
+		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, owed: str, parent: str, peers: bool, pending: str, picked: str, post: number, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}",
 		"hub runner>hub accounts: {kind: str, models: {plus: []}, names: [str]}",
 		"hub runner>hub agents: {agents: [{agent: str, at: number, cache_read: number, cache_write: number, description: str, input: number, model: str, output: number, peak_context: number, session: str, turns: number}], kind: str}",
 		"hub runner>hub event/place: {conversation: str, event: {branch: str, cwd: str, effort: str, kind: str, model: str}, kind: str}",
@@ -66,7 +66,7 @@
 		"hub runner>hub event/usage: {conversation: str, event: {account: str, cache_read: number, cache_write: number, context: number, cost: number, duration_ms: number, input: number, kind: str, model: str, output: number, steps: number}, kind: str}"
 	],
 	"test_a_command_left_to_run_from_the_phone_lets_the_turn_go_on": [
-		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}",
+		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, owed: str, parent: str, peers: bool, pending: str, picked: str, post: number, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}",
 		"file hook_payloads: {*: [str]}",
 		"file stream_lines: {*: [str]}",
 		"hub runner>hub adopt: {conversation: str, kind: str, title: str}",
@@ -78,7 +78,7 @@
 		"hub runner>hub focus: {conversation: str, kind: str}"
 	],
 	"test_a_compaction_the_phone_asked_for_ends_on_the_hub_without_a_prompt_and_frees_the_session": [
-		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}",
+		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, owed: str, parent: str, peers: bool, pending: str, picked: str, post: number, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}",
 		"file hook_payloads: {*: [str]}",
 		"file stream_lines: {*: [str]}",
 		"hub runner>hub event/context: {conversation: str, event: {agents: [], categories: [{id: str, kind: str, name: str, tokens: number}], kind: str, mcp_deferred: [str], mcp_tools: [], model: str, used: number, window: number}, kind: str}",
@@ -87,7 +87,7 @@
 		"hub runner>hub event/session: {conversation: str, event: {account: str, kind: str, session: str}, kind: str}"
 	],
 	"test_a_note_written_before_a_tool_call_reaches_the_hub_and_her_face_once_and_reasoning_the_hub_alone": [
-		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}",
+		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, owed: str, parent: str, peers: bool, pending: str, picked: str, post: number, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}",
 		"file hook_payloads: {*: [str]}",
 		"file stream_lines: {*: [str]}",
 		"hub runner>hub adopt: {conversation: str, kind: str, title: str}",
@@ -103,7 +103,7 @@
 		"hub runner>hub focus: {conversation: str, kind: str}"
 	],
 	"test_a_request_nobody_answers_in_time_stays_refused_whoever_answers_after": [
-		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}",
+		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, owed: str, parent: str, peers: bool, pending: str, picked: str, post: number, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}",
 		"file hook_payloads: {*: [str]}",
 		"file stream_lines: {*: [str]}",
 		"hub runner>hub adopt: {conversation: str, kind: str, title: str}",
@@ -120,7 +120,7 @@
 		"hub runner>hub focus: {conversation: str, kind: str}"
 	],
 	"test_a_restart_resumes_the_session_without_telling_the_hub_of_a_new_one": [
-		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}",
+		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, owed: str, parent: str, peers: bool, pending: str, picked: str, post: number, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}",
 		"file hook_payloads: {*: [str]}",
 		"file stream_lines: {*: [str]}",
 		"hub runner>hub adopt: {conversation: str, kind: str, title: str}",
@@ -134,13 +134,13 @@
 		"hub runner>hub focus: {conversation: str, kind: str}"
 	],
 	"test_a_sister_asked_aloud_is_told_the_account_picked_on_the_hub": [
-		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}"
+		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, owed: str, parent: str, peers: bool, pending: str, picked: str, post: number, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}"
 	],
 	"test_a_sister_starts_another_on_the_account_picked_on_the_hub_without_waking_the_assistant": [
-		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}"
+		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, owed: str, parent: str, peers: bool, pending: str, picked: str, post: number, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}"
 	],
 	"test_a_spoken_turn_reaches_the_hub_once_each_in_order_with_the_tools_of_its_agent": [
-		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}",
+		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, owed: str, parent: str, peers: bool, pending: str, picked: str, post: number, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}",
 		"file hook_payloads: {*: [str]}",
 		"file stream_lines: {*: [str]}",
 		"hub runner>hub adopt: {conversation: str, kind: str, title: str}",
@@ -158,13 +158,13 @@
 		"hub runner>hub focus: {conversation: str, kind: str}"
 	],
 	"test_a_text_a_sister_session_of_the_pc_writes_reaches_the_hub_from_its_hook": [
-		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}",
+		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, owed: str, parent: str, peers: bool, pending: str, picked: str, post: number, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}",
 		"hub runner>hub child: {asked: null, conversation: str, cwd: str, effort: str, events: [], kind: str, model: str, session: str, start: number, state: str, title: str}",
 		"hub runner>hub event/writing: {conversation: str, event: {kind: str, start: number, text: str}, kind: str}",
 		"hub runner>hub event/writing: {conversation: str, event: {kind: str, text: str}, kind: str}"
 	],
 	"test_a_text_her_session_writes_reaches_the_hub_once_the_phone_shows_its_conversation": [
-		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}",
+		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, owed: str, parent: str, peers: bool, pending: str, picked: str, post: number, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}",
 		"file hook_payloads: {*: [str]}",
 		"file stream_lines: {*: [str]}",
 		"hub runner>hub adopt: {conversation: str, kind: str, title: str}",
@@ -177,7 +177,7 @@
 		"hub runner>hub focus: {conversation: str, kind: str}"
 	],
 	"test_a_turn_that_fails_on_the_limits_goes_on_with_the_next_account": [
-		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}",
+		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, owed: str, parent: str, peers: bool, pending: str, picked: str, post: number, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}",
 		"file hook_payloads: {*: [str]}",
 		"file stream_lines: {*: [str]}",
 		"hub runner>hub adopt: {conversation: str, kind: str, title: str}",
@@ -194,7 +194,7 @@
 		"hub runner>hub focus: {conversation: str, kind: str}"
 	],
 	"test_a_turn_the_phone_sent_is_told_to_the_hub_without_its_prompt_and_not_to_her_face": [
-		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}",
+		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, owed: str, parent: str, peers: bool, pending: str, picked: str, post: number, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}",
 		"file hook_payloads: {*: [str]}",
 		"file stream_lines: {*: [str]}",
 		"hub runner>hub event/context: {conversation: str, event: {agents: [], categories: [{id: str, kind: str, name: str, tokens: number}], kind: str, mcp_deferred: [str], mcp_tools: [], model: str, used: number, window: number}, kind: str}",
@@ -209,7 +209,7 @@
 		"hub runner>hub event/usage: {conversation: str, event: {account: str, cache_read: number, cache_write: number, context: number, cost: number, duration_ms: number, input: number, kind: str, model: str, output: number, steps: number}, kind: str}"
 	],
 	"test_a_verdict_for_a_request_of_a_process_a_restart_replaced_reaches_nothing": [
-		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}",
+		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, owed: str, parent: str, peers: bool, pending: str, picked: str, post: number, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}",
 		"file hook_payloads: {*: [str]}",
 		"file stream_lines: {*: [str]}",
 		"hub runner>hub adopt: {conversation: str, kind: str, title: str}",
@@ -227,7 +227,7 @@
 		"hub runner>hub focus: {conversation: str, kind: str}"
 	],
 	"test_a_verdict_from_her_face_lets_the_tool_run": [
-		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}",
+		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, owed: str, parent: str, peers: bool, pending: str, picked: str, post: number, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}",
 		"file hook_payloads: {*: [str]}",
 		"file stream_lines: {*: [str]}",
 		"hub runner>hub adopt: {conversation: str, kind: str, title: str}",
@@ -242,7 +242,7 @@
 		"hub runner>hub focus: {conversation: str, kind: str}"
 	],
 	"test_a_verdict_from_the_phone_refuses_the_tool_and_has_her_face_stop_asking": [
-		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}",
+		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, owed: str, parent: str, peers: bool, pending: str, picked: str, post: number, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}",
 		"file hook_payloads: {*: [str]}",
 		"file stream_lines: {*: [str]}",
 		"hub runner>hub adopt: {conversation: str, kind: str, title: str}",
@@ -257,7 +257,7 @@
 		"hub runner>hub focus: {conversation: str, kind: str}"
 	],
 	"test_codex_acts_in_an_application_only_once_the_user_said_yes[False-The user refused it by voice.]": [
-		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [str], updated: number}], focused: str}",
+		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, owed: str, parent: str, peers: bool, pending: str, picked: str, post: number, reviewer: str, session: str, taken: {}, title: str, unanswered: [str], updated: number}], focused: str}",
 		"hub runner>hub accounts: {kind: str, models: {plus: []}, names: [str]}",
 		"hub runner>hub adopt: {conversation: str, kind: str, title: str}",
 		"hub runner>hub event/answered: {conversation: str, event: {kind: str, request: str}, kind: str}",
@@ -268,7 +268,7 @@
 		"hub runner>hub focus: {conversation: str, kind: str}"
 	],
 	"test_codex_acts_in_an_application_only_once_the_user_said_yes[False-The user refused it.]": [
-		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [str], updated: number}], focused: str}",
+		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, owed: str, parent: str, peers: bool, pending: str, picked: str, post: number, reviewer: str, session: str, taken: {}, title: str, unanswered: [str], updated: number}], focused: str}",
 		"hub runner>hub accounts: {kind: str, models: {plus: []}, names: [str]}",
 		"hub runner>hub adopt: {conversation: str, kind: str, title: str}",
 		"hub runner>hub event/answered: {conversation: str, event: {kind: str, request: str}, kind: str}",
@@ -279,7 +279,7 @@
 		"hub runner>hub focus: {conversation: str, kind: str}"
 	],
 	"test_codex_acts_in_an_application_only_once_the_user_said_yes[True-pressed]": [
-		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [str], updated: number}], focused: str}",
+		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, owed: str, parent: str, peers: bool, pending: str, picked: str, post: number, reviewer: str, session: str, taken: {}, title: str, unanswered: [str], updated: number}], focused: str}",
 		"hub runner>hub accounts: {kind: str, models: {plus: []}, names: [str]}",
 		"hub runner>hub adopt: {conversation: str, kind: str, title: str}",
 		"hub runner>hub event/answered: {conversation: str, event: {kind: str, request: str}, kind: str}",
@@ -290,7 +290,7 @@
 		"hub runner>hub focus: {conversation: str, kind: str}"
 	],
 	"test_codex_compacts_the_calling_thread_after_answering": [
-		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}",
+		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, owed: str, parent: str, peers: bool, pending: str, picked: str, post: number, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}",
 		"hub runner>hub accounts: {kind: str, models: {plus: []}, names: [str]}",
 		"hub runner>hub adopt: {conversation: str, kind: str, title: str}",
 		"hub runner>hub event/answered: {conversation: str, event: {kind: str, request: str}, kind: str}",
@@ -306,7 +306,7 @@
 		"hub runner>hub focus: {conversation: str, kind: str}"
 	],
 	"test_codex_usage_stays_with_the_caller_after_a_focus_change": [
-		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}",
+		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, owed: str, parent: str, peers: bool, pending: str, picked: str, post: number, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}",
 		"hub runner>hub accounts: {kind: str, models: {plus: []}, names: [str]}",
 		"hub runner>hub adopt: {conversation: str, kind: str, title: str}",
 		"hub runner>hub event/context: {conversation: str, event: {agents: [], categories: [{id: str, kind: str, name: str, tokens: number}], kind: str, mcp_deferred: [], mcp_tools: [], model: str, used: number, window: number}, kind: str}",
@@ -321,7 +321,7 @@
 		"hub runner>hub focus: {conversation: str, kind: str}"
 	],
 	"test_each_answer_of_a_codex_turn_another_prompt_joined_is_shown": [
-		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}",
+		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, owed: str, parent: str, peers: bool, pending: str, picked: str, post: number, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}",
 		"hub runner>hub accounts: {kind: str, models: {plus: []}, names: [str]}",
 		"hub runner>hub adopt: {conversation: str, kind: str, title: str}",
 		"hub runner>hub event/context: {conversation: str, event: {agents: [], categories: [{id: str, kind: str, name: str, tokens: number}], kind: str, mcp_deferred: [], mcp_tools: [], model: str, used: number, window: number}, kind: str}",
@@ -335,7 +335,7 @@
 		"hub runner>hub focus: {conversation: str, kind: str}"
 	],
 	"test_her_face_follows_each_hook_of_the_turn_her_voice_started": [
-		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}",
+		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, owed: str, parent: str, peers: bool, pending: str, picked: str, post: number, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}",
 		"file hook_payloads: {*: [str]}",
 		"file stream_lines: {*: [str]}",
 		"hub runner>hub adopt: {conversation: str, kind: str, title: str}",
@@ -353,13 +353,13 @@
 		"hub runner>hub focus: {conversation: str, kind: str}"
 	],
 	"test_her_face_is_asked_for_a_sister_on_the_account_picked_on_the_hub[child_session-arguments0]": [
-		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}"
+		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, owed: str, parent: str, peers: bool, pending: str, picked: str, post: number, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}"
 	],
 	"test_her_face_is_asked_for_a_sister_on_the_account_picked_on_the_hub[dream-arguments1]": [
-		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}"
+		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, owed: str, parent: str, peers: bool, pending: str, picked: str, post: number, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}"
 	],
 	"test_her_face_shows_what_codex_says_during_a_turn": [
-		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}",
+		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, owed: str, parent: str, peers: bool, pending: str, picked: str, post: number, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}",
 		"hub runner>hub accounts: {kind: str, models: {plus: []}, names: [str]}",
 		"hub runner>hub adopt: {conversation: str, kind: str, title: str}",
 		"hub runner>hub event/context: {conversation: str, event: {agents: [], categories: [{id: str, kind: str, name: str, tokens: number}], kind: str, mcp_deferred: [], mcp_tools: [], model: str, used: number, window: number}, kind: str}",
@@ -373,7 +373,7 @@
 		"hub runner>hub focus: {conversation: str, kind: str}"
 	],
 	"test_stopping_a_turn_ends_it_on_the_hub_and_on_her_face_and_keeps_the_session": [
-		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}",
+		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, owed: str, parent: str, peers: bool, pending: str, picked: str, post: number, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}",
 		"file hook_payloads: {*: [str]}",
 		"file stream_lines: {*: [str]}",
 		"hub runner>hub adopt: {conversation: str, kind: str, title: str}",
@@ -388,7 +388,7 @@
 		"hub runner>hub focus: {conversation: str, kind: str}"
 	],
 	"test_the_summaries_of_codex_reasoning_reach_the_hub_alone": [
-		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, parent: str, peers: bool, pending: str, picked: str, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}",
+		"file conversations: {conversations: [{account: str, autocompact: number, cwd: str, effort: str, id: str, link: str, model: str, named: str, owed: str, parent: str, peers: bool, pending: str, picked: str, post: number, reviewer: str, session: str, taken: {}, title: str, unanswered: [], updated: number}], focused: str}",
 		"hub runner>hub accounts: {kind: str, models: {plus: []}, names: [str]}",
 		"hub runner>hub adopt: {conversation: str, kind: str, title: str}",
 		"hub runner>hub event/context: {conversation: str, event: {agents: [], categories: [{id: str, kind: str, name: str, tokens: number}], kind: str, mcp_deferred: [], mcp_tools: [], model: str, used: number, window: number}, kind: str}",

@@ -18,6 +18,7 @@ import { markWaiting } from "./waiting.js";
 import { earlier, isBusy, isChild, prompt, title } from "./conversations.js";
 import { duration } from "./call.js";
 import { ending, writingNode } from "./writing.js";
+import { drawCall } from "./discord/posts.js";
 
 // What the turn never tells while a permission request waits. A tool call proves nothing: Claude runs some side by side.
 // A text proves something only after a tool's result: the one written just before a request can be told after it
@@ -154,6 +155,7 @@ function renderCalled(event) {
 function renderEvent(event, next, brief) {
 	switch (event.kind) {
 		case "prompt": {
+			if (event.origin === "discord") return drawCall(event.text || "");
 			if (event.origin) return written(event);
 			if (FOREIGN.test(event.text || "")) return foreign(event.text);
 			if (isChild(state.current)) return childPrompt(event, event === brief);

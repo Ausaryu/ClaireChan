@@ -3,7 +3,6 @@
 `Core` relays what each side tells the other. The process that builds it, and starts her face beside it, is `process.py`.
 """
 # Imports
-import base64
 import concurrent.futures
 import logging
 import re
@@ -18,11 +17,11 @@ from stouputils.typing import JsonDict
 from clairechan import matrix, modules, parts
 from clairechan.app import loop, spoken_conversations
 from clairechan.app.face_process import Face, restart
-from clairechan.app.hub_link import bridge, link, sisters
+from clairechan.app.hub_link import appearance, bridge, link, sisters
 from clairechan.app.permissions import Permissions
 from clairechan.app.quitting import quit_from_menu
 from clairechan.app.reload import Reload
-from clairechan.app.sessions import desktop
+from clairechan.app.sessions import desktop, forum_posts
 from clairechan.app.sessions.cut import CutTurns
 from clairechan.app.sessions.hook_server import HookServer
 from clairechan.app.sessions.mcp_server import ActionServer
@@ -95,6 +94,7 @@ class Core(QObject):
 		match message:
 			case to_core.Hello() as offer:
 				self.take_tools(offer)
+				forum_posts.resume(self)
 				self.cut.tell_again()
 				PEER.send(to_face.Welcome(self.tools.urls["child"], self.engine.terminal, desktop.hub_servers(self)))
 				self.permissions.replay()
@@ -139,6 +139,8 @@ class Core(QObject):
 					sisters.on_face(self.hub, message)
 			case to_core.Free() | to_core.Recording():
 				self.reload.on_face(message)
+			case to_core.ForumTurn() | to_core.ForumTaint():
+				forum_posts.on_face(self, message)
 			case to_core.Quit():
 				quit_from_menu(self)
 			case to_core.RestartApp():
@@ -170,14 +172,8 @@ class Core(QObject):
 		if self.hub:
 			self.hub.tell_matrix()
 
-	def appearance(self) -> JsonDict:
-		""" Her name and the face of her skin as the phones show them, its round icon, and the glossary the hub's ears hear with. """
-		config = self.listener.config
-		worn = skins.load(config.skin)
-		face = f"data:image/png;base64,{base64.b64encode(skins.face_png(worn)).decode()}"
-		icon = f"data:image/x-icon;base64,{base64.b64encode(skins.icon(worn)).decode()}"
-		heard = {"glossary": config.glossary, "correct": config.correct_messages}
-		return {"name": config.name, "skin": worn.id, "face": face, "icon": icon, **heard}
+	def appearance(self) -> to_hub.Appearance:
+		return appearance.of(self.listener.config)
 
 	def matrix_tree(self) -> JsonDict:
 		""" The tool matrix as the hub shows it. """
@@ -212,6 +208,8 @@ class Core(QObject):
 			self.hub.expect(conversation, text, origin)
 
 		self.hooks.turns.expect(conversation.id, text, origin)
+		if origin != forum_posts.ORIGIN:
+			self.hooks.forums.expect(conversation.id, text, owned=not origin)
 		previous = self.pool.find(conversation.account).engine
 		session = self.session_of(conversation)
 		text = (handoff(self.turns.get(conversation.id, [])) if previous != session.account.engine else "") + text
@@ -268,7 +266,7 @@ class Core(QObject):
 
 		if focused and not event.failed:
 			self.listener.corrector.remember(self.listener.config.name, event.text)
-		elif not focused and not remote and event.text:
+		elif not focused and not remote and event.text and not session.conversation.post:
 			PEER.send(to_face.Background(title=name(session.conversation), reply=event.text, failed=event.failed))
 		if self.reload.waiting and not focused:
 			self.reload.apply_when_free()
@@ -311,6 +309,7 @@ class Core(QObject):
 				QTimer.singleShot(0, partial(desktop.on_rate_limit, self, session, told.retry_at))
 			else:
 				self.cut.turn_over(session)
+		forum_posts.on_told(self, session, told)
 
 	def on_stopped(self, session: Session) -> None:
 		""" Ends the stopped turn on the hub and, for the conversation her voice talks to, on her face. """
@@ -320,9 +319,6 @@ class Core(QObject):
 			self.hub.on_stopped(session.conversation, told=isinstance(session, StreamSession))
 		if session.conversation.id == self.registry.focused:
 			PEER.send(to_face.Stopped())
-
-	def on_stuck(self, session: Session, screen: str) -> None:
-		desktop.on_stuck(self, session, screen)
 
 	def lost(self, session: Session) -> None:
 		""" Tells the hub the turn of a session that stops is lost, so that its conversation does not wait for it forever. """
@@ -342,6 +338,8 @@ class Core(QObject):
 		""" Closes and forgets a conversation deleted on another device, her voice going to another one if it talked to it. """
 		if session := self.sessions.get(conversation_id):
 			self.drop(session)
+		if conversation := self.registry.get(conversation_id):
+			forum_posts.give_up(self, conversation)
 		if self.registry.remove(conversation_id):
 			self.refocus()
 
@@ -351,6 +349,7 @@ class Core(QObject):
 		if conversation := self.registry.get(conversation_id):
 			conversation.session = session_id
 			self.cut.answered(conversation)
+			forum_posts.give_up(self, conversation)
 		if session := self.sessions.get(conversation_id):
 			self.drop(session)
 

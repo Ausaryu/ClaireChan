@@ -74,6 +74,26 @@ class Compact(ToCore, tag="compact"):
 	""" Nothing happened for a while and no turn runs: compact the conversation of her session. """
 
 
+class ForumTurn(ToCore, tag="forum_turn"):
+	""" She is called in a post of a Discord forum, whose conversation answers with `ForumAnswer`. """
+	post: int
+	title: str
+	text: str
+	owned: bool
+	""" Whether the owner of this PC alone wrote what `text` holds, and nobody else in the post since. """
+	attached: tuple[int, ...] = ()
+	""" The messages of the post that carry files. """
+	account: str = ""
+	model: str = ""
+	effort: str = ""
+	""" What a new conversation starts on, as its server is set. """
+
+
+class ForumTaint(ToCore, tag="forum_taint"):
+	""" Someone else than the owner of this PC wrote in a post. """
+	post: int
+
+
 class Converse(ToCore, tag="conversation"):
 	""" Lists, starts, picks (`switch`), renames or writes `text` to (`tell`) a conversation, as `op` says:
 	the reply says what she says about it. """
@@ -173,7 +193,7 @@ class RestartApp(ToCore, tag="restart_app"):
 Message = (
 	Hello | Tools | Type | ConfirmModel | RestartSession | Interrupt | OpenSession | Compact | Converse | Say | Hush | Volume | Asking
 	| Cancel | Verdict | Meeting | Recording | Child | ChildRefused | Taken | Untaken | AgentsLogged | BotActs | Free | Quit
-	| RestartApp
+	| RestartApp | ForumTurn | ForumTaint
 )
 """ Every message the core reads. """
 DECODER: msgspec.json.Decoder[Message | Reply] = msgspec.json.Decoder(Message | Reply)

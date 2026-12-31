@@ -16,6 +16,7 @@ from stouputils.typing import JsonDict
 from waiting import WAIT_S
 
 import clairechan.config
+from clairechan.app.sessions import forum_session
 from clairechan.claude_code import panels
 from clairechan.config import DEFAULTS, Config
 from clairechan.face import avatar, sounds, turn
@@ -23,6 +24,7 @@ from clairechan.face.actions.discord.forum import posts, settings
 from clairechan.face.assistant import Assistant
 from clairechan.face.avatar import pill
 from clairechan.face.permission import asker as asker_module
+from clairechan.face.tray import discord_forums
 from clairechan.link import to_core, to_face
 from clairechan.modules import skins
 from clairechan.voice.speech import Voice
@@ -47,7 +49,8 @@ def overlay_settings(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
 def own_forums(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
 	""" No test answers in the user's Discord forums, nor changes how she does. """
 	monkeypatch.setattr(settings, "FILE", tmp_path / "discord" / "forums.json")
-	monkeypatch.setattr(settings, "PROMPT", tmp_path / "discord" / "forum_prompt.txt")
+	for module in (discord_forums, forum_session):
+		monkeypatch.setattr(module, "FORUM_PROMPT", tmp_path / "discord" / "forum_prompt.txt")
 	monkeypatch.setattr(posts, "FILE", tmp_path / "discord" / "posts.json")
 
 

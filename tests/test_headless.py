@@ -97,7 +97,7 @@ def headless(
 	# How far a turn is would be told or not by how long the test takes
 	monkeypatch.setattr(shell_tasks, "SETTLE_S", 3600)
 	peer = Peer()
-	for module in (app_module, app_module.desktop, permissions_module, cut):
+	for module in (app_module, app_module.desktop, app_module.forum_posts, permissions_module, cut):
 		monkeypatch.setattr(module, "PEER", peer)
 	monkeypatch.setattr(app_module, "Registry", lambda: Registry(tmp_path / "conversations.json", tmp_path / "session_id"))
 	pool = Pool([Account("perso", tmp_path / "perso"), Account("pro", tmp_path / "pro")])

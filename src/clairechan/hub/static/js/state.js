@@ -11,6 +11,7 @@ export const MEASURE_KEY = "claire.measure";
 export const LANG_KEY = "claire.lang";
 export const CONTEXT_KEY = "claire.context-choice";
 export const CHILDREN_KEY = "claire.children";
+export const POSTS_KEY = "claire.posts";
 export const STEADY_KEY = "claire.steady";
 
 // The version of the hub's protocol this page speaks, that of `PROTOCOL` in `hub_protocol/__init__.py`
@@ -91,6 +92,8 @@ export const state = {
 	contexts: {},
 	// Whether the list shows the child sessions that ended, those running or open being always shown
 	childrenOpen: load(CHILDREN_KEY) === "1",
+	// Whether the list shows the conversations of the Discord posts that run nothing
+	postsOpen: load(POSTS_KEY) !== "0",
 	// The items dropped for the PC, by the request that asks it where they lie, unique as every page is told the answers
 	locating: new Map(),
 	// The PC's tool matrix as the hub last had it, null before the PC ever told it
