@@ -147,6 +147,10 @@ dialog.discord-settings { width: min(640px, calc(100vw - 24px)); max-height: min
 .discord-who-line small { color: var(--muted); }
 .discord-settings .discord-note { margin: 6px 0 0 46px; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
 .discord-buttons { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0 46px; }
+.discord-buttons.discord-add { margin: 4px 0 6px; }
+.discord-blocked { display: flex; align-items: center; gap: 10px; }
+.discord-blocked .discord-who-line { flex: 1; }
+.discord-blocked .discord-buttons { flex: none; margin: 0; }
 .discord-buttons .live-action { width: auto; min-height: 34px; }
 .discord-asked { max-height: 220px; margin: 6px 0 6px 46px; overflow: hidden auto; }
 .discord-asked .discord-message, .discord-asked .discord-message > div:first-child { padding: 2px 0; }
