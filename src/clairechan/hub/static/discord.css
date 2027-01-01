@@ -74,7 +74,10 @@ svg.discord-logo { fill: currentColor; stroke: none; }
 .discord-message.aimed { background: var(--accent-soft); }
 .discord-message header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; color: var(--muted); font-size: 0.8rem; }
 .discord-message strong { min-width: 0; overflow-wrap: anywhere; }
-.discord-message header strong { color: var(--text); font-size: 0.92rem; }
+.discord-author, button.discord-name { padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.discord-author { min-width: 0; overflow-wrap: anywhere; font-size: 0.92rem; font-weight: 700; }
+:is(.discord-author, button.discord-name):hover { text-decoration: underline; }
+:is(.discord-message, #discord-members) .discord-face { cursor: pointer; }
 .discord-message small { color: var(--muted); font-size: 0.75rem; }
 .discord-bot { flex: none; padding: 1px 6px; border-radius: 6px; background: var(--raised); color: var(--muted); font-size: 0.7rem; }
 .discord-reply { margin: 0 0 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 0.8rem; }
@@ -179,6 +182,10 @@ dialog.discord-settings { width: min(640px, calc(100vw - 24px)); max-height: min
 .discord-person, .discord-request { padding: 10px 0; }
 .discord-person + .discord-person, .discord-request + .discord-request { border-top: 1px solid var(--line); }
 .discord-who-line { display: flex; align-items: center; gap: 10px; min-width: 0; }
+/* What the user may do with someone, under who they are */
+.discord-menu .discord-who-line { padding: 8px 10px; }
+.discord-menu .live-note { max-width: 32ch; margin: 0; padding: 4px 10px 8px; }
+.discord-menu .live-note:empty { display: none; }
 .discord-who-line > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 .discord-who-line small { color: var(--muted); }
 .discord-settings .discord-note { margin: 6px 0 0 46px; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }

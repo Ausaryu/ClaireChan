@@ -4,6 +4,7 @@ import { POSTS_KEY, save, state } from "../state.js";
 import { $, element } from "../dom.js";
 import { t } from "../i18n.js";
 import { rich } from "../markdown.js";
+import { watchFaces } from "./faces.js";
 import { drawMessage } from "./message.js";
 
 // The conversations of the posts of Discord, a list of their own above the sister sessions, and what each is given:
@@ -60,6 +61,7 @@ export function drawCall(prompt) {
 	const place = [given.forum, given.title].filter((part) => typeof part === "string" && part).join(" · ");
 	label.append(discordLogo(), element("span", "", place || t("discordOwnerCalls")));
 	node.append(label, ...messages.map((message) => drawMessage(shown(message), NAMES, undefined, false)));
+	watchFaces(node);
 	return node;
 }
 

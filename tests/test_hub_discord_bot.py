@@ -207,6 +207,29 @@ def test_a_plugged_channel_gives_what_is_said_to_the_bot_by_who_may(server: Fake
 	on_server(store, tmp_path, test)
 
 
+def test_another_bot_is_allowed_and_talks_to_claire_in_a_channel_alone(server: FakeDiscord, store: Store, tmp_path: Path) -> None:
+	server.bots.add(BOB)
+
+	async def test(service: DiscordService) -> None:
+		await choices.make(service, choices.Allowlist(on=True))
+		await choices.make(service, choices.PlugIn(room=str(GENERAL)))
+		assert [(each.id, each.bot) for each in choices.found(service, "bob")] == [(str(BOB), True)]
+		assert not choices.found(service, str(BOT)), "she is not offered herself"
+		await choices.make(service, choices.Allow(user=str(BOB)))
+		assert [(each.allowed, each.bot) for each in choices.state(service).people] == [(True, True)]
+		await asyncio.to_thread(server.say, BOB, f"<@{BOT}> a word between bots", GENERAL)
+		await until(lambda: "between bots" in str(prompts(service, GENERAL)), "its call")
+
+		with pytest.raises(RefusedError, match="no bot"):
+			await choices.make(service, choices.Open(user=str(BOB)))
+		with pytest.raises(ValueError, match="no bot"):
+			await tools.call(service, "discord_send", {"user": str(BOB), "text": "Hi"}, "server")
+		told = json.loads(await tools.call(service, "discord_people", {"words": "bob"}, "server"))
+		assert [(each["bot"], each["may_write"]) for each in told["found"]] == [(True, False)]
+
+	on_server(store, tmp_path, test)
+
+
 def test_each_post_of_a_plugged_forum_gets_a_conversation(server: FakeDiscord, store: Store, tmp_path: Path) -> None:
 	async def test(service: DiscordService) -> None:
 		await choices.make(service, choices.PlugIn(room=str(FORUM)))

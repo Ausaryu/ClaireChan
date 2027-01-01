@@ -4,6 +4,7 @@ import { element } from "../dom.js";
 import { moment, t } from "../i18n.js";
 import { api, reason } from "../hub.js";
 import { drawFace, watchFaces } from "./faces.js";
+import { drawName } from "./people.js";
 import { drawLine, drawText } from "./text.js";
 
 // A message of a Discord server as the page draws it. Strangers wrote its text, its names and its files:
@@ -34,10 +35,12 @@ export function drawMessage(message, names, answered, follows) {
 	if (follows) node.title = moment(message.at);
 	else {
 		const header = element("header");
-		header.append(element("strong", "", message.name));
+		const face = drawFace(message.author, message.name);
+		const who = { id: message.author, name: message.name, bot: message.bot };
+		header.append(drawName(who, face, "discord-author"));
 		if (message.bot) header.append(element("span", "discord-bot", t("discordBot")));
 		header.append(element("time", "", moment(message.at)));
-		node.append(drawFace(message.author, message.name));
+		node.append(face);
 		said.append(header);
 	}
 	if (message.text) said.append(drawText(element("div", "msg discord-text"), message.text, names));
@@ -68,7 +71,7 @@ export function drawAmong(drawn, { messages, listing }, message, previous, aimed
 	const key = fresh.outerHTML;
 	const node = drawn.get(key) || fresh;
 	drawn.set(key, node);
-	if (node === fresh && listing?.members) watchFaces(node);
+	if (listing?.members) watchFaces(node);
 	return node;
 }
 

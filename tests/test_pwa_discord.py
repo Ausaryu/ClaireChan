@@ -242,7 +242,8 @@ def test_what_strangers_wrote_runs_nothing_and_their_pictures_show(chrome: Devto
 		click(page, "cat.png (2.4 MB)")
 		picture = "document.querySelector('.discord-file img')"
 		eventually(lambda: page.run(f"{picture}?.naturalWidth") == 192, "the picture")
-		click(page, HOSTILE)
+		# Its name alone would be that of who wrote it, a button too
+		click(page, f"{HOSTILE} (")
 		eventually(lambda: "This file is too large" in str(shown(page)["body"]), "why the file does not come")
 
 		# The page coming back reads the channel again, and the picture stays

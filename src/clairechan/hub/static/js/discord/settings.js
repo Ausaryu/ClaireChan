@@ -3,29 +3,28 @@
 import { $, element } from "../dom.js";
 import { t } from "../i18n.js";
 import { api, reason } from "../hub.js";
-import { ask, confirmAction } from "../dialog.js";
 import { svgIcon } from "../machines.js";
 import { bot, choose, readBot } from "./bot.js";
-import { drawFace, watchFaces } from "./faces.js";
+import { watchFaces } from "./faces.js";
 import { drawMessage } from "./message.js";
+import { NOBODY, block, booked, described, drawPerson } from "./people.js";
 
 // What the gear of the Discord page opens: where the bot runs, the requests of those who wrote without being allowed,
 // who may talk to Claire, who never may, and apart from these rights, what the user calls people and notes of them.
 // Claire has no tool for any of it but the notes
 
 /** @typedef {import("./bot.js").Known} Known */
+/** @typedef {import("./people.js").Button} Button */
 
 const SEARCH_MS = 300;
 const LENS = "M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13M15.5 15.5 20 20";
 const PLUS = "M12 5v14M5 12h14";
 /** Who is in each part of the settings @type {Record<string, (person: Known) => boolean>} */
 const LISTED = {
-	discordPeople: (each) => Boolean(each.nickname || each.note || LISTED.discordAllowlist(each)),
+	discordPeople: (each) => booked(each),
 	discordAllowlist: (each) => each.allowed && !each.blocked,
 	discordBlocklist: (each) => each.blocked,
 };
-/** @type {Known} */
-const NOBODY = { id: "", name: "", username: "", nickname: "", note: "", allowed: false, blocked: false, room: "" };
 let failed = "";
 /** The part of the settings where the user looks for someone to add, none when empty */
 let picking = "";
@@ -260,33 +259,15 @@ function drawRequests() {
 function drawPeople() {
 	const noted = bot.people.filter(LISTED.discordPeople);
 	const box = fold("discordPeople", noted.length, "discordAddPerson");
-	box.append(note(t("discordPeopleHint")), ...drawPicker("discordPeople", (each) => !LISTED.discordPeople(each), described));
+	box.append(note(t("discordPeopleHint")), ...drawPicker("discordPeople", (each) => !booked(each), (person) => described(person, go)));
 	box.append(...sift("discordPeople", noted).map((person) => {
 		const row = element("article", "discord-person");
 		row.append(drawPerson(person));
 		if (person.note) row.append(element("p", "discord-note", person.note));
-		row.append(buttons(...described(person)));
+		row.append(buttons(...described(person, go)));
 		return row;
 	}));
 	return box;
-}
-
-/** @param {Known} person @returns {Button[]} */
-const described = (person) => [
-	["discordNickname", () => describe(person, "nickname")], ["discordNote", () => describe(person, "note")],
-	...(person.blocked ? [] : [/** @type {Button} */ (["discordWriteTo", () => write(person.id)])]),
-	...(person.blocked || !bot.allowlist ? [] : [/** @type {Button} */ (
-		[person.allowed ? "discordListOut" : "discordListIn", () => choose("allow", { user: person.id, on: !person.allowed })]
-	)]),
-];
-
-/** @param {{ id: string, name: string, username: string, nickname: string }} person */
-function drawPerson({ id, name, username, nickname }) {
-	const line = element("div", "discord-who-line");
-	const told = element("span");
-	told.append(element("strong", "", nickname || name), " ", element("small", "", [nickname && name, username && `@${username}`].filter(Boolean).join(" · ")));
-	line.append(drawFace(id, nickname || name), told);
-	return line;
 }
 
 async function find() {
@@ -295,27 +276,6 @@ async function find() {
 	if (asked === words.trim()) found = people;
 }
 
-/** @param {string} user */
-async function write(user) {
-	const { room } = await choose("open", { user });
-	go(room);
-}
-
-/**
- * @param {{ id: string, name: string, nickname: string, note: string }} person
- * @param {"nickname" | "note"} what
- */
-async function describe(person, what) {
-	const said = await ask(t(what === "note" ? "discordNoteAsk" : "discordNicknameAsk", person.nickname || person.name), person[what]);
-	if (said !== null) await choose("describe", { user: person.id, [what]: said });
-}
-
-/** @param {{ id: string, name: string, nickname: string }} person */
-async function block(person) {
-	if (await confirmAction(t("discordBlockAsk", person.nickname || person.name))) await choose("block", { user: person.id });
-}
-
-/** @typedef {[string, () => Promise<unknown>]} Button */
 /** @param {Button[]} wanted */
 function buttons(...wanted) {
 	const row = element("div", "discord-buttons");

@@ -38,6 +38,8 @@ class Known(msgspec.Struct, frozen=True):
 	note: str
 	allowed: bool
 	blocked: bool
+	kept: bool
+	bot: bool
 	room: str = ""
 	""" Their private conversation, empty without one. """
 
@@ -51,11 +53,14 @@ class Found(msgspec.Struct, frozen=True):
 	id: str
 	name: str
 	username: str
+	bot: bool
 
 
 class State(msgspec.Struct, frozen=True):
 	""" All the page needs beside the messages. """
 	where: Literal["pc", "server"]
+	me: str
+	""" The id of the bot, empty until it is connected. """
 	online: bool
 	trouble: str
 	allowlist: bool
@@ -89,6 +94,12 @@ class Allow(msgspec.Struct, frozen=True, tag="allow"):
 
 
 class Block(msgspec.Struct, frozen=True, tag="block"):
+	user: Id
+	on: bool = True
+
+
+class Keep(msgspec.Struct, frozen=True, tag="keep"):
+	""" Puts someone in the address book, or takes them off it with their nickname and their note. """
 	user: Id
 	on: bool = True
 
@@ -139,7 +150,7 @@ class Read(msgspec.Struct, frozen=True, tag="read"):
 	room: Id
 
 
-type Choice = Where | Allowlist | Allow | Block | Ignore | Describe | Send | Open | Entrust | Attach | PlugIn | Read
+type Choice = Where | Allowlist | Allow | Block | Keep | Ignore | Describe | Send | Open | Entrust | Attach | PlugIn | Read
 
 
 class Chosen(msgspec.Struct, frozen=True):
@@ -159,7 +170,7 @@ def state(service: DiscordService) -> State:
 	private = {room.parent: str(room.id) for room in history.channels_where("kind = 'dm'")} if history else {}
 	people = [known(user, person, private) for user, person in settings.people.items()]
 	return State(
-		where="server" if settings.server else "pc", online=bool(bot and bot.online),
+		where="server" if settings.server else "pc", me=str(bot.user.id) if bot and bot.user else "", online=bool(bot and bot.online),
 		trouble=service.trouble if settings.server else "" if token(service.kept) else "token", allowlist=settings.allowlist,
 		people=sorted(people, key=lambda each: (each.nickname or each.name).casefold()),
 		requests=[
@@ -172,15 +183,16 @@ def state(service: DiscordService) -> State:
 
 
 def found(service: DiscordService, words: str) -> list[Found]:
-	""" The people of the servers of the bot whose name holds `words`, for the user to add one. """
+	""" The people and the bots of the servers of the bot whose name holds `words`, for the user to add one. """
 	if len(words.strip()) < NAME_CHARS or not service.bot or not service.bot.online:
 		return []
-	return [Found(str(user), name, username) for user, name, username in service.bot.find(words)]
+	return [Found(str(each.id), each.display_name, each.name, each.bot) for each in service.bot.find(words)]
 
 
 def known(user: str, person: Person, private: dict[int, str]) -> Known:
 	return Known(
-		user, person.name, person.username, person.nickname, person.note, person.allowed, person.blocked, private.get(int(user), ""),
+		user, person.name, person.username, person.nickname, person.note, person.allowed, person.blocked, person.kept, person.bot,
+		private.get(int(user), ""),
 	)
 
 
@@ -205,6 +217,11 @@ async def make(service: DiscordService, choice: Choice) -> Done:  # one case per
 			if user not in settings.people:
 				await service.ask(lambda bot: bot.anyone(int(user)))
 			service.block(int(user), blocked=on)
+		case Keep(user=user, on=True):
+			(await service.ask(lambda bot: bot.person(int(user)))).kept = True
+		case Keep(user=user):
+			person = settings.people[user]
+			person.kept, person.nickname, person.note = False, "", ""
 		case Ignore(user=user):
 			ignore(service, int(user))
 		case Describe():

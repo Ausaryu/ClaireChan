@@ -97,6 +97,7 @@ class FakeDiscord:
 		app.router.add_get("/channels/{channel}/thread-members", self.thread_members)
 		app.router.add_get("/files/{file}", self.file)
 		app.router.add_get("/avatars/{user}/{file}", self.avatar)
+		app.router.add_get("/embed/avatars/{file}", self.given_avatar)
 		app.router.add_get("/gateway/", self.gateway)
 		app.router.add_route("*", "/{path:.*}", self.other)
 		self.runner = web.AppRunner(app)
@@ -248,7 +249,8 @@ class FakeDiscord:
 		})
 
 	async def user(self, request: web.Request) -> web.Response:
-		return reply(self.person(int(request.match_info["user"])))
+		user = int(request.match_info["user"])
+		return reply(self.person(user)) if user in NAMES else reply({"message": "Unknown User", "code": 10013}, status=404)
 
 	async def open_dm(self, request: web.Request) -> web.Response:
 		user = int((await request.json())["recipient_id"])
@@ -349,6 +351,9 @@ class FakeDiscord:
 
 	async def avatar(self, request: web.Request) -> web.Response:
 		return web.Response(body=self.avatars[int(request.match_info["user"])])
+
+	async def given_avatar(self, _request: web.Request) -> web.Response:
+		return web.Response(body=b"given by Discord")
 
 	async def file(self, request: web.Request) -> web.Response:
 		return web.Response(body=self.files[int(request.match_info["file"])])

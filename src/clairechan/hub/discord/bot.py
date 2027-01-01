@@ -159,39 +159,42 @@ class ServerBot(discord.Client):
 
 	# What the hub asks
 	async def person(self, user: int) -> Person:
-		""" Someone who shares a server with the bot, or wrote to it, as the settings keep them, added there when new.
+		""" Someone who shares a server with the bot, or wrote to it, bots too, as the settings keep them, added there when new.
 
 		Raises:
-			RefusedError: The bot shares no server with them, or they are a bot.
+			RefusedError: The bot shares no server with them, or they are itself.
 		"""
 		people = self.kept.now.people
 		if known := people.get(str(user)):
 			return known
 		found = audience.shared(self, user)
-		if not found or found.bot:
+		if not found or found == self.user:
 			raise RefusedError("Nobody of the bot's servers has this id.")
-		people[str(user)] = Person(found.display_name, found.name)
+		people[str(user)] = Person(found.display_name, found.name, bot=found.bot)
 		self.kept.save()
 		return people[str(user)]
 
 	async def anyone(self, user: int) -> Person:
 		""" Anyone of Discord, bots too, whom the user blocks before they share a server with the bot. """
 		found = audience.shared(self, user) or await self.fetch_user(user)
-		self.kept.now.people[str(user)] = person = Person(found.display_name, found.name)
+		self.kept.now.people[str(user)] = person = Person(found.display_name, found.name, bot=found.bot)
 		return person
 
-	def find(self, words: str) -> list[tuple[int, str, str]]:
-		""" The id, the name and the username of the people of the servers whose name holds `words`, or whose id it is. """
+	def find(self, words: str) -> list[discord.Member]:
+		""" The members of the servers whose name holds `words`, or whose id it is, other bots included. """
 		words = words.strip().removeprefix("@").casefold()
+		members = (member for guild in self.guilds for member in guild.members if member != self.user)
 		found = {
-			member.id: (member.id, member.display_name, member.name) for guild in self.guilds for member in guild.members
-			if not member.bot and words and (words == str(member.id) or words in f"{member.display_name}\n{member.name}".casefold())
+			member.id: member for member in members
+			if words and (words == str(member.id) or words in f"{member.display_name}\n{member.name}".casefold())
 		}
-		return sorted(found.values(), key=lambda each: each[1].casefold())[:FOUND]
+		return sorted(found.values(), key=lambda each: each.display_name.casefold())[:FOUND]
 
 	async def private(self, user: int) -> Channel:
 		""" The private conversation with someone, opened when there was none, which tells them nothing. """
 		person = await self.person(user)
+		if person.bot:
+			raise RefusedError("Discord lets no bot write to another in private.")
 		self.history.allow(Recipient(user, person.username))
 		if not (known := self.history.dm(user)):
 			await self.reader.open_dm(Recipient(user, person.username))

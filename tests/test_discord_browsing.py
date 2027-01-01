@@ -160,14 +160,14 @@ def test_the_two_of_a_private_conversation_show_only_when_the_pc_shows_it(server
 	assert browsing.answer(asked, private=False) == Refused("This channel is gone.")
 
 
-def test_an_avatar_is_that_of_a_member_who_has_one(server: FakeDiscord, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_an_avatar_is_the_one_they_chose_or_the_one_discord_gives(server: FakeDiscord, monkeypatch: pytest.MonkeyPatch) -> None:
 	monkeypatch.setattr(discord.Asset, "BASE", server.url)
 	server.avatars[ADA] = b"face"
 	turn_on()
 	eventually(lambda: isinstance(browsing.answer(OpenAvatar(ADA), private=False), Content), "the members")
 	assert browsing.answer(OpenAvatar(ADA), private=False) == Content("image/png", b"face")
-	for nobody in (BOB, 12345):
-		assert isinstance(browsing.answer(OpenAvatar(nobody), private=False), Refused)
+	assert browsing.answer(OpenAvatar(BOB), private=False) == Content("image/png", b"given by Discord")
+	assert isinstance(browsing.answer(OpenAvatar(12345), private=False), Refused)
 
 
 @pytest.mark.parametrize("what", [ListRooms(), ReadRoom(3), OpenFile(5, 6), ListMembers(3), OpenAvatar(7)])

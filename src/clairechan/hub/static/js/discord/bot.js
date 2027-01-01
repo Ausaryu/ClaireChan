@@ -5,11 +5,11 @@ import { state } from "../state.js";
 
 // What the hub tells of the user's bot beside its messages: where it runs, who may talk to Claire, and what is given to her
 
-/** @typedef {{ id: string, name: string, username: string, nickname: string, note: string, allowed: boolean, blocked: boolean, room: string }} Known */
+/** @typedef {{ id: string, name: string, username: string, nickname: string, note: string, allowed: boolean, blocked: boolean, kept: boolean, bot: boolean, room: string }} Known */
 /** @typedef {{ person: Known, messages: import("./message.js").Message[] }} Request */
 /**
  * @typedef {{
- *   where: "pc" | "server", online: boolean, trouble: string, allowlist: boolean, people: Known[], requests: Request[],
+ *   where: "pc" | "server", me: string, online: boolean, trouble: string, allowlist: boolean, people: Known[], requests: Request[],
  *   plugs: Record<string, boolean>, links: Record<string, string>, unread: Record<string, number>, readonly: string[],
  * }} Bot
  */

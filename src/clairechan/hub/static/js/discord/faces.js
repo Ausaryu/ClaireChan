@@ -7,7 +7,9 @@ import { api } from "../hub.js";
 // The page itself never asks Discord for anything, which would tell it who reads
 
 const AT_ONCE = 3;
-/** @type {Map<string, Promise<string>>} The address of each picture in this page, empty for someone who has none */
+/** How long a picture that did not come is waited for before each new try, as while the bot connects again */
+const AGAIN_MS = [4_000, 20_000, 60_000, 300_000];
+/** @type {Map<string, Promise<string>>} The address of each picture in this page, empty for someone Discord does not know */
 const pictures = new Map();
 /** @type {(() => void)[]} */
 const waiting = [];
@@ -37,7 +39,7 @@ export function drawFace(user, name) {
  * @param {HTMLElement} node
  */
 export function watchFaces(node) {
-	for (const face of node.querySelectorAll(".discord-face")) seen.observe(face);
+	for (const face of node.querySelectorAll(".discord-face:not(:has(img))")) seen.observe(face);
 }
 
 /** @param {HTMLElement} face */
@@ -54,14 +56,21 @@ async function show(face) {
 
 /** @param {string} user */
 async function fetched(user) {
+	for (let tries = 0; ; tries++) {
+		const { address, refused } = await asked(user);
+		if (address || (refused && tries === AGAIN_MS.length)) return address;
+		await new Promise((next) => setTimeout(next, AGAIN_MS[Math.min(tries, AGAIN_MS.length - 1)]));
+	}
+}
+
+/** @param {string} user */
+async function asked(user) {
 	if (running >= AT_ONCE) await new Promise((next) => waiting.push(() => next(undefined)));
 	running += 1;
 	try {
-		return URL.createObjectURL(await (await api(`/api/discord/avatar?user=${user}`)).blob());
+		return { address: URL.createObjectURL(await (await api(`/api/discord/avatar?user=${user}`)).blob()), refused: false };
 	} catch (failure) {
-		// The PC says there is none, which stays true, where a lost connection is worth another try
-		if (failure.status !== 409) pictures.delete(user);
-		return "";
+		return { address: "", refused: failure.status === 409 };
 	} finally {
 		running -= 1;
 		waiting.shift()?.();

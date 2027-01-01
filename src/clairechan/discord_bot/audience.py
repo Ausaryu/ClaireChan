@@ -83,13 +83,8 @@ def shared(client: discord.Client, user: int) -> discord.Member | None:
 
 
 async def avatar(client: discord.Client, user: int) -> Content:
-	""" The picture of a member of a server, small and still.
-
-	Raises:
-		RefusedError: They have none of their own, or share no server with the bot.
-	"""
-	person = shared(client, user)
-	if not person or not person.avatar:
-		raise RefusedError(tr("No avatar.", "Pas d'avatar."))
-	return Content("image/png", await person.avatar.replace(size=AVATAR_PX, format="png").read())
+	""" The picture of someone, small and still, that Discord gives those without one of their own included. """
+	person = shared(client, user) or await client.fetch_user(user)
+	picture = person.avatar or person.default_avatar
+	return Content("image/png", await picture.replace(size=AVATAR_PX, format="png").read())
 

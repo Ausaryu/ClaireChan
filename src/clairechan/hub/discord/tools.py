@@ -219,11 +219,15 @@ def people(service: DiscordService, words: str) -> list[dict[str, object]]:
 	kept: dict[str, dict[str, object]] = {
 		user: {"id": user, "name": person.shown, "username": person.username, "note": person.note}
 		for user, person in settings.people.items()
-		if settings.may_talk(int(user)) and words.casefold() in f"{person.shown}\n{person.name}\n{person.username}\n{user}".casefold()
+		if not person.bot and settings.may_talk(int(user))
+		and words.casefold() in f"{person.shown}\n{person.name}\n{person.username}\n{user}".casefold()
 	}
 	if words and service.bot and service.bot.online:
-		for user, name, username in service.bot.find(words):
-			kept.setdefault(str(user), {"id": str(user), "name": name, "username": username, "may_write": settings.may_talk(user)})
+		for each in service.bot.find(words):
+			kept.setdefault(str(each.id), {
+				"id": str(each.id), "name": each.display_name, "username": each.name, "bot": each.bot,
+				"may_write": not each.bot and settings.may_talk(each.id),
+			})
 	return list(kept.values())
 
 

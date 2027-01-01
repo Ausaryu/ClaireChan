@@ -3,8 +3,9 @@
 from collections.abc import Iterator
 from pathlib import Path
 
+import discord
 import pytest
-from fake_discord import ADA, BOT, GENERAL, FakeDiscord
+from fake_discord import ADA, BOB, BOT, GENERAL, FakeDiscord
 from pwa_pages import Devtools
 from test_hub_discord_bot import LETTERS, server
 from test_pwa_dictation import on_hub
@@ -23,6 +24,13 @@ CHOICES: str = "document.getElementById('discord-choices')"
 
 
 # Functions
+@pytest.fixture
+def robot(server: FakeDiscord) -> int:
+	""" Bob as another bot, asked for before `bot`, which learns who is one as it connects. """
+	server.bots.add(BOB)
+	return BOB
+
+
 @pytest.fixture(params=["phone", "pc"])
 def bot(
 	request: pytest.FixtureRequest, chrome: Devtools, server: FakeDiscord, store: Store, tmp_path: Path,
@@ -173,4 +181,70 @@ def test_the_gear_turns_the_allowlist_on_and_answers_a_request(server: FakeDisco
 	page.type("ada")
 	press(page, "Unblock")
 	eventually(lambda: not service.kept.now.blocks(ADA), "Ada off the blocklist")
+
+
+
+def test_a_bot_is_added_to_the_allowlist_from_its_name(robot: int, bot: tuple[Gestures, DiscordService]) -> None:
+	page, service = bot
+	service.kept.now.allowlist = True
+	page.press("document.getElementById('discord-gear')")
+	in_gear(page, "The bot is online.")
+	page.run(f"{CHOICES}.querySelector('button[aria-label=\"Allow someone (Allowlist)\"]').click()")
+	page.type("bob")
+	eventually(lambda: page.run(f"{CHOICES}.querySelector('.discord-picker .discord-bot')?.textContent") == "bot", "the bot found")
+	press(page, "Allow")
+	eventually(lambda: service.kept.now.may_talk(robot), "the bot on the allowlist")
+	in_gear(page, "Address book (1)")
+	words = page.run(f"[...{CHOICES}.querySelectorAll('button')].map((each) => each.textContent)")
+	assert "Write" not in str(words), "no bot writes to another in private"
+
+
+def test_a_press_on_a_name_offers_what_to_do_with_them(server: FakeDiscord, bot: tuple[Gestures, DiscordService]) -> None:
+	page, service = bot
+	service.kept.now.allowlist = True
+	server.say(ADA, "Hello all", GENERAL)
+	page.run(f"import('/static/js/discord/page.js').then((each) => each.showDiscord('{GENERAL}'))")
+	sheet = "document.querySelector('dialog.discord-menu[open]')"
+
+	def chosen(words: str, offers: list[str]) -> None:
+		name = "document.querySelector('#discord-body .discord-author')"
+		eventually(lambda: page.run(f"Boolean({name}) && !{sheet}"), "her name")
+		page.press(name)
+		eventually(lambda: page.run(f"Boolean({sheet})"), "the menu")
+		assert page.run(f"[...{sheet}.querySelectorAll('.menu-item')].map((each) => each.textContent)") == offers
+		box = f"{sheet}.getBoundingClientRect()"
+		assert page.run(f"{box}.right <= innerWidth && {box}.bottom <= innerHeight")
+		page.run(f"[...{sheet}.querySelectorAll('.menu-item')].find((each) => each.textContent === '{words}').click()")
+
+	described, keep, drop = ["Nickname", "Note", "Write"], "Add to the address book", "Remove from the address book"
+	allow, refuse = "Add to the allowlist", "Remove from the allowlist"
+	chosen(keep, [keep, *described, allow, "Block"])
+	eventually(lambda: str(ADA) in service.kept.now.people and service.kept.now.people[str(ADA)].kept, "Ada in the address book")
+	assert not service.kept.now.may_talk(ADA), "the address book gives no right"
+	chosen(allow, [*described, allow, drop, "Block"])
+	eventually(lambda: service.kept.now.may_talk(ADA), "Ada on the allowlist")
+	chosen(refuse, [*described, refuse, "Block"])
+	eventually(lambda: not service.kept.now.may_talk(ADA), "Ada off the allowlist")
+	chosen(drop, [*described, allow, drop, "Block"])
+	eventually(lambda: not service.kept.now.people[str(ADA)].kept, "Ada off the address book")
+	chosen("Block", [keep, *described, allow, "Block"])
+	eventually(lambda: page.run("Boolean(document.querySelector('dialog.question-dialog[open]'))"), "the question")
+	page.run("document.querySelector('dialog.question-dialog[open] [value=accept]').click()")
+	eventually(lambda: service.kept.now.blocks(ADA), "Ada on the blocklist")
+
+
+def test_a_picture_asked_for_while_the_bot_was_away_shows_once_it_is_back(
+	server: FakeDiscord, bot: tuple[Gestures, DiscordService], monkeypatch: pytest.MonkeyPatch,
+) -> None:
+	page, service = bot
+	monkeypatch.setattr(discord.Asset, "BASE", server.url)
+	assert service.bot
+	service.bot.online = False
+	server.say(ADA, "Hello all", GENERAL)
+	page.run(f"import('/static/js/discord/page.js').then((each) => each.showDiscord('{GENERAL}'))")
+	asked = "performance.getEntriesByType('resource').filter((each) => each.name.includes('/api/discord/avatar')).length"
+	eventually(lambda: page.run(f"{asked} > 0"), "her picture asked for")
+	assert not page.run("document.querySelector('#discord-body .discord-face img')")
+	service.bot.online = True
+	eventually(lambda: page.run("Boolean(document.querySelector('#discord-body .discord-face img'))"), "her picture")
 

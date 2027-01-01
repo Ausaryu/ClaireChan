@@ -27,6 +27,10 @@ class Person(msgspec.Struct):
 	""" Whether they are on the allowlist, which counts only while it is on. """
 	blocked: bool = False
 	""" Whether they are on the blocklist: nothing they write reaches Claire, nor is kept when it is private. """
+	kept: bool = False
+	""" Whether the user put them in the address book, where a nickname, a note or the allowlist puts them too. """
+	bot: bool = False
+	""" Whether they are a bot, which the two lists hold for too, and which no bot writes to in private. """
 	answered: int = 0
 	""" The last message of theirs the user ignored, as a request of someone who is not on the allowlist. """
 

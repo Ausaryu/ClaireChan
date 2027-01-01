@@ -4,6 +4,7 @@ import { $, element } from "../dom.js";
 import { t } from "../i18n.js";
 import { api, reason } from "../hub.js";
 import { drawFace, watchFaces } from "./faces.js";
+import { drawName } from "./people.js";
 
 // Who can read the conversation on the screen, on its right, as the PC works it out when asked
 
@@ -57,9 +58,9 @@ function drawMember({ id, name, bot, status }) {
 	dot.setAttribute("role", "img");
 	dot.setAttribute("aria-label", t(STATUSES[status] || "discordAway"));
 	dot.title = dot.getAttribute("aria-label");
-	const person = element("span", "discord-name", name);
-	person.title = name;
-	row.append(drawFace(id, name), ...(status ? [dot] : []), person);
+	const face = drawFace(id, name);
+	const person = drawName({ id, name, bot }, face, "discord-name");
+	row.append(face, ...(status ? [dot] : []), person);
 	if (bot) row.append(element("span", "discord-bot", t("discordBot")));
 	return row;
 }
