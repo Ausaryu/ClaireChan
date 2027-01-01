@@ -52,6 +52,8 @@ class Settings(msgspec.Struct):
 	""" Whether the bot runs beside the hub, instead of on the PC. """
 	allowlist: bool = False
 	""" Whether only the people on the list may talk to Claire, and be written to by her. """
+	guarded: bool = True
+	""" Whether what the people of the allowlist write has the user asked before nearly all it makes Claire do, as for anyone else. """
 	since: int = 0
 	""" The id from which private messages count, set as the bot is first turned on here. """
 	people: dict[str, Person] = {}
@@ -67,6 +69,11 @@ class Settings(msgspec.Struct):
 		""" Whether Claire hears someone, and may write to them in private. """
 		person = self.people.get(str(user))
 		return not self.blocks(user) and (not self.allowlist or bool(person and person.allowed))
+
+	def trusts(self, user: int) -> bool:
+		""" Whether the user is asked nothing more for what someone writes than for their own words. """
+		person = self.people.get(str(user))
+		return not self.guarded and self.allowlist and bool(person and person.allowed and not person.blocked and not person.bot)
 
 	def blocks(self, user: int) -> bool:
 		""" Whether someone is on the blocklist, which holds with the allowlist on or off, and where everyone may talk to her. """

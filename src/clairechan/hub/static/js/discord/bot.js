@@ -9,8 +9,8 @@ import { state } from "../state.js";
 /** @typedef {{ person: Known, messages: import("./message.js").Message[] }} Request */
 /**
  * @typedef {{
- *   where: "pc" | "server", me: string, online: boolean, trouble: string, allowlist: boolean, people: Known[], requests: Request[],
- *   plugs: Record<string, boolean>, links: Record<string, string>, unread: Record<string, number>, readonly: string[],
+ *   where: "pc" | "server", me: string, online: boolean, trouble: string, allowlist: boolean, guarded: boolean,
+ *   people: Known[], requests: Request[], plugs: Record<string, boolean>, links: Record<string, string>, unread: Record<string, number>, readonly: string[],
  * }} Bot
  */
 

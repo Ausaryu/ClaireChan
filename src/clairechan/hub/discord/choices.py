@@ -1,6 +1,7 @@
 """ What the user does on the Discord page beyond reading: the settings behind its gear, and what they write, with the bot of the hub.
 
-Claire has no tool for who is on the allowlist, who is blocked nor where the bot runs: a message she read could ask for it.
+Claire has no tool for who is on the allowlist, who is blocked, where the bot runs nor whether
+the user is asked first: a message she read could ask for it.
 """
 # Imports
 import base64
@@ -64,6 +65,7 @@ class State(msgspec.Struct, frozen=True):
 	online: bool
 	trouble: str
 	allowlist: bool
+	guarded: bool
 	people: list[Known]
 	requests: list[Request]
 	plugs: dict[str, bool]
@@ -85,6 +87,11 @@ class Where(msgspec.Struct, frozen=True, tag="where"):
 
 
 class Allowlist(msgspec.Struct, frozen=True, tag="allowlist"):
+	on: bool
+
+
+class Guarded(msgspec.Struct, frozen=True, tag="guarded"):
+	""" Has the user asked before what the people of the allowlist make Claire do, or no more. """
 	on: bool
 
 
@@ -150,7 +157,9 @@ class Read(msgspec.Struct, frozen=True, tag="read"):
 	room: Id
 
 
-type Choice = Where | Allowlist | Allow | Block | Keep | Ignore | Describe | Send | Open | Entrust | Attach | PlugIn | Read
+type Choice = (
+	Where | Allowlist | Guarded | Allow | Block | Keep | Ignore | Describe | Send | Open | Entrust | Attach | PlugIn | Read
+)
 
 
 class Chosen(msgspec.Struct, frozen=True):
@@ -172,7 +181,7 @@ def state(service: DiscordService) -> State:
 	return State(
 		where="server" if settings.server else "pc", me=str(bot.user.id) if bot and bot.user else "", online=bool(bot and bot.online),
 		trouble=service.trouble if settings.server else "" if token(service.kept) else "token", allowlist=settings.allowlist,
-		people=sorted(people, key=lambda each: (each.nickname or each.name).casefold()),
+		guarded=settings.guarded, people=sorted(people, key=lambda each: (each.nickname or each.name).casefold()),
 		requests=[
 			Request(known(user, settings.people[user], private), [pages.said(service.seen(), each) for each in asked])
 			for room, asked in service.hearing.requests() if (user := str(room.parent)) in settings.people
@@ -209,6 +218,8 @@ async def make(service: DiscordService, choice: Choice) -> Done:  # one case per
 			await service.turn(on=server)
 		case Allowlist(on=on):
 			settings.allowlist = on
+		case Guarded(on=on):
+			settings.guarded = on
 		case Allow(user=user, on=True):
 			await service.allow(int(user))
 		case Allow(user=user):

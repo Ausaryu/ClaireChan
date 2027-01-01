@@ -3,6 +3,7 @@
 import { $, element } from "../dom.js";
 import { t } from "../i18n.js";
 import { api, reason } from "../hub.js";
+import { confirmAction } from "../dialog.js";
 import { svgIcon } from "../machines.js";
 import { bot, choose, readBot } from "./bot.js";
 import { watchFaces } from "./faces.js";
@@ -93,7 +94,7 @@ function draw() {
 	if (failed) nodes.unshift(note(failed, "alert"));
 	if (server) {
 		if (bot.requests.length) nodes.push(drawRequests());
-		nodes.push(drawPeople(), drawAllowlist(), drawBlocklist());
+		nodes.push(drawGuard(), drawPeople(), drawAllowlist(), drawBlocklist());
 	}
 	const place = $("discord-settings").scrollTop;
 	root.replaceChildren(...nodes);
@@ -126,17 +127,38 @@ function drawWhere(server) {
 	return box;
 }
 
+// Off, it only frees the people of the allowlist, so that nobody the user did not choose has her act
+function drawGuard() {
+	const box = section("discordGuard");
+	const ask = async (/** @type {boolean} */ on) => {
+		if (on || await confirmAction(t("discordGuardAsk"))) await choose("guarded", { on });
+	};
+	const told = bot.guarded ? "discordGuardHint" : bot.allowlist ? "discordGuardOff" : "discordGuardNobody";
+	box.append(drawToggle("discord-guarded", "discordGuardOn", bot.guarded, ask), note(t(told)));
+	return box;
+}
+
+/**
+ * @param {string} id
+ * @param {string} word
+ * @param {boolean} on
+ * @param {(on: boolean) => Promise<unknown>} turn
+ */
+function drawToggle(id, word, on, turn) {
+	const label = element("label", "toggle", t(word));
+	const check = element("input");
+	check.type = "checkbox";
+	check.id = id;
+	check.checked = on;
+	check.onchange = () => attempt(() => turn(check.checked));
+	label.append(check);
+	return label;
+}
+
 function drawAllowlist() {
 	const allowed = bot.people.filter(LISTED.discordAllowlist);
 	const box = fold("discordAllowlist", bot.allowlist ? allowed.length : 0, bot.allowlist && "discordAllowSomeone", t(bot.allowlist ? "discordListOn" : "discordListOff"));
-	const label = element("label", "toggle", t("discordAllowlistOn"));
-	const check = element("input");
-	check.type = "checkbox";
-	check.id = "discord-allowlist";
-	check.checked = bot.allowlist;
-	check.onchange = () => attempt(() => choose("allowlist", { on: check.checked }));
-	label.append(check);
-	box.append(label, note(t(bot.allowlist ? "discordAllowlistHint" : "discordAllowlistOff")));
+	box.append(drawToggle("discord-allowlist", "discordAllowlistOn", bot.allowlist, (on) => choose("allowlist", { on })), note(t(bot.allowlist ? "discordAllowlistHint" : "discordAllowlistOff")));
 	if (!bot.allowlist) return box;
 	box.append(...drawPicker("discordAllowlist", (each) => !each.allowed && !each.blocked, (person) => [["discordAllow", () => choose("allow", { user: person.id })]]));
 	if (!allowed.length) box.append(note(t("discordNoAllowed")));

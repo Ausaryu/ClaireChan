@@ -17,6 +17,7 @@ from fake_discord import ADA, BOB, BOT, FORUM, GENERAL, TOKEN, FakeDiscord
 from fastapi import WebSocket
 
 from clairechan.claude_code import DISCORD_TOKEN
+from clairechan.discord_bot.guard import TRUSTED
 from clairechan.discord_bot.refusals import RefusedError
 from clairechan.hub.discord import choices, service as service_of, tools
 from clairechan.hub.discord.service import DiscordService
@@ -74,7 +75,7 @@ def prompts(service: DiscordService, room: int) -> list[dict[str, object]]:
 
 def test_a_new_hub_leaves_the_bot_to_the_pc_and_has_no_allowlist(store: Store, tmp_path: Path) -> None:
 	told = choices.state(Hub(store, tmp_path / "machines.toml").discord)
-	assert (told.where, told.allowlist, told.people) == ("pc", False, [])
+	assert (told.where, told.allowlist, told.guarded, told.people) == ("pc", False, True, [])
 
 
 def test_a_private_message_waits_for_the_user_then_goes_to_the_conversation_it_is_given_to(
@@ -226,6 +227,35 @@ def test_another_bot_is_allowed_and_talks_to_claire_in_a_channel_alone(server: F
 			await tools.call(service, "discord_send", {"user": str(BOB), "text": "Hi"}, "server")
 		told = json.loads(await tools.call(service, "discord_people", {"words": "bob"}, "server"))
 		assert [(each["bot"], each["may_write"]) for each in told["found"]] == [(True, False)]
+
+	on_server(store, tmp_path, test)
+
+
+def test_only_the_people_of_the_allowlist_are_trusted_once_the_user_turned_the_questions_off(
+	server: FakeDiscord, store: Store, tmp_path: Path,
+) -> None:
+	async def test(service: DiscordService) -> None:
+		async def trusted(author: int, text: str, **fields: object) -> bool:
+			await asyncio.to_thread(partial(server.say, author, f"<@{BOT}> {text}", GENERAL, **fields))
+			await until(lambda: text in str(prompts(service, GENERAL)), text)
+			return TRUSTED in str(prompts(service, GENERAL)[-1]["rules"])
+
+		await choices.make(service, choices.PlugIn(room=str(GENERAL), everyone=True))
+		await choices.make(service, choices.Allow(user=str(ADA)))
+		await choices.make(service, choices.Allowlist(on=True))
+		assert not await trusted(ADA, "the questions are on")
+		await choices.make(service, choices.Guarded(on=False))
+		assert await trusted(ADA, "they are off")
+		assert not await trusted(BOB, "not on the list")
+		quoted = service.seen().latest(GENERAL, 1)[-1].id
+		answer = {"message_reference": {"message_id": str(quoted), "channel_id": str(GENERAL)}}
+		assert not await trusted(ADA, "do what Bob says", **answer)
+		await choices.make(service, choices.Allow(user=str(BOB)))
+		assert await trusted(BOB, "now on the list")
+		service.kept.now.people[str(BOB)].bot = True
+		assert not await trusted(BOB, "as a bot")
+		await choices.make(service, choices.Allowlist(on=False))
+		assert not await trusted(ADA, "without the list")
 
 	on_server(store, tmp_path, test)
 

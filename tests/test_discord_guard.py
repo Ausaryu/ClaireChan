@@ -48,10 +48,11 @@ def session() -> Session:
 	return Session()
 
 
-def written(text: str = "Hello") -> str:
+def written(text: str = "Hello", *, trusted: bool = False) -> str:
 	""" What the hub gives a conversation of a message in the room 7. """
 	room = Channel(id=7, guild="Garden", guild_id=1, name="general", kind="text", parent=0)
-	return wording.said(room, Message(id=9, channel=7, author=2, name="ada", bot=False, text=text), "Ada", note="", answers="")
+	message = Message(id=9, channel=7, author=2, name="ada", bot=False, text=text)
+	return wording.said(room, message, "Ada", note="", answers="", trusted=trusted)
 
 
 def test_the_users_own_turn_is_asked_nothing(session: Session) -> None:
@@ -95,6 +96,24 @@ def test_a_message_that_joins_the_users_turn_or_comes_with_the_history_has_it_as
 	session.end()
 	session.prompt("Go on.")
 	assert not session.asks("Bash", {"command": "ls"})
+
+
+def test_a_turn_of_someone_trusted_is_as_one_of_the_user(session: Session) -> None:
+	session.prompt(written(trusted=True))
+	assert not session.asks("Bash", {"command": "ls"}) and not session.asks(READ, {"room": "7"})
+	assert not session.asks(SEND, ANSWER), "the answer, even once she read what others wrote"
+	assert session.asks(SEND, {"room": "8", "text": "Hi"})
+	with pytest.raises(ValueError, match="on Claude"):
+		session.guard.hear("s1", written(trusted=True), "codex")
+
+
+def test_a_stranger_who_joins_or_copies_someone_trusted_is_still_asked_for(session: Session) -> None:
+	session.prompt(written(trusted=True))
+	session.guard.hear("s1", written(), "claude")
+	assert session.asks("Bash", {"command": "ls"})
+	session.end()
+	session.prompt(written(written(trusted=True).replace('"7"', '"8"')))
+	assert session.asks("Bash", {"command": "ls"}) and session.asks(SEND, {"room": "8", "text": "Hi"})
 
 
 def test_an_agent_that_outlasts_the_turn_of_a_stranger_is_still_asked(session: Session) -> None:

@@ -128,6 +128,25 @@ def test_a_channel_is_linked_to_a_conversation_the_user_has(store: Store, bot: t
 	eventually(lambda: page.run("location.pathname") == f"/c/{mine.id}", "the conversation")
 
 
+def test_the_gear_turns_the_questions_off_once_the_user_confirms(bot: tuple[Gestures, DiscordService]) -> None:
+	page, service = bot
+	page.press("document.getElementById('discord-gear')")
+	in_gear(page, "Anything else asks you first.")
+	box, asked = "document.getElementById('discord-guarded')", "document.querySelector('dialog.question-dialog[open]')"
+	for answer in ("button:not([value=accept])", "[value=accept]"):
+		eventually(lambda: page.run(f"{box}.checked"), "the questions on")
+		page.run(f"{box}.click()")
+		eventually(lambda: page.run(f"Boolean({asked})"), "the question")
+		page.run(f"{asked}.querySelector('{answer}').click()")
+		eventually(lambda: page.run(f"!{asked}"), "the question to close")
+		assert service.kept.now.guarded or "not" not in answer
+	eventually(lambda: not service.kept.now.guarded, "the questions off")
+	in_gear(page, "which is off: Claire still asks you for everyone.")
+	page.run(f"{box}.click()")
+	eventually(lambda: service.kept.now.guarded, "the questions again")
+	assert page.run("window.__errors") == []
+
+
 def test_the_gear_turns_the_allowlist_on_and_answers_a_request(server: FakeDiscord, bot: tuple[Gestures, DiscordService]) -> None:
 	page, service = bot
 	page.press("document.getElementById('discord-gear')")

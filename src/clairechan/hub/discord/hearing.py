@@ -148,9 +148,11 @@ class Hearing:
 		person, answered = settings.people.get(str(message.author)), self.service.seen().message(message.reply_to)
 		if answered and (answered.channel != room.id or settings.blocks(answered.author)):
 			answered = None
+		# Nor may a stranger, or another bot, be quoted by someone trusted to have her act
+		trusted = settings.trusts(message.author) and (not answered or self.mine(answered) or settings.trusts(answered.author))
 		return wording.said(
 			room, message, settings.shown(message.author, message.name), person.note if person else "",
-			answered.text if answered else "",
+			answered.text if answered else "", trusted=trusted,
 		)
 
 	# The people the allowlist keeps out

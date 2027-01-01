@@ -3,6 +3,7 @@
 The machine of the session judges each of its tool calls before it runs, by the hooks of Claude Code: on the PC those of the app,
 on another machine those `hub_protocol/mcp_relay.py` declares. Nothing here depends on what the model was told.
 A turn that holds a message of Discord only answers where it came from. Everything else asks the user, but for what `FREE` lists.
+The user may turn that off for the people of their allowlist: a turn that holds messages of theirs alone is as one of the user.
 A call that writes on Discord and that no hook judged is refused, as those of Codex and of a sister session of the PC,
 which post none here.
 """
@@ -22,7 +23,10 @@ from clairechan.conversations.permission import QUESTION_TOOL
 # Constants
 FRAME: str = "Someone wrote this on Discord to the user's bot, which you speak through."
 """ What each message of Discord starts with in a prompt, its history included, by which a turn that holds one is known. """
-ROOM: re.Pattern[str] = re.compile(re.escape(FRAME) + r'[^"]*","room":"([0-9]+)"')
+TRUSTED: str = "Someone the user trusts wrote this on Discord to the user's bot, which you speak through."
+""" What starts a message in its place once the user turned the questions off for its author, and which frees nothing by itself:
+a turn that also holds `FRAME` asks. """
+ROOM: re.Pattern[str] = re.compile(f"(?:{re.escape(FRAME)}|{re.escape(TRUSTED)})" + r'[^"]*","room":"([0-9]+)"')
 """ The room of such a message, which its author cannot write: the quotes of their text are escaped. """
 FREE: frozenset[str] = frozenset({
 	"WebSearch", "ToolSearch", "TodoWrite", "TaskCreate", "TaskUpdate", "TaskGet", "TaskList",
@@ -50,7 +54,7 @@ CLAUDE_ONLY: str = "Discord speaks only to a conversation on Claude: nothing ask
 class Turn:
 	running: bool = False
 	heard: bool = False
-	""" Whether it holds what someone wrote on Discord. """
+	""" Whether it holds what someone wrote on Discord, but for those the user trusts. """
 	read: bool = False
 	""" Whether it read what others wrote there. """
 	rooms: set[str] = field(default_factory=set[str])
@@ -92,7 +96,7 @@ class Guard:
 		Raises:
 			ValueError: It holds a message of Discord, and the engine has no hook to judge what it makes it do.
 		"""
-		if FRAME in prompt and engine != "claude":
+		if (FRAME in prompt or TRUSTED in prompt) and engine != "claude":
 			raise ValueError(CLAUDE_ONLY)
 		with self.lock:
 			self.turns[session].take(prompt)
@@ -128,8 +132,10 @@ class Guard:
 		elif "discord" in tool.lower() and name not in WORDLESS:
 			turn.read = True
 
+		if answers(turn.rooms, name, asked):
+			return None
 		if heard:
-			return None if tool in FREE or tool == QUESTION_TOOL or answers(turn.rooms, name, asked) else FROM_DISCORD
+			return None if tool in FREE or tool == QUESTION_TOOL else FROM_DISCORD
 		return AFTER_READING if turn.read and name in WRITING else None
 
 	def refuses(self, name: str, asked: Mapping[str, object]) -> bool:
