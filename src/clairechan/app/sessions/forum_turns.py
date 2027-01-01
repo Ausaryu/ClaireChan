@@ -25,6 +25,7 @@ from clairechan.app.sessions.user_turns import EXPECTED, NO_WORDS
 from clairechan.claude_code import REPORT_PATH, hooks, secret_files
 from clairechan.claude_code.joined import only_the_user_joined
 from clairechan.conversations.permission import QUESTION_TOOL
+from clairechan.discord_bot.guard import FREE
 from clairechan.hub_protocol.events import plain
 
 # Constants
@@ -37,10 +38,6 @@ SEND_CHANNEL: str = f"{PREFIX}send_channel"
 SISTER: str = "mcp__clairechan__child_session"
 REPORTS_FOLDER: Path = Path(tempfile.gettempdir()) / "claire-reports"
 """ Where a sister session writes its report: its mother of a post reads no other file without the user. """
-FREE: frozenset[str] = frozenset({
-	"WebSearch", "ToolSearch", "TodoWrite", "TaskCreate", "TaskUpdate", "TaskGet", "TaskList",
-})
-""" What strangers may have her do: search the web, which opens no page from this PC, and keep her own list. """
 CHANNEL: re.Pattern[str] = re.compile(r"(?:.+ \((?:[0-9]+/)?)?([0-9]+)\)?")
 """ A channel as the tools take it: its id, alone or after its name. """
 ROOT: str = r"[A-Za-z]:[\\/]" if sys.platform == "win32" else "/"

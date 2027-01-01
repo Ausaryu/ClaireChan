@@ -14,7 +14,7 @@ from clairechan.claude_code import DISCORD_TOKEN
 from clairechan.discord_bot.history import Channel, History, Message, Recipient
 from clairechan.discord_bot.pages import EPOCH_MS
 from clairechan.discord_bot.refusals import RefusedError
-from clairechan.hub import deliveries, to_client
+from clairechan.hub import accounts, deliveries, placement, to_client
 from clairechan.hub.discord import wording
 from clairechan.hub.discord.hearing import Hearing
 from clairechan.hub.discord.settings import KEPT_OUT, Kept, Plug
@@ -223,7 +223,7 @@ class DiscordService:
 	async def attach(self, room: Channel, conversation: str) -> None:
 		""" Gives a channel, or every post of a forum, to a conversation the user already has. """
 		if not await self.give(conversation, self.asked(room)):
-			raise RefusedError("This conversation is gone.")
+			raise RefusedError("Pick a conversation on Claude that is still there, and no sister session.")
 		if room.guild_id:
 			self.plug(room)
 		self.link(room.id, conversation)
@@ -241,17 +241,24 @@ class DiscordService:
 		made = self.hub.store.create(title)
 		if "server" in self.hub.runners:
 			made.runner, made.pinned = "server", True
-			self.hub.store.save(made)
+		offered = self.hub.accounts.get(placement.place(self.hub, made) or "")
+		if offered and self.hub.preferred in offered.models:
+			made.account = next((name for name in offered.names if name not in offered.models), "")
+			made.account_picked = bool(made.account)
+		self.hub.store.save(made)
 		await self.hub.broadcast(to_client.changed(made))
 		await self.give(made.id, prompt)
 		return made.id
 
 	async def give(self, conversation: str, prompt: str) -> bool:
-		""" Gives a prompt to a conversation, once its turn ends, and says whether it is still there. """
-		if known := self.hub.store.conversation(conversation):
-			await deliveries.keep(self.hub, known, prompt, origin=ORIGIN)
-			await deliveries.advance(self.hub, known.id)
-		return known is not None
+		""" Gives a prompt to a conversation, once its turn ends, and says whether it takes it: one that is still there,
+		and whose calls `discord_bot/guard.py` judges, on Claude and no sister session. """
+		known = self.hub.store.conversation(conversation)
+		if not known or known.child or accounts.is_codex(self.hub, known):
+			return False
+		await deliveries.keep(self.hub, known, prompt, origin=ORIGIN)
+		await deliveries.advance(self.hub, known.id)
+		return True
 
 	# The people of the lists
 	def block(self, user: int, *, blocked: bool) -> None:

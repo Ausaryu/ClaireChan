@@ -20,6 +20,7 @@ from clairechan.app.sessions.sister_notes import SisterNotes
 from clairechan.app.sessions.user_turns import UserTurns
 from clairechan.claude_code import hooks
 from clairechan.conversations.public_text import public
+from clairechan.discord_bot.guard import GUARD, asking
 from clairechan.i18n import tr
 
 # Constants
@@ -100,18 +101,19 @@ def reply(
 ) -> bytes:
 	""" Relays a hook's event to the Qt thread, and returns what the hook gets back: nothing for a payload the app does not follow,
 	which is logged, as Claude Code must never see a hook fail because the app reads it more strictly.
-	In the conversation of a Discord post, a call that cannot be read is refused instead, as nothing says what it does. """
+	Where people of Discord write, a call that cannot be read is refused instead, as nothing says what it does. """
 	hooks.record(payload)
 	try:
 		event = hooks.decode(payload)
 	except msgspec.DecodeError as error:
 		kind = hooks.name_of(payload)
 		LOG.warning("Dropped a %s hook: %s", kind or "?", error)
-		unread = kind in (None, "PreToolUse") and forums.watches(conversation_id)
+		unread = kind in (None, "PreToolUse") and (forums.watches(conversation_id) or GUARD.hears(conversation_id))
 		return hooks.tool_decision("deny", "ClaireChan cannot read this call.") if unread else b""
 
 	by_user = turns.follow(conversation_id, event)
 	ruled = forums.follow(conversation_id, event)
+	guarded = GUARD.follow(conversation_id, event)
 	if (waited := engine.wait(relay, conversation_id, event)) is not None:
 		return waited
 	if isinstance(event, hooks.UserPromptSubmit):
@@ -127,6 +129,10 @@ def reply(
 			return hooks.prompt_context(f"Since your last turn:\n{learned}")
 		case hooks.PreToolUse() if ruled:
 			return decision(ruled, event, ask_first)
+		case hooks.PreToolUse() if guarded:
+			# Her face, which lets nothing it did not judge act on Discord or in a window, is asked in every case
+			ask_first(event.tool_name, event.tool_input, event.prompt_id, by_user=False)
+			return asking(event, guarded)
 		case hooks.PreToolUse(tool_input=asked) if reason := ask_first(event.tool_name, asked, event.prompt_id, by_user=by_user):
 			return hooks.tool_decision("ask", reason, asked)
 		case _:

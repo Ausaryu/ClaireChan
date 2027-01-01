@@ -4,6 +4,7 @@ import logging
 from typing import TYPE_CHECKING
 
 from clairechan.claude_code import Choice
+from clairechan.discord_bot.guard import GUARD
 from clairechan.engines.engine import Told
 from clairechan.hub_protocol import to_hub, to_runner
 from clairechan.hub_protocol.connection import images_of
@@ -54,6 +55,7 @@ async def give(runner: Runner, message: to_runner.Prompt) -> None:
 		await process.close()
 		raise
 
+	GUARD.hear(process.session, text, process.account.engine)
 	switched = message.account and runner.pool.find(message.account).engine != process.account.engine
 	if message.history and (message.moved or switched or (not process.resumed and conversation not in runner.told)):
 		text = message.history + text

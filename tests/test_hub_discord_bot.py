@@ -6,6 +6,7 @@ import time
 from collections.abc import Awaitable, Callable, Iterator
 from functools import partial
 from pathlib import Path
+from typing import override
 
 import discord
 import pytest
@@ -13,6 +14,7 @@ import yarl
 from discord.gateway import DiscordWebSocket
 from discord.http import Route
 from fake_discord import ADA, BOB, BOT, FORUM, GENERAL, TOKEN, FakeDiscord
+from fastapi import WebSocket
 
 from clairechan.claude_code import DISCORD_TOKEN
 from clairechan.discord_bot.refusals import RefusedError
@@ -131,9 +133,17 @@ def test_what_someone_writes_goes_to_the_conversation_the_user_linked(server: Fa
 	async def test(service: DiscordService) -> None:
 		mine = store.create("Garden plans")
 		await choices.make(service, choices.Open(user=str(ADA)))
-		with pytest.raises(RefusedError, match="gone"):
-			await choices.make(service, choices.Attach(room=str(LETTERS), conversation="nowhere"))
-		assert not service.kept.now.links
+		on_codex, sister = store.create("On Codex"), store.create("A sister session")
+		service.hub.accounts["server"] = to_hub.Accounts(names=["openai", "pro"], models={"openai": ["gpt-6-sol"]})
+		on_codex.runner, on_codex.account, sister.child = "server", "openai", "running"
+		for each in (on_codex, sister):
+			store.save(each)
+		for conversation in ("nowhere", on_codex.id, sister.id):
+			with pytest.raises(RefusedError, match="on Claude"):
+				await choices.make(service, choices.Attach(room=str(LETTERS), conversation=conversation))
+		assert not service.kept.now.links and not store.prompts(on_codex.id, WAITING)
+		store.delete(on_codex.id)
+		store.delete(sister.id)
 		await choices.make(service, choices.Attach(room=str(LETTERS), conversation=mine.id))
 		await asyncio.to_thread(server.say, ADA, "About the roses", LETTERS)
 		await until(lambda: len(prompts(service, LETTERS)) == 2, "her message there")
@@ -181,6 +191,8 @@ def test_a_plugged_channel_gives_what_is_said_to_the_bot_by_who_may(server: Fake
 		await choices.make(service, choices.Allow(user=str(ADA)))
 		await choices.make(service, choices.PlugIn(room=str(GENERAL)))
 		service.kept.now.given[str(GENERAL)] = service.seen().latest(GENERAL, 1)[-1].id
+		# The allowlist holds for bots too
+		server.bots.add(BOB)
 		for author, text in ((ADA, "not for her"), (BOB, f"<@{BOT}> from Bob"), (ADA, f"<@{BOT}> help")):
 			await asyncio.to_thread(server.say, author, text, GENERAL)
 		await until(lambda: len(prompts(service, GENERAL)) == 1, "Ada's call")
@@ -203,6 +215,25 @@ def test_each_post_of_a_plugged_forum_gets_a_conversation(server: FakeDiscord, s
 			await asyncio.to_thread(server.say, ADA, f"<@{BOT}> a question", post)
 		await until(lambda: all(str(post) in service.kept.now.links for post in posts), "the conversations")
 		assert {each.title for each in store.conversations()} == {"Discord · #One", "Discord · #Two"}
+
+	on_server(store, tmp_path, test)
+
+
+def test_a_new_conversation_goes_to_claude_when_the_user_prefers_codex(server: FakeDiscord, store: Store, tmp_path: Path) -> None:
+	class Runner(WebSocket):
+		def __init__(self) -> None: ...
+
+		@override
+		async def send_text(self, data: str) -> None: ...
+
+	async def test(service: DiscordService) -> None:
+		service.hub.runners["server"] = Runner()
+		service.hub.accounts["server"] = to_hub.Accounts(names=["openai", "pro"], models={"openai": ["gpt-6-sol"]})
+		service.hub.preferred = "openai"
+		await choices.make(service, choices.PlugIn(room=str(GENERAL)))
+		await asyncio.to_thread(server.say, ADA, f"<@{BOT}> help", GENERAL)
+		await until(lambda: str(GENERAL) in service.kept.now.links, "the conversation")
+		assert [(each.account, each.account_picked) for each in store.conversations()] == [("pro", True)]
 
 	on_server(store, tmp_path, test)
 

@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 from clairechan.app.sessions.session import Session
 from clairechan.claude_code import Choice, resume
 from clairechan.conversations.registry import Conversation
+from clairechan.discord_bot.guard import GUARD
 from clairechan.hub_protocol import to_hub, to_runner
 from clairechan.hub_protocol.connection import images_of
 from clairechan.hub_protocol.events import echoes, with_pictures
@@ -62,6 +63,7 @@ def give(bridge: HubBridge, conversation: Conversation, message: to_runner.Promp
 	before = core.pool.find(conversation.account)
 	follow(core, conversation, message)
 	session = core.session_of(conversation)
+	GUARD.hear(conversation.id, text, session.account.engine)
 	switched = before.engine != session.account.engine
 	if message.history and (message.moved or switched or (not resumes(session) and conversation.id not in bridge.told)):
 		text = message.history + text
