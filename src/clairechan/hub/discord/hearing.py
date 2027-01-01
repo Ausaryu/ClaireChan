@@ -131,13 +131,13 @@ class Hearing:
 		)
 
 	def may_call(self, room: Channel, plug: Plug, message: Message) -> bool:
-		if self.kept.now.blocks(message.author):
+		if self.kept.now.blocks(message.author) or not (plug.everyone or self.kept.now.may_talk(message.author)):
 			return False
-		if message.bot:
-			# Two bots that answer each other would never stop
-			before = [each for each in self.service.seen().latest(room.id, READ, message.id) if not self.mine(each)]
-			return not all(each.bot for each in before[-BOT_TURNS:]) or len(before) < BOT_TURNS
-		return plug.everyone or self.kept.now.may_talk(message.author)
+		if not message.bot:
+			return True
+		# Two bots that answer each other would never stop
+		before = [each for each in self.service.seen().latest(room.id, READ, message.id) if not self.mine(each)]
+		return not all(each.bot for each in before[-BOT_TURNS:]) or len(before) < BOT_TURNS
 
 	def mine(self, message: Message) -> bool:
 		return bool(self.service.bot and self.service.bot.user and message.author == self.service.bot.user.id)

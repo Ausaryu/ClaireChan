@@ -15,6 +15,7 @@ from pathlib import Path
 
 import msgspec
 import pytest
+from claude_hooks import body
 from fastapi.testclient import TestClient
 from hub_clients import decoded, receive_until, runner, send
 from stouputils.typing import JsonDict
@@ -320,6 +321,20 @@ def test_the_relay_hands_a_sessions_request_to_the_hub_and_its_answer_back() -> 
 	assert unasked[0] == 200 and json.loads(unasked[1])["hookSpecificOutput"]["permissionDecision"] == "deny"
 	assert post(hook, b"{}") == (200, b'{"result": {}}')
 	assert post(f"{relay.url}/other", b"{}")[0] == 403
+	machine.loop.call_soon_threadsafe(machine.loop.stop)
+
+
+def test_a_call_that_writes_on_discord_reaches_the_hub_once_a_hook_of_its_session_judged_it() -> None:
+	machine = Machine()
+	relay = Relay(machine)
+	machine.socket = Hub(relay)
+	asked: JsonDict = {"room": "7", "text": "Hi"}
+	call = json.dumps({"method": "tools/call", "id": 1, "params": {"name": "discord_send", "arguments": asked}}).encode()
+
+	unjudged = post(relay.url, call)
+	assert unjudged[0] == 200 and json.loads(unjudged[1])["result"]["isError"]
+	assert post(f"{relay.url}/turns", body("PreToolUse", tool_name="mcp__maps__discord_send", tool_input=asked)) == (202, b"")
+	assert post(relay.url, call) == (200, b'{"result": ' + call + b"}")
 	machine.loop.call_soon_threadsafe(machine.loop.stop)
 
 

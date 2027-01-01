@@ -3,6 +3,7 @@ over the machine's own connection to the hub, so that a session needs no token a
 
 The hub answers for its mind maps, and has the PC answer for its actions, which the sessions of any other machine take.
 A hook has the PC asked first whether a call that acts in one of its applications needs the user's permission.
+Others have `discord_bot/guard.py` judge the calls of a turn that people of Discord wrote in.
 
 A session asks for its tools once, as it starts, and does without them if that fails. The relay therefore keeps what the hub
 last said of them, and says it again while the hub is out of reach, as it is for a while after the machine boots.
@@ -22,6 +23,7 @@ from websockets.exceptions import WebSocketException
 from clairechan import loopback
 from clairechan.claude_code import hooks
 from clairechan.conversations.permission import ACTING_TOOLS
+from clairechan.discord_bot.guard import GUARD, UNJUDGED
 from clairechan.hub_protocol import to_hub, to_runner
 from clairechan.hub_protocol.connection import Handler
 
@@ -34,6 +36,8 @@ UNASKED: str = "unasked"
 """ The end of the address of the hub's tools for a session no hook asks the user for, which Codex is. """
 PATHS: dict[str, to_runner.McpServer] = {"": "maps", UNASKED: "maps", "clairechan": "clairechan", "ask_first": "ask_first"}
 """ What a request is for, by the end of the address it is posted to. """
+TURNS: str = "turns"
+""" The end of the address of the hooks `GUARD` follows, answered here without the hub. """
 STARTING: dict[str, str] = {"initialize": "server", "tools/list": "tools"}
 """ The requests a session makes as it starts, by the end of the name of the file that keeps their last result. """
 
@@ -70,19 +74,17 @@ class Relay:
 		class Request(BaseHTTPRequestHandler):
 			def do_POST(self) -> None:
 				token, _, path = self.path.strip("/").partition("/")
-				if token != address.token or not (server := PATHS.get(path)):
+				if token != address.token or path not in (*PATHS, TURNS):
 					self.send_error(403)
 					return
 				try:
-					request = msgspec.json.decode(self.rfile.read(int(self.headers["Content-Length"])), type=msgspec.Raw)
-					answer = (path == UNASKED and refused(request)) or relay.relay(server, request)
+					body = relay.answer(path, self.rfile.read(int(self.headers["Content-Length"])))
 				except msgspec.DecodeError:
 					self.send_error(400, "Not JSON")
 					return
 				except (ConnectionError, TimeoutError, WebSocketException) as error:
 					self.send_error(503, str(error) or "The hub did not answer")
 					return
-				body = bytes(answer) if bytes(answer) != b"null" else b""
 				self.send_response(200 if body else 202)
 				self.send_header("Content-Type", "application/json")
 				self.send_header("Content-Length", str(len(body)))
@@ -107,10 +109,20 @@ class Relay:
 		hook = {"type": "http", "url": f"{self.url}/ask_first", "timeout": HOOK_TIMEOUT_S}
 		# `mcp__maps__confirm_.*`: the tools of the hub's plugins that wait for the user's word
 		matcher = "|".join([*ACTING_TOOLS, "mcp__maps__confirm_.*"])
-		settings = {"hooks": {"PreToolUse": [{"matcher": matcher, "hooks": [hook]}]}}
+		turns = {"hooks": [{"type": "http", "url": f"{self.url}/{TURNS}", "timeout": HOOK_TIMEOUT_S}]}
+		followed = {name: [turns] for name in ("UserPromptSubmit", "SubagentStart", "Stop", "StopFailure")}
+		settings = {"hooks": {"PreToolUse": [{"matcher": matcher, "hooks": [hook]}, turns], **followed}}
 		return [
 			"--mcp-config", json.dumps({"mcpServers": self.servers}), "--allowedTools", allowed, "--settings", json.dumps(settings),
 		]
+
+	def answer(self, path: str, payload: bytes) -> bytes:
+		""" What a request posted to an address gets back, empty when it gets nothing. """
+		if path == TURNS:
+			return GUARD.reply(payload)
+		request = msgspec.json.decode(payload, type=msgspec.Raw)
+		answer = bytes((path == UNASKED and refused(request)) or self.relay(PATHS[path], request))
+		return b"" if answer == b"null" else answer
 
 	def relay(self, server: to_runner.McpServer, request: msgspec.Raw) -> msgspec.Raw:
 		""" The answer to a request, `null` for a JSON-RPC notification or a hook that lets the call through.
@@ -120,6 +132,8 @@ class Relay:
 			TimeoutError: No answer came in `CALL_TIMEOUT_S`.
 		"""
 		rpc = None if server == "ask_first" else msgspec.json.decode(request, type=Rpc)
+		if rpc and server == "maps" and rpc.method == "tools/call" and GUARD.refuses(rpc.params.name, rpc.params.arguments):
+			return failed(rpc, UNJUDGED)
 		try:
 			if not (loop := self.handler.loop):
 				raise ConnectionError("The hub is out of reach")
@@ -178,6 +192,11 @@ def refused(request: msgspec.Raw) -> msgspec.Raw | None:
 	if rpc.method != "tools/call" or not rpc.params.name.startswith("confirm_"):
 		return None
 	text = "Failed: this tool waits for the user's word, which a Codex session cannot ask. Do it from a Claude conversation."
+	return failed(rpc, text)
+
+
+def failed(rpc: Rpc, text: str) -> msgspec.Raw:
+	""" The answer that tells a session why its call was not made. """
 	result = {"content": [{"type": "text", "text": text}], "isError": True}
 	return msgspec.Raw(msgspec.json.encode({"jsonrpc": "2.0", "id": rpc.id, "result": result}))
 

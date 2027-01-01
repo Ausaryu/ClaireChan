@@ -169,7 +169,7 @@ async def on_conversation(hub: Hub, conversation: Conversation, message: from_cl
 		case from_client.Move(runner=runner):
 			await placement.move(hub, conversation, runner)
 		case from_client.Context():
-			if known := hub.contexts.get(conversation.id):
+			if known := hub.store.context(conversation.id):
 				await hub.broadcast(known)
 			await hub.tell_runner(conversation, to_runner.Context(conversation=conversation.id))
 		case from_client.Unclear():
@@ -194,7 +194,7 @@ async def locate(hub: Hub, message: from_client.Locate) -> None:
 
 def drop(hub: Hub, conversation_id: str) -> None:
 	""" Forgets the turn and the prompts of a deleted conversation. """
-	for kept in (hub.busy, hub.stopping, hub.contexts, hub.live):
+	for kept in (hub.busy, hub.stopping, hub.live):
 		kept.pop(conversation_id, None)
 	hub.after_turn.discard(conversation_id)
 	hub.store.end_prompts(conversation_id)

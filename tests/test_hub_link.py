@@ -31,7 +31,7 @@ from clairechan.app.permissions import OpenRequest, Permissions
 from clairechan.app.sessions import session as session_module
 from clairechan.app.sessions.cut import CutTurns
 from clairechan.app.sessions.session import Session
-from clairechan.claude_code import CONFIG_VAR, background, hooks, terminal, transcripts
+from clairechan.claude_code import CONFIG_VAR, Choice, background, hooks, terminal, transcripts
 from clairechan.config import Config
 from clairechan.conversations import usage_log
 from clairechan.conversations.accounts import Account, Pool
@@ -84,10 +84,11 @@ class FakeSession(QObject):
 
 
 class FakeEars:
-	""" Stands in for her ears, whose corrector keeps what Whisper wrote of the requests Haiku corrected. """
+	""" Stands in for her ears, which hold the app's config and whose corrector keeps what Whisper wrote of the requests
+	Haiku corrected. """
 
 	def __init__(self) -> None:
-		self.corrector = Corrector()
+		self.corrector, self.config = Corrector(), SimpleNamespace(model="sonnet")
 
 
 class FakeCore:
@@ -182,7 +183,12 @@ def test_the_pc_answers_where_the_items_dropped_into_the_hubs_page_lie_without_t
 	# File Explorer is asked to select a file that is there, in one string since it does not read the argument quoted whole
 	opened: list[str] = []
 	monkeypatch.setattr(subprocess, "Popen", opened.append)
-	monkeypatch.setattr("clairechan.linux.files.reveal", lambda path: opened.append(path) is None)
+	if sys.platform != "win32":
+		def reveal(path: str) -> bool:
+			opened.append(path)
+			return True
+
+		monkeypatch.setattr("clairechan.linux.files.reveal", reveal)
 	shot = tmp_path / "my pictures" / "shot, one.png"
 	shot.parent.mkdir()
 	shot.write_bytes(b"")
@@ -566,7 +572,7 @@ def test_her_session_tells_what_fills_its_context_when_the_phone_asks(
 	assert "never-run" not in core.sessions
 
 
-def test_a_sister_session_tells_what_fills_its_context_from_a_copy_of_it_when_the_phone_asks(
+def test_a_sister_session_or_a_conversation_at_rest_tells_what_fills_its_context_from_a_copy_of_it_when_the_phone_asks(
 	bridge: tuple[HubBridge, FakeCore, list[JsonDict]], tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
 	hub, core, sent = bridge
@@ -581,6 +587,14 @@ def test_a_sister_session_tells_what_fills_its_context_from_a_copy_of_it_when_th
 	hub.on_message(decoded({"kind": "context", "conversation": "child-ab12"}))
 	[measured] = eventually(lambda: steps(sent, "context"), "the sister session's context")
 	assert (measured["conversation"], measured["used"]) == ("child-ab12", 1200)
+
+	# Its window depends on what the conversation runs with, and no session is started for it
+	core.registry.adopt("phone-1", "Site", "s1", str(tmp_path)).choice = Choice("opus", autocompact=700_000)
+	hub.on_message(decoded({"kind": "context", "conversation": "phone-1"}))
+	[at_rest] = eventually(lambda: steps(sent, "context")[1:], "the closed conversation's context")
+	assert (at_rest["conversation"], at_rest["used"]) == ("phone-1", 1200)
+	assert '"--model", "opus", "--autocompact", "700000"' in seen.with_suffix(".argv").read_text(encoding="utf-8")
+	assert "phone-1" not in core.sessions
 
 
 def test_the_pc_tells_how_far_a_turn_is_at_its_steps_and_answers_the_commands_it_runs(

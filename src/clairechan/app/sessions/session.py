@@ -174,7 +174,7 @@ class Session(QObject):
 		# Deferred behind tool search, her tools would show the session their names only, so it would pick the ones it already loaded
 		servers = {"clairechan": {"type": "http", "url": self.tools_url, "alwaysLoad": True}, **self.hub_servers}
 		chosen = replace(self.choice, effort=self.choice.effort or Choice.offered("", config.effort).effort)
-		picked = chosen.options(config.model if is_claude(config.model) else "sonnet")
+		picked = chosen.options(config.model)
 		if picked[1] == "opus" and not chosen.effort and self.account.effort:
 			picked.extend(["--effort", self.account.effort])
 		self.options = [

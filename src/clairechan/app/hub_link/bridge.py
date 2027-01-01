@@ -124,7 +124,7 @@ class HubBridge(QObject):
 			case to_runner.Stop(conversation=conversation_id) if conversation := self.core.registry.get(conversation_id):
 				stop(self, conversation)
 			case to_runner.Context(conversation=conversation_id):
-				session.measure() if (session := self.core.sessions.get(conversation_id)) else sisters.on_message(self, message)
+				session.measure() if (session := self.core.sessions.get(conversation_id)) else sisters.on_context(self, message)
 			case to_runner.Background(conversation=conversation_id) if session := self.core.sessions.get(conversation_id):
 				session.background()
 			case to_runner.ChildPrompt() | to_runner.Model() | to_runner.Promote() | to_runner.Stop() | to_runner.Background():

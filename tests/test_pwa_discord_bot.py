@@ -58,7 +58,7 @@ def test_the_user_writes_as_the_bot_and_plugs_a_channel(server: FakeDiscord, bot
 	page.run("document.getElementById('discord-write').requestSubmit()")
 	eventually(lambda: "Hello from the page" in str(shown(page)["texts"]), "the message")
 	assert [(sent.channel, sent.body["content"]) for sent in server.sent] == [(GENERAL, "Hello from the page")]
-	assert page.run("document.getElementById('discord-text').value") == ""
+	eventually(lambda: page.run("document.getElementById('discord-text').value") == "", "the field to empty once Discord has it")
 
 	# What someone writes shows by itself
 	server.say(ADA, f"<@{BOT}> me too")

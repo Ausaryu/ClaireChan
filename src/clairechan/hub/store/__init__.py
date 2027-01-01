@@ -1,11 +1,12 @@
 """ What the hub keeps in SQLite: the devices and their tokens, the conversations, what was said in each, and the mind maps.
 
 `database.py` opens the file and its schema, and each other module keeps one part of it: `devices.py`, `conversations.py`,
-`files.py`, `prompts.py`, `usage.py`, `session_messages.py`, `turns.py`, `works.py`, `round_tables.py`, `meetings.py` and
-`map_history.py`, which keeps the maps in the format of `maps.py`. `Store` is all of them on one connection. """
+`files.py`, `prompts.py`, `usage.py`, `contexts.py`, `session_messages.py`, `turns.py`, `works.py`, `round_tables.py`,
+`meetings.py` and `map_history.py`, which keeps the maps in the format of `maps.py`. `Store` is all of them on one connection. """
 # Imports
 from pathlib import Path
 
+from clairechan.hub.store.contexts import Contexts
 from clairechan.hub.store.conversations import CHILD_STATES, UNTOLD, Conversation
 from clairechan.hub.store.devices import EXPIRING, ROLES, Device, Devices, digest
 from clairechan.hub.store.files import FILE_BYTES
@@ -24,7 +25,7 @@ __all__: list[str] = [
 
 
 # Classes
-class Store(Devices, SessionMessages, Turns, Works, Usage, Maps, Prompts, RoundTables, Meetings):
+class Store(Devices, SessionMessages, Turns, Works, Usage, Contexts, Maps, Prompts, RoundTables, Meetings):
 	""" The hub's database, one file. """
 
 	def __init__(self, path: Path | str, lifetime: float = 0.0) -> None:

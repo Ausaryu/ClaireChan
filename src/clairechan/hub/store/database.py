@@ -104,6 +104,7 @@ STEPS: list[tuple[str, ...]] = [
 	),
 	("CREATE TABLE IF NOT EXISTS meetings (id TEXT PRIMARY KEY, started REAL NOT NULL, data TEXT NOT NULL)",),
 	("ALTER TABLE conversations ADD COLUMN post TEXT NOT NULL DEFAULT ''",),
+	("CREATE TABLE contexts (conversation TEXT PRIMARY KEY, data TEXT NOT NULL)",),
 ]
 """ The statements that bring the schema from a version to the next, one transaction each, `PRAGMA user_version` being the number
 of those a database went through. A fresh database starts with the columns in `SCHEMA` and applies the remaining steps. """

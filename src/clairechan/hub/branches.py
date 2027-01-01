@@ -96,7 +96,7 @@ async def take_back(hub: Hub, conversation: Conversation, prompt: JsonMap, found
 	hub.store.delete_events_from(conversation.id, int(prompt["id"]))
 	# An empty session would resume the transcript of the conversation's own id, so a new one is a fresh uuid
 	conversation.session = found.session or str(uuid.uuid4())
-	hub.contexts.pop(conversation.id, None)
+	hub.store.forget_context(conversation.id)
 	note = {"from": kept.id, "title": kept.title, "rewound": True, "backup": found.backup}
 	hub.store.add_event(conversation.id, "branched", note)
 	hub.store.save(conversation)

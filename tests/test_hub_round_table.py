@@ -347,8 +347,9 @@ def test_a_table_decided_before_its_stage_was_kept_is_finished(tmp_path: Path) -
 			conclusion = Conclusion([], [Disagreement(CLOSING, sides), Disagreement(CLOSING, sides, choice)], "Oui.", 1)
 			made = RoundTable(name, "Le site", "", "", "", "pc", [], conclusion=conclusion)
 			db.execute("INSERT INTO round_tables VALUES (?, 1, ?)", (name, msgspec.json.encode(made).decode()))
-		# Which a later step adds
+		# Which later steps add
 		db.execute("ALTER TABLE conversations DROP COLUMN post")
+		db.execute("DROP TABLE contexts")
 		db.execute(f"PRAGMA user_version = {before}")
 
 	store = Store(tmp_path / "hub.db")
